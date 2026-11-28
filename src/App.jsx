@@ -1778,9 +1778,8 @@ export default function App() {
 
             {/* Restaurant Manager & Cost Control Manager: Create Periodic Request (auto-fills last Inventory + +/- steppers, NO PRICES) */}
             {(roleId === 'manager' || roleId === 'cost_control') && (
-              <div className="wa-card">
-                {!savedPerPreview ? (
-                  <>
+              !savedPerPreview ? (
+                <div className="wa-card">
                 <div className="wa-grid-3" style={{ marginBottom: 12 }}>
                   <div className="wa-field">
                     <label>Request No.</label>
@@ -2170,8 +2169,8 @@ export default function App() {
                     ✅ {isAr ? 'حفظ الطلب' : 'Save Equipment Request'}
                   </button>
                 </div>
-                  </>
-                ) : (
+                </div>
+              ) : (
                   <div className="draft-review-card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
                       <div>
@@ -2257,8 +2256,7 @@ export default function App() {
                       )}
                     </div>
                   </div>
-                )}
-              </div>
+              )
             )}
 
             {/* Approval Workflow — Grouped by Person Whose Approval We Are Waiting For */}

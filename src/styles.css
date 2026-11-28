@@ -391,11 +391,11 @@ td select {
 
 .draft-review-card {
   background: #f7f9f6;
-  border: 1.5px solid #9ab0a2;
-  border-left: 5px solid #0e3a2a;
-  border-radius: 12px;
+  border: 2px solid #0e3a2a;
+  border-left: 6px solid #0e3a2a;
+  border-radius: 14px;
   padding: 14px;
-  box-shadow: 0 4px 14px rgba(14, 58, 42, 0.07);
+  box-shadow: 0 4px 16px rgba(14, 58, 42, 0.1);
 }
 
 .draft-edit-btn {

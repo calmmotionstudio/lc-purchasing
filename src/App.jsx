@@ -490,6 +490,7 @@ export default function App() {
   const [perRows, setPerRows] = useState([
     { name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', unitPrice: '', qty: '1', photo: '' },
   ])
+  const [savedPerPreview, setSavedPerPreview] = useState(null)
   const [openPerComboIdx, setOpenPerComboIdx] = useState(null)
   const [openDailyComboIdx, setOpenDailyComboIdx] = useState(null)
 
@@ -543,12 +544,31 @@ export default function App() {
           qty,
         }
       })
-    if (items.length === 0) return
+    if (items.length === 0) {
+      notify(isAr ? 'اختر صنفاً واحداً على الأقل أولاً' : 'Please select or type at least 1 item first.')
+      return
+    }
     const totalCost = Number(items.reduce((s, i) => s + (i.lineTotal || 0), 0).toFixed(2))
     const newId = perReqNo.trim() || `PER-00${state.periodicRequests.length + 1}`
+    const targetRole = roleId === 'cost_control' ? 'Owner (Lyudmyla)' : 'Cost Control Manager'
+    setSavedPerPreview({
+      id: newId,
+      branchId,
+      branchName: branchTitle,
+      date: perDate,
+      department: perDept,
+      totalCost,
+      items,
+      targetRole,
+    })
+  }
+
+  const sendPeriodicFromPreview = () => {
+    if (!savedPerPreview) return
+    const { id: newId, items, totalCost, date: reqDate, department: reqDept, targetRole } = savedPerPreview
     const time = new Date().toTimeString().slice(0, 5)
+    const isCC = roleId === 'cost_control'
     setState((prev) => {
-      // Sync updated Have Now counts into live branch inventoryCounts
       const nextBranchCounts = { ...(prev.inventoryCounts?.[branchId] || {}) }
       for (const r of items) {
         const cat = CURATED_CATALOG.find((c) => c.name.toLowerCase() === r.name.toLowerCase())
@@ -564,17 +584,19 @@ export default function App() {
           {
             id: newId,
             branchId,
-            date: perDate,
-            department: perDept,
+            date: reqDate,
+            department: reqDept,
             totalCost,
-            status: 'Waiting Cost Control Manager',
+            status: isCC ? 'Waiting Owner Final Approval' : 'Waiting Cost Control Manager',
             step1: {
               approved: true,
-              name: roleId === 'cost_control' ? 'Cost Control Manager' : 'Restaurant Manager',
-              sig: 'Submitted',
+              name: isCC ? 'Cost Control Manager' : 'Restaurant Manager',
+              sig: isCC ? 'Created' : 'Submitted',
               time,
             },
-            step2: { approved: false, name: '', sig: '', time: '' },
+            step2: isCC
+              ? { approved: true, name: 'Cost Control Manager', sig: 'Sent to Owner', time }
+              : { approved: false, name: '', sig: '', time: '' },
             step3: { approved: false, name: '', sig: '', time: '' },
             items,
           },
@@ -583,8 +605,10 @@ export default function App() {
       }
     })
     setSelectedPerId(newId)
+    setSavedPerPreview(null)
     setPerRows([{ name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', unitPrice: '', qty: '1', photo: '' }])
-    notify(isAr ? `تم حفظ الطلب ${newId}` : `Equipment Request ${newId} saved`)
+    setPerReqNo(`PER-00${state.periodicRequests.length + 2}`)
+    notify(isAr ? `✅ تم إرسال الطلب ${newId} إلى ${targetRole}` : `✅ Success! Request ${newId} sent to ${targetRole}`)
   }
 
   const updatePeriodicItemPrice = (perId, itemIdx, priceVal) => {
@@ -1742,6 +1766,8 @@ export default function App() {
             {/* Restaurant Manager & Cost Control Manager: Create Periodic Request (auto-fills last Inventory + +/- steppers, NO PRICES) */}
             {(roleId === 'manager' || roleId === 'cost_control') && (
               <div className="wa-card">
+                {!savedPerPreview ? (
+                  <>
                 <div className="wa-grid-3" style={{ marginBottom: 12 }}>
                   <div className="wa-field">
                     <label>Request No.</label>
@@ -2131,6 +2157,75 @@ export default function App() {
                     ✅ {isAr ? 'حفظ الطلب' : 'Save Equipment Request'}
                   </button>
                 </div>
+                  </>
+                ) : (
+                  <div className="wa-box" style={{ marginTop: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                      <div>
+                        <b style={{ fontSize: 15, color: '#0e3a2a' }}>
+                          📋 Draft Review · {savedPerPreview.id}
+                        </b>
+                        <div style={{ fontSize: 12.5, color: '#526359', marginTop: 3 }}>
+                          🏪 {savedPerPreview.branchName} ({savedPerPreview.department}) · 📅 {savedPerPreview.date} · → <b>{savedPerPreview.targetRole}</b>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="wa-btn ghost"
+                        style={{ padding: '5px 12px', fontSize: 12.5 }}
+                        onClick={() => setSavedPerPreview(null)}
+                      >
+                        ✏️ Edit
+                      </button>
+                    </div>
+
+                    <div style={{ marginTop: 12, background: '#ffffff', border: '1px solid #c8d3c3', borderRadius: 10, padding: '8px 12px' }}>
+                      {savedPerPreview.items.map((item, idx) => (
+                        <div key={idx} className="history-detail-row" style={{ alignItems: 'center', gap: 10 }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {item.photo && <img src={item.photo} alt={item.name} className="per-photo-thumb" style={{ width: 34, height: 34 }} />}
+                            <span>
+                              <strong>{item.name}</strong>
+                              <span style={{ color: '#526359', marginInlineStart: 6, fontSize: 12 }}>
+                                ({item.category} · Have: {item.inventory})
+                              </span>
+                            </span>
+                          </span>
+                          <span style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>
+                            <strong style={{ color: '#0e3a2a' }}>× {item.qty}</strong>
+                            {roleId === 'cost_control' && item.unitPrice > 0 && (
+                              <span style={{ display: 'block', fontSize: 11.5, color: '#3f5749' }}>
+                                {formatEGP(item.unitPrice)} EGP/pc = <b>{formatEGP(item.lineTotal)} EGP</b>
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {roleId === 'cost_control' && (
+                      <div className="per-total-bar" style={{ marginTop: 10, padding: '10px 12px' }}>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: '#2b3a31' }}>
+                          Total Order Cost (Price × Qty):
+                        </span>
+                        <strong style={{ fontSize: 16, color: '#0e3a2a' }}>
+                          💰 {formatEGP(savedPerPreview.totalCost)} EGP
+                        </strong>
+                      </div>
+                    )}
+
+                    <div style={{ marginTop: 12 }}>
+                      <button
+                        type="button"
+                        className="wa-btn whatsapp"
+                        style={{ width: '100%' }}
+                        onClick={sendPeriodicFromPreview}
+                      >
+                        📤 {isAr ? `إرسال الطلب إلى ${savedPerPreview.targetRole}` : `Send Request to ${savedPerPreview.targetRole}`}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

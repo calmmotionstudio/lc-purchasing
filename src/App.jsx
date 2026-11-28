@@ -82,6 +82,14 @@ const ITEM_IMAGES = {
   'CAT-SOUP-S': './items/soup-spoon.jpg',
 }
 
+function getItemPhotoByName(itemName, customPhoto) {
+  if (customPhoto) return customPhoto
+  const q = (itemName || '').trim().toLowerCase()
+  if (!q) return null
+  const cat = CURATED_CATALOG.find((c) => c.name.toLowerCase() === q)
+  return cat && ITEM_PHOTO_BY_ID[cat.id] ? ITEM_PHOTO_BY_ID[cat.id] : null
+}
+
 function buildInitialInventoryCounts() {
   const counts = {}
   for (const b of BRANCHES) {
@@ -472,7 +480,7 @@ export default function App() {
   const [perDate, setPerDate] = useState('2026-11-24')
   const [perDept, setPerDept] = useState('Restaurant')
   const [perRows, setPerRows] = useState([
-    { name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', qty: '1' },
+    { name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', unitPrice: '', qty: '1', photo: '' },
   ])
   const [openPerComboIdx, setOpenPerComboIdx] = useState(null)
   const [openDailyComboIdx, setOpenDailyComboIdx] = useState(null)
@@ -513,14 +521,22 @@ export default function App() {
   const savePeriodic = () => {
     const items = perRows
       .filter((r) => r.name.trim() && Number(r.qty) > 0)
-      .map((r) => ({
-        name: r.name.trim(),
-        specs: r.specs,
-        category: r.category,
-        inventory: Number(r.inventory || 0),
-        qty: Number(r.qty),
-      }))
+      .map((r) => {
+        const unitPrice = Math.max(0, Number(r.unitPrice || 0))
+        const qty = Number(r.qty)
+        return {
+          name: r.name.trim(),
+          specs: r.specs,
+          category: r.category,
+          inventory: Number(r.inventory || 0),
+          unitPrice,
+          lineTotal: Number((unitPrice * qty).toFixed(2)),
+          photo: getItemPhotoByName(r.name, r.photo) || '',
+          qty,
+        }
+      })
     if (items.length === 0) return
+    const totalCost = Number(items.reduce((s, i) => s + (i.lineTotal || 0), 0).toFixed(2))
     const newId = perReqNo.trim() || `PER-00${state.periodicRequests.length + 1}`
     const time = new Date().toTimeString().slice(0, 5)
     setState((prev) => {
@@ -542,6 +558,7 @@ export default function App() {
             branchId,
             date: perDate,
             department: perDept,
+            totalCost,
             status: 'Waiting Cost Control Manager',
             step1: {
               approved: true,
@@ -558,8 +575,25 @@ export default function App() {
       }
     })
     setSelectedPerId(newId)
-    setPerRows([{ name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', qty: '1' }])
+    setPerRows([{ name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', unitPrice: '', qty: '1', photo: '' }])
     notify(isAr ? `تم حفظ الطلب ${newId}` : `Equipment Request ${newId} saved`)
+  }
+
+  const updatePeriodicItemPrice = (perId, itemIdx, priceVal) => {
+    const unitPrice = Math.max(0, Number(priceVal || 0))
+    setState((prev) => ({
+      ...prev,
+      periodicRequests: prev.periodicRequests.map((p) => {
+        if (p.id !== perId) return p
+        const nextItems = p.items.map((it, idx) =>
+          idx === itemIdx
+            ? { ...it, unitPrice, lineTotal: Number((unitPrice * Number(it.qty || 0)).toFixed(2)) }
+            : it
+        )
+        const totalCost = Number(nextItems.reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 0), 0).toFixed(2))
+        return { ...p, items: nextItems, totalCost }
+      }),
+    }))
   }
 
   const approvePeriodicStep = (perId, stepNum, escalateToOwner = false) => {
@@ -1720,12 +1754,15 @@ export default function App() {
                 </div>
 
                 <div className="wa-table-wrap">
-                  <div className="per-row-head">
+                  <div className={`per-row-head ${roleId === 'cost_control' ? 'with-pricing' : ''}`}>
                     <div>#</div>
                     <div>{isAr ? 'الفئة' : 'Category'}</div>
                     <div>{isAr ? 'الصنف' : 'Item'}</div>
+                    {roleId === 'cost_control' && <div>Photo</div>}
                     <div>{isAr ? 'الموجود حالياً' : 'Have Now'}</div>
+                    {roleId === 'cost_control' && <div>Price / Unit</div>}
                     <div>{isAr ? 'المطلوب' : 'Need to Order'}</div>
+                    {roleId === 'cost_control' && <div>Total</div>}
                     <div></div>
                   </div>
                   {perRows.map((row, idx) => {
@@ -1735,8 +1772,10 @@ export default function App() {
                     const filteredCatItems = !q || exactMatch
                       ? catItems
                       : catItems.filter((s) => s.name.toLowerCase().includes(q) || s.nameAr.includes(row.name.trim()))
+                    const resolvedPhoto = getItemPhotoByName(row.name, row.photo)
+                    const rowLineTotal = Number(row.unitPrice || 0) * Number(row.qty || 0)
                     return (
-                      <div key={idx} className="per-row-grid">
+                      <div key={idx} className={`per-row-grid ${roleId === 'cost_control' ? 'with-pricing' : ''}`}>
                         <div className="item-num-desktop">#{idx + 1}</div>
                         <div className="item-card-top-bar">
                           <strong style={{ color: '#0e3a2a', fontSize: 13.5 }}>
@@ -1770,6 +1809,7 @@ export default function App() {
                                         name: firstInCat ? firstInCat.name : '',
                                         specs: firstInCat ? firstInCat.spec : '',
                                         inventory: firstInCat ? String(lastInv) : '0',
+                                        photo: '',
                                       }
                                     : r
                                 )
@@ -1848,6 +1888,7 @@ export default function App() {
                                                   name: s.name,
                                                   specs: s.spec,
                                                   inventory: String(lastInv),
+                                                  photo: '',
                                                 }
                                               : r
                                           )
@@ -1874,6 +1915,35 @@ export default function App() {
                             </div>
                           )}
                         </div>
+
+                        {roleId === 'cost_control' && (
+                          <div>
+                            <div className="per-cell-label">Photo</div>
+                            <label className="per-photo-box" title="Upload or change item photo">
+                              <input
+                                type="file"
+                                accept="image/*"
+                                style={{ display: 'none' }}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0]
+                                  if (!file) return
+                                  const reader = new FileReader()
+                                  reader.onload = () => {
+                                    setPerRows((p) =>
+                                      p.map((r, i) => (i === idx ? { ...r, photo: String(reader.result || '') } : r))
+                                    )
+                                  }
+                                  reader.readAsDataURL(file)
+                                }}
+                              />
+                              {resolvedPhoto ? (
+                                <img src={resolvedPhoto} alt={row.name || 'Item'} className="per-photo-thumb" style={{ cursor: 'pointer' }} />
+                              ) : (
+                                <span className="per-photo-placeholder">📷</span>
+                              )}
+                            </label>
+                          </div>
+                        )}
 
                         <div className="per-steppers-pair">
                           <div>
@@ -1911,6 +1981,21 @@ export default function App() {
                             </div>
                           </div>
 
+                          {roleId === 'cost_control' && (
+                            <div>
+                              <div className="per-cell-label">Price / Unit (EGP)</div>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="0 EGP"
+                                className="per-price-input"
+                                value={row.unitPrice ?? ''}
+                                onChange={(e) => setPerRows((p) => p.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))}
+                              />
+                            </div>
+                          )}
+
                           <div>
                             <div className="per-cell-label">Need to Order</div>
                             <div className="stepper-box">
@@ -1946,6 +2031,15 @@ export default function App() {
                           </div>
                         </div>
 
+                        {roleId === 'cost_control' && (
+                          <div>
+                            <div className="per-cell-label">Line Total</div>
+                            <div style={{ fontWeight: 800, color: '#0e3a2a', fontSize: 13.5, paddingTop: 7 }}>
+                              {rowLineTotal.toLocaleString()} EGP
+                            </div>
+                          </div>
+                        )}
+
                         <div className="per-remove-desktop-cell">
                           <button className="wa-btn ghost" style={{ padding: '6px 10px' }} onClick={() => setPerRows((p) => p.filter((_, i) => i !== idx))}>✕</button>
                         </div>
@@ -1954,13 +2048,28 @@ export default function App() {
                   })}
                 </div>
 
+                {roleId === 'cost_control' && (() => {
+                  const draftTotal = perRows.reduce((s, r) => s + Number(r.unitPrice || 0) * Number(r.qty || 0), 0)
+                  const totalUnits = perRows.reduce((s, r) => s + Number(r.qty || 0), 0)
+                  return (
+                    <div className="per-total-bar">
+                      <div style={{ fontSize: 13, color: '#2b3a31' }}>
+                        <strong>Total Order Summary</strong> ({perRows.filter((r) => r.name.trim()).length} items · {totalUnits} units)
+                      </div>
+                      <strong style={{ fontSize: 17, color: '#0e3a2a' }}>
+                        💰 {draftTotal.toLocaleString()} EGP
+                      </strong>
+                    </div>
+                  )
+                })()}
+
                 <div className="per-actions-bar">
                   <button
                     className="wa-btn ghost"
                     onClick={() =>
                       setPerRows((p) => [
                         ...p,
-                        { name: 'White Napkin for wine', specs: 'Cotton linen service napkin', category: 'Linen & Textiles', inventory: String(getLastInventory('White Napkin for wine')), qty: '1' },
+                        { name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', unitPrice: '', qty: '1', photo: '' },
                       ])
                     }
                   >
@@ -2052,6 +2161,10 @@ export default function App() {
                       {bucket.items.map((req) => {
                         if (roleId === 'owner') {
                           const isOwnerOpen = expandedOwnerReqId === req.id
+                          const reqTotalCost = req.items.reduce(
+                            (s, i) => s + Number(i.unitPrice || 0) * Number(i.qty || 0),
+                            0
+                          ) || Number(req.totalCost || 0)
                           const previewItems = req.items.slice(0, 2).map((i) => `${i.name} (×${i.qty})`).join(', ') + (req.items.length > 2 ? ` +${req.items.length - 2}` : '')
                           return (
                             <div key={req.id} className={`history-card ${isOwnerOpen ? 'expanded' : ''}`} style={{ marginTop: 10 }}>
@@ -2066,6 +2179,9 @@ export default function App() {
                                     <span style={{ fontSize: 12, color: '#526359' }}>📅 {req.date}</span>
                                   </div>
                                   <div className="history-card-right">
+                                    <span className="owner-total-pill">
+                                      💰 {isUk ? 'Сума:' : 'Total:'} {reqTotalCost.toLocaleString()} EGP
+                                    </span>
                                     <span className="wa-badge amber compact">{isUk ? '⏳ На погодження' : '⏳ Final Approval'}</span>
                                     <span style={{ fontWeight: 700, color: '#0e3a2a', fontSize: 13 }}>{isOwnerOpen ? '▾' : '▸'}</span>
                                   </div>
@@ -2095,7 +2211,7 @@ export default function App() {
                                     onClick={() =>
                                       sendWhatsApp(
                                         waPhones.costMgr,
-                                        `Hi Cost Control Manager, regarding Periodic Request ${req.id} (${branchTitle} - ${req.department}):\n${req.items.map((i) => `- ${i.name} (Have: ${i.inventory ?? 0}, Need: ${i.qty})`).join('\n')}`
+                                        `Hi Cost Control Manager, regarding Equipment Request ${req.id} (${branchTitle} - ${req.department}, Total: ${reqTotalCost.toLocaleString()} EGP):\n${req.items.map((i) => `- ${i.name} (Have: ${i.inventory ?? 0}, Need: ${i.qty}${i.unitPrice ? `, Price: ${i.unitPrice} EGP` : ''})`).join('\n')}`
                                       )
                                     }
                                   >
@@ -2118,17 +2234,40 @@ export default function App() {
                                       </span>
                                     )}
                                   </div>
-                                  {req.items.map((item, idx) => (
-                                    <div key={idx} className="history-detail-row">
-                                      <span>
-                                        <strong>{item.name}</strong>
-                                        <span style={{ color: '#526359', marginInlineStart: 6, fontSize: 12 }}>
-                                          ({isUk ? 'Є:' : 'Have:'} {item.inventory ?? 0})
+                                  {req.items.map((item, idx) => {
+                                    const itemPhoto = getItemPhotoByName(item.name, item.photo)
+                                    const unitP = Number(item.unitPrice || 0)
+                                    const lineSum = unitP * Number(item.qty || 0)
+                                    return (
+                                      <div key={idx} className="history-detail-row" style={{ alignItems: 'center', gap: 10 }}>
+                                        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                          {itemPhoto && <img src={itemPhoto} alt={item.name} className="per-photo-thumb" style={{ width: 34, height: 34 }} />}
+                                          <span>
+                                            <strong>{item.name}</strong>
+                                            <span style={{ color: '#526359', marginInlineStart: 6, fontSize: 12 }}>
+                                              ({isUk ? 'Є:' : 'Have:'} {item.inventory ?? 0})
+                                            </span>
+                                          </span>
                                         </span>
-                                      </span>
-                                      <strong style={{ color: '#0e3a2a' }}>× {item.qty}</strong>
-                                    </div>
-                                  ))}
+                                        <span style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>
+                                          <strong style={{ color: '#0e3a2a' }}>× {item.qty}</strong>
+                                          {unitP > 0 && (
+                                            <span style={{ display: 'block', fontSize: 11.5, color: '#3f5749' }}>
+                                              {unitP.toLocaleString()} EGP/pc = <b>{lineSum.toLocaleString()} EGP</b>
+                                            </span>
+                                          )}
+                                        </span>
+                                      </div>
+                                    )
+                                  })}
+                                  <div className="per-total-bar" style={{ marginTop: 10, padding: '8px 12px' }}>
+                                    <span style={{ fontSize: 12.5, fontWeight: 700, color: '#2b3a31' }}>
+                                      {isUk ? 'Загальна вартість запиту:' : 'Total Request Cost:'}
+                                    </span>
+                                    <strong style={{ fontSize: 15, color: '#0e3a2a' }}>
+                                      💰 {reqTotalCost.toLocaleString()} EGP
+                                    </strong>
+                                  </div>
                                   <div style={{ marginTop: 10 }}>
                                     <input
                                       style={{ width: '100%', padding: '7px 10px', border: '1.5px solid #cfd9cb', borderRadius: 8, fontSize: 13 }}
@@ -2186,20 +2325,60 @@ export default function App() {
                               <div>{isUk ? 'Категорія' : isAr ? 'الفئة' : 'Category'}</div>
                               <div>{isUk ? 'Позиція' : isAr ? 'الصنف' : 'Item'}</div>
                               <div>{isUk ? 'Є зараз' : isAr ? 'الموجود' : 'Have Now'}</div>
-                              <div>{isUk ? 'Замовити' : isAr ? 'المطلوب' : 'Need to Order'}</div>
+                              <div>{(roleId === 'cost_control' || roleId === 'owner') ? 'Qty & Price (EGP)' : (isUk ? 'Замовити' : isAr ? 'المطلوب' : 'Need to Order')}</div>
                             </div>
-                            {req.items.map((item, idx) => (
+                            {req.items.map((item, idx) => {
+                              const itemPhoto = getItemPhotoByName(item.name, item.photo)
+                              const unitP = Number(item.unitPrice || 0)
+                              const lineSum = unitP * Number(item.qty || 0)
+                              return (
                               <div key={idx} className="wf-item-row">
                                 <div style={{ color: '#526359', fontSize: 12 }}>{item.category || 'Non-food'}</div>
-                                <div>
-                                  <b>{item.name}</b>
-                                  {item.specs && <div style={{ fontSize: 11.5, color: '#526359' }}>{item.specs}</div>}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  {itemPhoto && <img src={itemPhoto} alt={item.name} className="per-photo-thumb" style={{ width: 32, height: 32 }} />}
+                                  <div>
+                                    <b>{item.name}</b>
+                                    {item.specs && <div style={{ fontSize: 11.5, color: '#526359' }}>{item.specs}</div>}
+                                  </div>
                                 </div>
                                 <div>{isUk ? 'Є:' : isAr ? 'موجود:' : 'Have:'} <b>{item.inventory ?? 0}</b></div>
-                                <div>{isUk ? 'Замовити:' : isAr ? 'مطلوب:' : 'Order:'} <b style={{ color: '#0e3a2a' }}>{item.qty}</b></div>
+                                <div>
+                                  {isUk ? 'Замовити:' : isAr ? 'مطلوب:' : 'Order:'} <b style={{ color: '#0e3a2a' }}>{item.qty}</b>
+                                  {roleId === 'cost_control' && bucket.canAct ? (
+                                    <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        placeholder="Price/pc"
+                                        value={item.unitPrice ?? ''}
+                                        onChange={(e) => updatePeriodicItemPrice(req.id, idx, e.target.value)}
+                                        style={{ width: 78, padding: '3px 6px', border: '1px solid #9ab0a2', borderRadius: 6, fontSize: 12, fontWeight: 700 }}
+                                      />
+                                      <span style={{ fontSize: 11.5, color: '#3f5749' }}>
+                                        = {lineSum.toLocaleString()} EGP
+                                      </span>
+                                    </div>
+                                  ) : unitP > 0 && (roleId === 'cost_control' || roleId === 'owner') ? (
+                                    <div style={{ fontSize: 11.5, color: '#3f5749', marginTop: 2 }}>
+                                      {unitP.toLocaleString()} EGP/pc = <b>{lineSum.toLocaleString()} EGP</b>
+                                    </div>
+                                  ) : null}
+                                </div>
                               </div>
-                            ))}
+                            )})}
                           </div>
+
+                          {(roleId === 'cost_control' || roleId === 'owner') && (
+                            <div className="per-total-bar" style={{ marginTop: 10, padding: '8px 12px' }}>
+                              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#2b3a31' }}>
+                                Total Request Cost:
+                              </span>
+                              <strong style={{ fontSize: 15, color: '#0e3a2a' }}>
+                                💰 {req.items.reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 0), 0).toLocaleString()} EGP
+                              </strong>
+                            </div>
+                          )}
 
                           {bucket.canAct ? (
                             <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #eef2ec' }}>

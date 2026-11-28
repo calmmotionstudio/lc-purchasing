@@ -660,6 +660,10 @@ td select {
   border-bottom: 1.5px solid #dfe6dc;
 }
 
+.per-row-grid.with-pricing {
+  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.3fr) 62px 104px 108px 118px 84px 34px;
+}
+
 .per-row-grid > div,
 .daily-row-grid > div,
 .per-steppers-pair > div {
@@ -677,6 +681,78 @@ td select {
   font-size: 13px;
   font-weight: 700;
   border-radius: 11px 11px 0 0;
+}
+
+.per-row-head.with-pricing {
+  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.3fr) 62px 104px 108px 118px 84px 34px;
+  font-size: 12px;
+}
+
+.per-photo-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.per-photo-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #cfd9cb;
+  background: #f4f7f3;
+  flex-shrink: 0;
+}
+
+.per-photo-placeholder {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1.5px dashed #b4c8ba;
+  background: #f6faf7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #526359;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.per-price-input {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1.5px solid #cfd9cb;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0e3a2a;
+  background: #ffffff;
+}
+
+.per-total-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #eef7f0;
+  border: 1.5px solid #0e3a2a;
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.owner-total-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #0e3a2a;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .item-num-desktop {
@@ -876,7 +952,8 @@ td select {
     padding-bottom: 8px;
     border-bottom: 1px solid #e6ece3;
   }
-  .per-row-grid {
+  .per-row-grid,
+  .per-row-grid.with-pricing {
     grid-template-columns: 1fr;
     gap: 10px;
     border: 2px solid #8ea898;

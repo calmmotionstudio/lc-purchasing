@@ -389,6 +389,53 @@ td select {
   margin-top: 14px;
 }
 
+.draft-review-card {
+  background: #f7f9f6;
+  border: 1.5px solid #9ab0a2;
+  border-left: 5px solid #0e3a2a;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 4px 14px rgba(14, 58, 42, 0.07);
+}
+
+.draft-edit-btn {
+  border: 1.5px solid #0e3a2a;
+  background: #ffffff;
+  color: #0e3a2a;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.draft-edit-btn:hover {
+  background: #eef4ef;
+}
+
+.draft-escalate-btn {
+  width: 100%;
+  border: 1.5px solid #d4a656;
+  background: #fffdf8;
+  color: #7c4d0e;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.draft-escalate-btn:hover {
+  background: #fef6e4;
+}
+
 .wa-approval {
   border: 2px solid #dfe6dc;
   border-radius: 12px;

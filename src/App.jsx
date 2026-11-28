@@ -563,11 +563,17 @@ export default function App() {
     })
   }
 
-  const sendPeriodicFromPreview = () => {
+  const sendPeriodicFromPreview = (route = 'office') => {
     if (!savedPerPreview) return
-    const { id: newId, items, totalCost, date: reqDate, department: reqDept, targetRole } = savedPerPreview
+    const { id: newId, items, totalCost, date: reqDate, department: reqDept } = savedPerPreview
     const time = new Date().toTimeString().slice(0, 5)
     const isCC = roleId === 'cost_control'
+    const sendToOwner = isCC && route === 'owner'
+    const destLabel = isCC
+      ? sendToOwner
+        ? 'Owner (Lyudmyla)'
+        : 'Cost Control Office'
+      : 'Cost Control Manager'
     setState((prev) => {
       const nextBranchCounts = { ...(prev.inventoryCounts?.[branchId] || {}) }
       for (const r of items) {
@@ -587,7 +593,11 @@ export default function App() {
             date: reqDate,
             department: reqDept,
             totalCost,
-            status: isCC ? 'Waiting Owner Final Approval' : 'Waiting Cost Control Manager',
+            status: !isCC
+              ? 'Waiting Cost Control Manager'
+              : sendToOwner
+              ? 'Waiting Owner Final Approval'
+              : 'Approved by Cost Control Manager (Sent to Cost Control Office)',
             step1: {
               approved: true,
               name: isCC ? 'Cost Control Manager' : 'Restaurant Manager',
@@ -595,7 +605,12 @@ export default function App() {
               time,
             },
             step2: isCC
-              ? { approved: true, name: 'Cost Control Manager', sig: 'Sent to Owner', time }
+              ? {
+                  approved: true,
+                  name: 'Cost Control Manager',
+                  sig: sendToOwner ? 'Escalated to Owner' : 'Sent to Cost Control Office',
+                  time,
+                }
               : { approved: false, name: '', sig: '', time: '' },
             step3: { approved: false, name: '', sig: '', time: '' },
             items,
@@ -608,7 +623,7 @@ export default function App() {
     setSavedPerPreview(null)
     setPerRows([{ name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', unitPrice: '', qty: '1', photo: '' }])
     setPerReqNo(`PER-00${state.periodicRequests.length + 2}`)
-    notify(isAr ? `✅ تم إرسال الطلب ${newId} إلى ${targetRole}` : `✅ Success! Request ${newId} sent to ${targetRole}`)
+    notify(isAr ? `✅ تم إرسال الطلب ${newId} إلى ${destLabel}` : `✅ Success! Request ${newId} sent to ${destLabel}`)
   }
 
   const updatePeriodicItemPrice = (perId, itemIdx, priceVal) => {
@@ -848,7 +863,6 @@ export default function App() {
     return (
       <div className="auth-screen">
         <header className="wa-header">
-          <div className="header-eyebrow">● 4 RESTAURANTS · EL GOUNA & CAIRO</div>
           <h1>L&amp;C Operations</h1>
           <p>Select your role to enter · Device stays signed in</p>
         </header>
@@ -962,7 +976,6 @@ export default function App() {
     <div className="wa-container">
       {/* Deep Forest Green Header */}
       <header className="wa-header">
-        <div className="header-eyebrow">● 4 RESTAURANTS · EL GOUNA & CAIRO</div>
         <h1>L&amp;C Operations</h1>
         <p>
           {isAr
@@ -2159,27 +2172,26 @@ export default function App() {
                 </div>
                   </>
                 ) : (
-                  <div className="wa-box" style={{ marginTop: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <div className="draft-review-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
                       <div>
-                        <b style={{ fontSize: 15, color: '#0e3a2a' }}>
+                        <b style={{ fontSize: 15.5, color: '#0e3a2a' }}>
                           📋 Draft Review · {savedPerPreview.id}
                         </b>
                         <div style={{ fontSize: 12.5, color: '#526359', marginTop: 3 }}>
-                          🏪 {savedPerPreview.branchName} ({savedPerPreview.department}) · 📅 {savedPerPreview.date} · → <b>{savedPerPreview.targetRole}</b>
+                          🏪 {savedPerPreview.branchName} ({savedPerPreview.department}) · 📅 {savedPerPreview.date}
                         </div>
                       </div>
                       <button
                         type="button"
-                        className="wa-btn ghost"
-                        style={{ padding: '5px 12px', fontSize: 12.5 }}
+                        className="draft-edit-btn"
                         onClick={() => setSavedPerPreview(null)}
                       >
                         ✏️ Edit
                       </button>
                     </div>
 
-                    <div style={{ marginTop: 12, background: '#ffffff', border: '1px solid #c8d3c3', borderRadius: 10, padding: '8px 12px' }}>
+                    <div style={{ marginTop: 12, background: '#ffffff', border: '1px solid #d5ded2', borderRadius: 10, padding: '8px 12px' }}>
                       {savedPerPreview.items.map((item, idx) => (
                         <div key={idx} className="history-detail-row" style={{ alignItems: 'center', gap: 10 }}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2214,15 +2226,35 @@ export default function App() {
                       </div>
                     )}
 
-                    <div style={{ marginTop: 12 }}>
-                      <button
-                        type="button"
-                        className="wa-btn whatsapp"
-                        style={{ width: '100%' }}
-                        onClick={sendPeriodicFromPreview}
-                      >
-                        📤 {isAr ? `إرسال الطلب إلى ${savedPerPreview.targetRole}` : `Send Request to ${savedPerPreview.targetRole}`}
-                      </button>
+                    <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {roleId === 'cost_control' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="wa-btn"
+                            style={{ width: '100%' }}
+                            onClick={() => sendPeriodicFromPreview('office')}
+                          >
+                            📤 {isAr ? 'إرسال إلى مكتب مراقبة التكاليف' : 'Send to Cost Control Office'}
+                          </button>
+                          <button
+                            type="button"
+                            className="draft-escalate-btn"
+                            onClick={() => sendPeriodicFromPreview('owner')}
+                          >
+                            👑 {isAr ? 'إرسال لاعتماد المالكة (للمبالغ الكبيرة)' : 'Escalate to Owner (Lyudmyla) — Large / Unclear Amount'}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="wa-btn"
+                          style={{ width: '100%' }}
+                          onClick={() => sendPeriodicFromPreview('manager')}
+                        >
+                          📤 {isAr ? 'إرسال الطلب إلى مدير مراقبة التكاليف' : 'Send to Cost Control Manager'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2340,31 +2372,6 @@ export default function App() {
                                   <span>{req.step2?.name ? `✓ ${req.step2.name}` : ''}</span>
                                   <span>{isOwnerOpen ? (isUk ? 'Згорнути' : 'Hide') : (isUk ? 'Натисніть для деталей' : 'Tap for details')}</span>
                                 </div>
-                                <div className="owner-card-actions" onClick={(e) => e.stopPropagation()}>
-                                  <button
-                                    className="wa-btn"
-                                    onClick={() => approvePeriodicStep(req.id, 3, false)}
-                                  >
-                                    ✅ {isUk ? 'Погодити' : 'Approve'}
-                                  </button>
-                                  <button
-                                    className="wa-btn red"
-                                    onClick={() => rejectPeriodicStep(req.id, 3)}
-                                  >
-                                    ❌ {isUk ? 'Відхилити' : 'Reject'}
-                                  </button>
-                                  <button
-                                    className="wa-btn owner-contact-btn"
-                                    onClick={() =>
-                                      sendWhatsApp(
-                                        waPhones.costMgr,
-                                        `Hi Cost Control Manager, regarding Equipment Request ${req.id} (${branchTitle} - ${req.department}, Total: ${reqTotalCost.toLocaleString()} EGP):\n${req.items.map((i) => `- ${i.name} (Have: ${i.inventory ?? 0}, Need: ${i.qty}${i.unitPrice ? `, Price: ${i.unitPrice} EGP` : ''})`).join('\n')}`
-                                      )
-                                    }
-                                  >
-                                    📞 {isUk ? 'Зв’язатися з Cost Control Manager' : 'Contact Cost Control Manager'}
-                                  </button>
-                                </div>
                               </div>
 
                               {isOwnerOpen && (
@@ -2425,6 +2432,36 @@ export default function App() {
                                   </div>
                                 </div>
                               )}
+
+                              <div
+                                className="owner-card-actions"
+                                style={{ padding: '0 14px 12px', marginTop: isOwnerOpen ? 0 : 2 }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  className="wa-btn"
+                                  onClick={() => approvePeriodicStep(req.id, 3, false)}
+                                >
+                                  ✅ {isUk ? 'Погодити' : 'Approve'}
+                                </button>
+                                <button
+                                  className="wa-btn red"
+                                  onClick={() => rejectPeriodicStep(req.id, 3)}
+                                >
+                                  ❌ {isUk ? 'Відхилити' : 'Reject'}
+                                </button>
+                                <button
+                                  className="wa-btn owner-contact-btn"
+                                  onClick={() =>
+                                    sendWhatsApp(
+                                      waPhones.costMgr,
+                                      `Hi Cost Control Manager, regarding Equipment Request ${req.id} (${branchTitle} - ${req.department}, Total: ${formatEGP(reqTotalCost)} EGP):\n${req.items.map((i) => `- ${i.name} (Have: ${i.inventory ?? 0}, Need: ${i.qty}${i.unitPrice ? `, Price: ${formatEGP(i.unitPrice)} EGP` : ''})`).join('\n')}`
+                                    )
+                                  }
+                                >
+                                  📞 {isUk ? 'Зв’язатися з Cost Control Manager' : 'Contact Cost Control Manager'}
+                                </button>
+                              </div>
                             </div>
                           )
                         }

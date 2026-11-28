@@ -256,6 +256,52 @@ body {
   font-size: 15px;
 }
 
+.wa-contacts-bar {
+  background: #f8faf8;
+  border: 1px solid #e1e8df;
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: #425348;
+}
+
+.wa-contacts-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wa-contact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ffffff;
+  border: 1px solid #dce4da;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: #2b3a31;
+}
+
+.wa-contact-edit-btn {
+  border: 1px solid #cbd5ce;
+  background: #ffffff;
+  color: #47584e;
+  border-radius: 7px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-contact-edit-btn:hover {
+  background: #f0f4f1;
+  color: #0e3a2a;
+}
+
 .wa-table-wrap {
   width: 100%;
   overflow: visible;

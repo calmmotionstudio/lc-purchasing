@@ -295,28 +295,37 @@ export default function App() {
   }
 
   // ============ WHATSAPP NUMBERS ============
+  const DEFAULT_WA_PHONES = {
+    office: '201000000001',
+    costMgr: '201000000003',
+    owner: '201000000004',
+    supplier: '',
+  }
   const [waPhones, setWaPhones] = useState(() => ({
-    office: localStorage.getItem('lc_wa_office') || '',
-    costMgr: localStorage.getItem('lc_wa_costmgr') || '',
-    owner: localStorage.getItem('lc_wa_owner') || '',
-    supplier: localStorage.getItem('lc_wa_supplier') || '',
+    office: localStorage.getItem('lc_wa_office') || DEFAULT_WA_PHONES.office,
+    costMgr: localStorage.getItem('lc_wa_costmgr') || DEFAULT_WA_PHONES.costMgr,
+    owner: localStorage.getItem('lc_wa_owner') || DEFAULT_WA_PHONES.owner,
+    supplier: localStorage.getItem('lc_wa_supplier') || DEFAULT_WA_PHONES.supplier,
   }))
+  const [editingWaPhones, setEditingWaPhones] = useState(false)
 
   const saveWaPhones = () => {
     localStorage.setItem('lc_wa_office', waPhones.office)
     localStorage.setItem('lc_wa_costmgr', waPhones.costMgr)
     localStorage.setItem('lc_wa_owner', waPhones.owner)
     localStorage.setItem('lc_wa_supplier', waPhones.supplier)
-    notify(isAr ? '✅ تم حفظ أرقام الواتساب' : '✅ WhatsApp numbers saved')
+    setEditingWaPhones(false)
+    notify(isAr ? '✅ تم حفظ أرقام الواتساب' : '✅ WhatsApp contacts saved')
   }
 
   const clearWaPhones = () => {
-    setWaPhones({ office: '', costMgr: '', owner: '', supplier: '' })
+    setWaPhones({ ...DEFAULT_WA_PHONES })
     localStorage.removeItem('lc_wa_office')
     localStorage.removeItem('lc_wa_costmgr')
     localStorage.removeItem('lc_wa_owner')
     localStorage.removeItem('lc_wa_supplier')
-    notify(isAr ? '🗑️ تم مسح الأرقام' : '🗑️ Numbers cleared')
+    setEditingWaPhones(false)
+    notify(isAr ? 'تمت استعادة الأرقام الافتراضية' : 'Default numbers restored')
   }
 
   const sendWhatsApp = (phone, msg) => {
@@ -1587,38 +1596,103 @@ export default function App() {
             </div>
 
             {roleId !== 'owner' && (
-              <div className="wa-settings">
-                <h3>📱 {isAr ? 'أرقام الواتساب - الدوري' : 'Periodic WhatsApp Numbers'}</h3>
-                <div className="wa-grid">
-                  {roleId === 'manager' && (
-                    <div className="wa-field">
-                      <label>Cost Control Manager WhatsApp</label>
-                      <input placeholder="2010xxxxxxxx" value={waPhones.costMgr} onChange={(e) => setWaPhones((p) => ({ ...p, costMgr: e.target.value }))} />
+              <div className="wa-contacts-bar">
+                {!editingWaPhones ? (
+                  <div className="wa-contacts-summary">
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                      <span style={{ fontWeight: 700, color: '#425348' }}>
+                        📱 {isAr ? 'جهات اتصال الموافقات:' : 'Approval Contacts (WhatsApp):'}
+                      </span>
+                      {roleId === 'manager' && (
+                        <>
+                          <span className="wa-contact-pill">
+                            Cost Control Manager: <b>{waPhones.costMgr || DEFAULT_WA_PHONES.costMgr}</b>
+                          </span>
+                          <span className="wa-contact-pill">
+                            Owner (Lyudmyla): <b>{waPhones.owner || DEFAULT_WA_PHONES.owner}</b>
+                          </span>
+                        </>
+                      )}
+                      {roleId === 'cost_control' && (
+                        <>
+                          <span className="wa-contact-pill">
+                            Cost Control Office: <b>{waPhones.office || DEFAULT_WA_PHONES.office}</b>
+                          </span>
+                          <span className="wa-contact-pill">
+                            Owner (Lyudmyla): <b>{waPhones.owner || DEFAULT_WA_PHONES.owner}</b>
+                          </span>
+                        </>
+                      )}
+                      {roleId === 'cost_office' && (
+                        <span className="wa-contact-pill">
+                          Owner (Lyudmyla): <b>{waPhones.owner || DEFAULT_WA_PHONES.owner}</b>
+                        </span>
+                      )}
                     </div>
-                  )}
-                  {roleId === 'cost_control' && (
-                    <>
-                      <div className="wa-field">
-                        <label>Cost Control Office WhatsApp</label>
-                        <input placeholder="2010xxxxxxxx" value={waPhones.office} onChange={(e) => setWaPhones((p) => ({ ...p, office: e.target.value }))} />
-                      </div>
-                      <div className="wa-field">
-                        <label>Owner / Lyudmyla WhatsApp</label>
-                        <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
-                      </div>
-                    </>
-                  )}
-                  {roleId === 'cost_office' && (
-                    <div className="wa-field">
-                      <label>Owner / Lyudmyla WhatsApp</label>
-                      <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
+                    <button
+                      type="button"
+                      className="wa-contact-edit-btn"
+                      onClick={() => setEditingWaPhones(true)}
+                    >
+                      ✏️ {isAr ? 'تعديل' : 'Edit'}
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <strong style={{ fontSize: 12.5, color: '#0e3a2a' }}>
+                        📱 {isAr ? 'تعديل أرقام الواتساب' : 'Edit Approval WhatsApp Numbers'}
+                      </strong>
+                      <button
+                        type="button"
+                        className="wa-contact-edit-btn"
+                        onClick={() => setEditingWaPhones(false)}
+                      >
+                        ✕ {isAr ? 'إلغاء' : 'Cancel'}
+                      </button>
                     </div>
-                  )}
-                </div>
-                <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="wa-btn whatsapp" onClick={saveWaPhones}>💾 Save Numbers</button>
-                  <button className="wa-btn ghost" onClick={clearWaPhones}>🗑️ Clear</button>
-                </div>
+                    <div className="wa-grid">
+                      {roleId === 'manager' && (
+                        <>
+                          <div className="wa-field">
+                            <label>Cost Control Manager WhatsApp</label>
+                            <input placeholder="2010xxxxxxxx" value={waPhones.costMgr} onChange={(e) => setWaPhones((p) => ({ ...p, costMgr: e.target.value }))} />
+                          </div>
+                          <div className="wa-field">
+                            <label>Owner / Lyudmyla WhatsApp</label>
+                            <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
+                          </div>
+                        </>
+                      )}
+                      {roleId === 'cost_control' && (
+                        <>
+                          <div className="wa-field">
+                            <label>Cost Control Office WhatsApp</label>
+                            <input placeholder="2010xxxxxxxx" value={waPhones.office} onChange={(e) => setWaPhones((p) => ({ ...p, office: e.target.value }))} />
+                          </div>
+                          <div className="wa-field">
+                            <label>Owner / Lyudmyla WhatsApp</label>
+                            <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
+                          </div>
+                        </>
+                      )}
+                      {roleId === 'cost_office' && (
+                        <div className="wa-field">
+                          <label>Owner / Lyudmyla WhatsApp</label>
+                          <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button className="wa-btn" style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={saveWaPhones}>
+                        ✅ Save
+                      </button>
+                      <button className="wa-btn ghost" style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={clearWaPhones}>
+                        ↺ Reset Default
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

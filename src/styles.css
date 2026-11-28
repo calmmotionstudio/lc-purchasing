@@ -661,14 +661,19 @@ td select {
 }
 
 .per-row-grid.with-pricing {
-  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.3fr) 62px 104px 108px 118px 84px 34px;
+  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.35fr) 64px 104px 110px 124px 36px;
 }
 
 .per-row-grid > div,
 .daily-row-grid > div,
-.per-steppers-pair > div {
+.per-steppers-pair > div,
+.per-pair-row > div {
   min-width: 0;
   max-width: 100%;
+}
+
+.per-pair-row {
+  display: contents;
 }
 
 .per-row-head {
@@ -684,7 +689,7 @@ td select {
 }
 
 .per-row-head.with-pricing {
-  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.3fr) 62px 104px 108px 118px 84px 34px;
+  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.35fr) 64px 104px 110px 124px 36px;
   font-size: 12px;
 }
 
@@ -1015,10 +1020,12 @@ td select {
   .per-remove-desktop-cell {
     display: none;
   }
-  .per-steppers-pair {
+  .per-steppers-pair,
+  .per-pair-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
+    gap: 10px;
+    align-items: end;
   }
   .stepper-box {
     width: 100%;

@@ -82,8 +82,9 @@ const ITEM_IMAGES = {
   'CAT-SOUP-S': './items/soup-spoon.jpg',
 }
 
-function getItemPhotoByName(itemName, customPhoto) {
+function getItemPhotoByName(itemName, customPhoto, bId = 'cairo') {
   if (customPhoto) return customPhoto
+  if (bId && bId !== 'cairo') return null
   const q = (itemName || '').trim().toLowerCase()
   if (!q) return null
   const cat = CURATED_CATALOG.find((c) => c.name.toLowerCase() === q)
@@ -531,7 +532,7 @@ export default function App() {
           inventory: Number(r.inventory || 0),
           unitPrice,
           lineTotal: Number((unitPrice * qty).toFixed(2)),
-          photo: getItemPhotoByName(r.name, r.photo) || '',
+          photo: getItemPhotoByName(r.name, r.photo, branchId) || '',
           qty,
         }
       })
@@ -1763,7 +1764,6 @@ export default function App() {
                     <div>{isAr ? 'الموجود حالياً' : 'Have Now'}</div>
                     {roleId === 'cost_control' && <div>Price / Unit</div>}
                     <div>{isAr ? 'المطلوب' : 'Need to Order'}</div>
-                    {roleId === 'cost_control' && <div>Total</div>}
                     <div></div>
                   </div>
                   {perRows.map((row, idx) => {
@@ -1773,8 +1773,7 @@ export default function App() {
                     const filteredCatItems = !q || exactMatch
                       ? catItems
                       : catItems.filter((s) => s.name.toLowerCase().includes(q) || s.nameAr.includes(row.name.trim()))
-                    const resolvedPhoto = getItemPhotoByName(row.name, row.photo)
-                    const rowLineTotal = Number(row.unitPrice || 0) * Number(row.qty || 0)
+                    const resolvedPhoto = getItemPhotoByName(row.name, row.photo, branchId)
                     return (
                       <div key={idx} className={`per-row-grid ${roleId === 'cost_control' ? 'with-pricing' : ''}`}>
                         <div className="item-num-desktop">#{idx + 1}</div>
@@ -1917,126 +1916,162 @@ export default function App() {
                           )}
                         </div>
 
-                        {roleId === 'cost_control' && (
-                          <div>
-                            <div className="per-cell-label">Photo</div>
-                            <label className="per-photo-box" title="Upload or change item photo">
-                              <input
-                                type="file"
-                                accept="image/*"
-                                style={{ display: 'none' }}
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0]
-                                  if (!file) return
-                                  const reader = new FileReader()
-                                  reader.onload = () => {
-                                    setPerRows((p) =>
-                                      p.map((r, i) => (i === idx ? { ...r, photo: String(reader.result || '') } : r))
-                                    )
-                                  }
-                                  reader.readAsDataURL(file)
-                                }}
-                              />
-                              {resolvedPhoto ? (
-                                <img src={resolvedPhoto} alt={row.name || 'Item'} className="per-photo-thumb" style={{ cursor: 'pointer' }} />
-                              ) : (
-                                <span className="per-photo-placeholder">📷</span>
-                              )}
-                            </label>
-                          </div>
-                        )}
+                        {roleId === 'cost_control' ? (
+                          <>
+                            <div className="per-pair-row">
+                              <div>
+                                <div className="per-cell-label">Photo</div>
+                                <label className="per-photo-box" title="Upload or change item photo">
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    style={{ display: 'none' }}
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0]
+                                      if (!file) return
+                                      const reader = new FileReader()
+                                      reader.onload = () => {
+                                        setPerRows((p) =>
+                                          p.map((r, i) => (i === idx ? { ...r, photo: String(reader.result || '') } : r))
+                                        )
+                                      }
+                                      reader.readAsDataURL(file)
+                                    }}
+                                  />
+                                  {resolvedPhoto ? (
+                                    <img src={resolvedPhoto} alt={row.name || 'Item'} className="per-photo-thumb" style={{ cursor: 'pointer' }} />
+                                  ) : (
+                                    <span className="per-photo-placeholder">📷</span>
+                                  )}
+                                </label>
+                              </div>
 
-                        <div className="per-steppers-pair">
-                          <div>
-                            <div className="per-cell-label">{isAr ? 'الموجود حالياً' : 'Inventory (Have Now)'}</div>
-                            <div className="inv-badge-wrap">
-                              <span className="inv-count-pill">{row.inventory || 0}</span>
-                              {roleId === 'manager' && (
-                                <div className="inv-arrow-stack">
+                              <div>
+                                <div className="per-cell-label">{isAr ? 'الموجود حالياً' : 'Inventory (Have Now)'}</div>
+                                <div className="inv-badge-wrap">
+                                  <span className="inv-count-pill">{row.inventory || 0}</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="per-pair-row">
+                              <div>
+                                <div className="per-cell-label">Price / Unit (EGP)</div>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  placeholder="0 EGP"
+                                  className="per-price-input"
+                                  value={row.unitPrice ?? ''}
+                                  onChange={(e) => setPerRows((p) => p.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))}
+                                />
+                              </div>
+
+                              <div>
+                                <div className="per-cell-label">Need to Order</div>
+                                <div className="stepper-box">
                                   <button
                                     type="button"
-                                    className="inv-arrow-btn"
-                                    title="Increase inventory"
+                                    className="stepper-btn"
                                     onClick={() =>
                                       setPerRows((p) =>
-                                        p.map((r, i) => (i === idx ? { ...r, inventory: String(Number(r.inventory || 0) + 1) } : r))
+                                        p.map((r, i) => (i === idx ? { ...r, qty: String(Math.max(0, Number(r.qty || 0) - 1)) } : r))
                                       )
                                     }
                                   >
-                                    ▲
+                                    −
                                   </button>
+                                  <input
+                                    type="number"
+                                    className="stepper-val"
+                                    value={row.qty}
+                                    onChange={(e) => setPerRows((p) => p.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))}
+                                  />
                                   <button
                                     type="button"
-                                    className="inv-arrow-btn"
-                                    title="Decrease inventory"
+                                    className="stepper-btn plus"
                                     onClick={() =>
                                       setPerRows((p) =>
-                                        p.map((r, i) => (i === idx ? { ...r, inventory: String(Math.max(0, Number(r.inventory || 0) - 1)) } : r))
+                                        p.map((r, i) => (i === idx ? { ...r, qty: String(Number(r.qty || 0) + 1) } : r))
                                       )
                                     }
                                   >
-                                    ▼
+                                    +
                                   </button>
                                 </div>
-                              )}
+                              </div>
                             </div>
-                          </div>
-
-                          {roleId === 'cost_control' && (
+                          </>
+                        ) : (
+                          <div className="per-steppers-pair">
                             <div>
-                              <div className="per-cell-label">Price / Unit (EGP)</div>
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                placeholder="0 EGP"
-                                className="per-price-input"
-                                value={row.unitPrice ?? ''}
-                                onChange={(e) => setPerRows((p) => p.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))}
-                              />
+                              <div className="per-cell-label">{isAr ? 'الموجود حالياً' : 'Inventory (Have Now)'}</div>
+                              <div className="inv-badge-wrap">
+                                <span className="inv-count-pill">{row.inventory || 0}</span>
+                                {roleId === 'manager' && (
+                                  <div className="inv-arrow-stack">
+                                    <button
+                                      type="button"
+                                      className="inv-arrow-btn"
+                                      title="Increase inventory"
+                                      onClick={() =>
+                                        setPerRows((p) =>
+                                          p.map((r, i) => (i === idx ? { ...r, inventory: String(Number(r.inventory || 0) + 1) } : r))
+                                        )
+                                      }
+                                    >
+                                      ▲
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="inv-arrow-btn"
+                                      title="Decrease inventory"
+                                      onClick={() =>
+                                        setPerRows((p) =>
+                                          p.map((r, i) => (i === idx ? { ...r, inventory: String(Math.max(0, Number(r.inventory || 0) - 1)) } : r))
+                                        )
+                                      }
+                                    >
+                                      ▼
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          )}
 
-                          <div>
-                            <div className="per-cell-label">Need to Order</div>
-                            <div className="stepper-box">
-                              <button
-                                type="button"
-                                className="stepper-btn"
-                                onClick={() =>
-                                  setPerRows((p) =>
-                                    p.map((r, i) => (i === idx ? { ...r, qty: String(Math.max(0, Number(r.qty || 0) - 1)) } : r))
-                                  )
-                                }
-                              >
-                                −
-                              </button>
-                              <input
-                                type="number"
-                                className="stepper-val"
-                                value={row.qty}
-                                onChange={(e) => setPerRows((p) => p.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))}
-                              />
-                              <button
-                                type="button"
-                                className="stepper-btn plus"
-                                onClick={() =>
-                                  setPerRows((p) =>
-                                    p.map((r, i) => (i === idx ? { ...r, qty: String(Number(r.qty || 0) + 1) } : r))
-                                  )
-                                }
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-
-                        {roleId === 'cost_control' && (
-                          <div>
-                            <div className="per-cell-label">Line Total</div>
-                            <div style={{ fontWeight: 800, color: '#0e3a2a', fontSize: 13.5, paddingTop: 7 }}>
-                              {rowLineTotal.toLocaleString()} EGP
+                            <div>
+                              <div className="per-cell-label">Need to Order</div>
+                              <div className="stepper-box">
+                                <button
+                                  type="button"
+                                  className="stepper-btn"
+                                  onClick={() =>
+                                    setPerRows((p) =>
+                                      p.map((r, i) => (i === idx ? { ...r, qty: String(Math.max(0, Number(r.qty || 0) - 1)) } : r))
+                                    )
+                                  }
+                                >
+                                  −
+                                </button>
+                                <input
+                                  type="number"
+                                  className="stepper-val"
+                                  value={row.qty}
+                                  onChange={(e) => setPerRows((p) => p.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))}
+                                />
+                                <button
+                                  type="button"
+                                  className="stepper-btn plus"
+                                  onClick={() =>
+                                    setPerRows((p) =>
+                                      p.map((r, i) => (i === idx ? { ...r, qty: String(Number(r.qty || 0) + 1) } : r))
+                                    )
+                                  }
+                                >
+                                  +
+                                </button>
+                              </div>
                             </div>
                           </div>
                         )}
@@ -2236,7 +2271,7 @@ export default function App() {
                                     )}
                                   </div>
                                   {req.items.map((item, idx) => {
-                                    const itemPhoto = getItemPhotoByName(item.name, item.photo)
+                                    const itemPhoto = getItemPhotoByName(item.name, item.photo, req.branchId)
                                     const unitP = Number(item.unitPrice || 0)
                                     const lineSum = unitP * Number(item.qty || 0)
                                     return (
@@ -2329,7 +2364,7 @@ export default function App() {
                               <div>{(roleId === 'cost_control' || roleId === 'owner') ? 'Qty & Price (EGP)' : (isUk ? 'Замовити' : isAr ? 'المطلوب' : 'Need to Order')}</div>
                             </div>
                             {req.items.map((item, idx) => {
-                              const itemPhoto = getItemPhotoByName(item.name, item.photo)
+                              const itemPhoto = getItemPhotoByName(item.name, item.photo, req.branchId)
                               const unitP = Number(item.unitPrice || 0)
                               const lineSum = unitP * Number(item.qty || 0)
                               return (

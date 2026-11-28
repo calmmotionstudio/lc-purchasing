@@ -91,6 +91,13 @@ function getItemPhotoByName(itemName, customPhoto, bId = 'cairo') {
   return cat && ITEM_IMAGES[cat.id] ? ITEM_IMAGES[cat.id] : null
 }
 
+function formatEGP(val) {
+  return Number(val || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
+
 function buildInitialInventoryCounts() {
   const counts = {}
   for (const b of BRANCHES) {
@@ -1897,6 +1904,7 @@ export default function App() {
                                       }}
                                     >
                                       <span>
+                                        {getItemPhotoByName(s.name, null, branchId) ? '📷 ' : ''}
                                         <b>{isAr ? s.nameAr : s.name}</b>
                                         <span style={{ color: '#526359', marginInlineStart: 6, fontSize: 12 }}>
                                           {isAr ? s.name : s.nameAr}
@@ -1920,30 +1928,35 @@ export default function App() {
                           <>
                             <div className="per-pair-row">
                               <div>
-                                <div className="per-cell-label">Photo</div>
-                                <label className="per-photo-box" title="Upload or change item photo">
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    style={{ display: 'none' }}
-                                    onChange={(e) => {
-                                      const file = e.target.files?.[0]
-                                      if (!file) return
-                                      const reader = new FileReader()
-                                      reader.onload = () => {
-                                        setPerRows((p) =>
-                                          p.map((r, i) => (i === idx ? { ...r, photo: String(reader.result || '') } : r))
-                                        )
-                                      }
-                                      reader.readAsDataURL(file)
-                                    }}
-                                  />
+                                <div className="per-cell-label">Inventory Photo (Ref)</div>
+                                <div className="per-photo-box">
                                   {resolvedPhoto ? (
-                                    <img src={resolvedPhoto} alt={row.name || 'Item'} className="per-photo-thumb" style={{ cursor: 'pointer' }} />
+                                    <img
+                                      src={resolvedPhoto}
+                                      alt={row.name || 'Item'}
+                                      className="per-photo-thumb"
+                                      style={{ cursor: 'pointer' }}
+                                      title="Tap to enlarge Inventory photo"
+                                      onClick={() =>
+                                        setZoomedInvItem({
+                                          name: row.name,
+                                          spec: row.specs || 'Inventory reference photo',
+                                          imgSrc: resolvedPhoto,
+                                          qty: row.inventory || 0,
+                                          unit: 'pcs',
+                                        })
+                                      }
+                                    />
                                   ) : (
-                                    <span className="per-photo-placeholder">📷</span>
+                                    <span
+                                      className="per-photo-placeholder"
+                                      style={{ cursor: 'default', width: 'auto', padding: '0 10px', fontSize: 11.5 }}
+                                      title="No photo in this restaurant's Inventory"
+                                    >
+                                      No photo
+                                    </span>
                                   )}
-                                </label>
+                                </div>
                               </div>
 
                               <div>
@@ -1956,12 +1969,12 @@ export default function App() {
 
                             <div className="per-pair-row">
                               <div>
-                                <div className="per-cell-label">Price / Unit (EGP)</div>
+                                <div className="per-cell-label">Price / Unit (1 pc, EGP)</div>
                                 <input
                                   type="number"
                                   min="0"
                                   step="0.01"
-                                  placeholder="0 EGP"
+                                  placeholder="0.00 EGP"
                                   className="per-price-input"
                                   value={row.unitPrice ?? ''}
                                   onChange={(e) => setPerRows((p) => p.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))}
@@ -2090,10 +2103,13 @@ export default function App() {
                   return (
                     <div className="per-total-bar">
                       <div style={{ fontSize: 13, color: '#2b3a31' }}>
-                        <strong>Total Order Summary</strong> ({perRows.filter((r) => r.name.trim()).length} items · {totalUnits} units)
+                        <strong>Total Order Cost (Price × Qty)</strong>
+                        <div style={{ fontSize: 11.5, color: '#526359', marginTop: 2 }}>
+                          {perRows.filter((r) => r.name.trim()).length} items · {totalUnits} units
+                        </div>
                       </div>
                       <strong style={{ fontSize: 17, color: '#0e3a2a' }}>
-                        💰 {draftTotal.toLocaleString()} EGP
+                        💰 {formatEGP(draftTotal)} EGP
                       </strong>
                     </div>
                   )
@@ -2216,7 +2232,7 @@ export default function App() {
                                   </div>
                                   <div className="history-card-right">
                                     <span className="owner-total-pill">
-                                      💰 {isUk ? 'Сума:' : 'Total:'} {reqTotalCost.toLocaleString()} EGP
+                                      💰 {isUk ? 'Сума:' : 'Total:'} {formatEGP(reqTotalCost)} EGP
                                     </span>
                                     <span className="wa-badge amber compact">{isUk ? '⏳ На погодження' : '⏳ Final Approval'}</span>
                                     <span style={{ fontWeight: 700, color: '#0e3a2a', fontSize: 13 }}>{isOwnerOpen ? '▾' : '▸'}</span>
@@ -2289,7 +2305,7 @@ export default function App() {
                                           <strong style={{ color: '#0e3a2a' }}>× {item.qty}</strong>
                                           {unitP > 0 && (
                                             <span style={{ display: 'block', fontSize: 11.5, color: '#3f5749' }}>
-                                              {unitP.toLocaleString()} EGP/pc = <b>{lineSum.toLocaleString()} EGP</b>
+                                              {formatEGP(unitP)} EGP/pc = <b>{formatEGP(lineSum)} EGP</b>
                                             </span>
                                           )}
                                         </span>
@@ -2301,7 +2317,7 @@ export default function App() {
                                       {isUk ? 'Загальна вартість запиту:' : 'Total Request Cost:'}
                                     </span>
                                     <strong style={{ fontSize: 15, color: '#0e3a2a' }}>
-                                      💰 {reqTotalCost.toLocaleString()} EGP
+                                      💰 {formatEGP(reqTotalCost)} EGP
                                     </strong>
                                   </div>
                                   <div style={{ marginTop: 10 }}>
@@ -2392,12 +2408,12 @@ export default function App() {
                                         style={{ width: 78, padding: '3px 6px', border: '1px solid #9ab0a2', borderRadius: 6, fontSize: 12, fontWeight: 700 }}
                                       />
                                       <span style={{ fontSize: 11.5, color: '#3f5749' }}>
-                                        = {lineSum.toLocaleString()} EGP
+                                        = {formatEGP(lineSum)} EGP
                                       </span>
                                     </div>
                                   ) : unitP > 0 && (roleId === 'cost_control' || roleId === 'owner') ? (
                                     <div style={{ fontSize: 11.5, color: '#3f5749', marginTop: 2 }}>
-                                      {unitP.toLocaleString()} EGP/pc = <b>{lineSum.toLocaleString()} EGP</b>
+                                      {formatEGP(unitP)} EGP/pc = <b>{formatEGP(lineSum)} EGP</b>
                                     </div>
                                   ) : null}
                                 </div>
@@ -2411,7 +2427,7 @@ export default function App() {
                                 Total Request Cost:
                               </span>
                               <strong style={{ fontSize: 15, color: '#0e3a2a' }}>
-                                💰 {req.items.reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 0), 0).toLocaleString()} EGP
+                                💰 {formatEGP(req.items.reduce((s, it) => s + Number(it.unitPrice || 0) * Number(it.qty || 0), 0))} EGP
                               </strong>
                             </div>
                           )}

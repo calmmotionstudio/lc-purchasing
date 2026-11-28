@@ -87,7 +87,7 @@ function getItemPhotoByName(itemName, customPhoto) {
   const q = (itemName || '').trim().toLowerCase()
   if (!q) return null
   const cat = CURATED_CATALOG.find((c) => c.name.toLowerCase() === q)
-  return cat && ITEM_PHOTO_BY_ID[cat.id] ? ITEM_PHOTO_BY_ID[cat.id] : null
+  return cat && ITEM_IMAGES[cat.id] ? ITEM_IMAGES[cat.id] : null
 }
 
 function buildInitialInventoryCounts() {
@@ -735,6 +735,7 @@ export default function App() {
   const [invBranchPicked, setInvBranchPicked] = useState(false)
   const [invCatOpen, setInvCatOpen] = useState(false)
   const [invSearch, setInvSearch] = useState('')
+  const [zoomedInvItem, setZoomedInvItem] = useState(null)
   const [editingInvId, setEditingInvId] = useState(null)
   const [invEditQty, setInvEditQty] = useState('')
   const [invEditReason, setInvEditReason] = useState('')
@@ -2793,7 +2794,11 @@ export default function App() {
                     const isEditing = editingInvId === item.id
                     return (
                       <div key={item.id} className="inv-item-card" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-                        <div style={{ display: 'flex', flexDirection: 'inherit' }}>
+                        <div
+                          style={{ display: 'flex', flexDirection: 'inherit', cursor: 'pointer' }}
+                          onClick={() => setZoomedInvItem({ ...item, imgSrc, qty })}
+                          title="Tap to view larger"
+                        >
                           <div className="inv-item-media" style={{ width: '100%', height: 145 }}>
                             {imgSrc ? (
                               <img src={imgSrc} alt={item.name} loading="lazy" />
@@ -3194,6 +3199,36 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {zoomedInvItem && (
+        <div className="item-modal-backdrop" onClick={() => setZoomedInvItem(null)}>
+          <div className="item-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="item-modal-media">
+              {zoomedInvItem.imgSrc ? (
+                <img src={zoomedInvItem.imgSrc} alt={zoomedInvItem.name} />
+              ) : (
+                <span style={{ fontSize: 72, padding: 32 }}>{zoomedInvItem.emoji || '📦'}</span>
+              )}
+            </div>
+            <div style={{ padding: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                <div>
+                  <strong style={{ fontSize: 17, color: '#0e3a2a', display: 'block' }}>{zoomedInvItem.name}</strong>
+                  <div style={{ fontSize: 13, color: '#526359', marginTop: 4 }}>{zoomedInvItem.spec}</div>
+                </div>
+                <span className="wa-badge green">
+                  {zoomedInvItem.qty} {zoomedInvItem.unit}
+                </span>
+              </div>
+              <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="wa-btn ghost" onClick={() => setZoomedInvItem(null)}>
+                  ✕ Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && <div className="wa-toast">{toast}</div>}
     </div>

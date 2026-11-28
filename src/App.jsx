@@ -1988,7 +1988,6 @@ export default function App() {
                                   ) : (
                                     <span
                                       className="per-photo-placeholder"
-                                      style={{ cursor: 'default', width: 'auto', padding: '0 10px', fontSize: 11.5 }}
                                       title="No photo in this restaurant's Inventory"
                                     >
                                       No photo

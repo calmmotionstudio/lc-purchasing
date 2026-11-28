@@ -12,7 +12,7 @@ body {
 }
 
 .wa-container {
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
   background: #ffffff;
   border-radius: 18px;
@@ -488,6 +488,8 @@ td select {
 .stepper-box {
   display: inline-flex;
   align-items: center;
+  width: 100%;
+  max-width: 132px;
   background: #f4f7f3;
   border: 1px solid #c8d3c3;
   border-radius: 10px;
@@ -496,18 +498,19 @@ td select {
 }
 
 .stepper-btn {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 32px;
   border-radius: 8px;
   border: none;
   background: #ffffff;
   color: #15221b;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
@@ -518,16 +521,16 @@ td select {
 
 .stepper-val {
   flex: 1;
-  width: 54px !important;
-  min-width: 44px;
+  width: 0 !important;
+  min-width: 32px;
   text-align: center;
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   border: none !important;
   background: transparent;
   outline: none;
-  padding: 0 4px !important;
+  padding: 0 2px !important;
   -moz-appearance: textfield;
 }
 
@@ -700,15 +703,15 @@ td select {
 /* Responsive vertical cards for request tables on tablet & mobile (no horizontal scroll) */
 .per-row-grid {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1.05fr) minmax(0, 1.45fr) 126px 126px 38px;
-  gap: 8px;
-  align-items: start;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.4fr) 120px 136px 40px;
+  gap: 12px;
+  align-items: center;
   padding: 12px;
   border-bottom: 1.5px solid #dfe6dc;
 }
 
 .per-row-grid.with-pricing {
-  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.35fr) 64px 104px 110px 124px 36px;
+  grid-template-columns: 36px minmax(0, 0.95fr) minmax(0, 1.3fr) 72px 102px 114px 134px 40px;
 }
 
 .per-row-grid > div,
@@ -725,18 +728,19 @@ td select {
 
 .per-row-head {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1.05fr) minmax(0, 1.45fr) 126px 126px 38px;
-  gap: 8px;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.4fr) 120px 136px 40px;
+  gap: 12px;
+  align-items: center;
   background: #0e3a2a;
   color: #ffffff;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   border-radius: 11px 11px 0 0;
 }
 
 .per-row-head.with-pricing {
-  grid-template-columns: 28px minmax(0, 0.95fr) minmax(0, 1.35fr) 64px 104px 110px 124px 36px;
+  grid-template-columns: 36px minmax(0, 0.95fr) minmax(0, 1.3fr) 72px 102px 114px 134px 40px;
   font-size: 12px;
 }
 
@@ -757,18 +761,20 @@ td select {
 }
 
 .per-photo-placeholder {
-  width: 44px;
-  height: 44px;
+  width: 58px;
+  height: 40px;
   border-radius: 8px;
   border: 1.5px dashed #b4c8ba;
   background: #f6faf7;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  text-align: center;
+  line-height: 1.15;
+  padding: 2px 4px;
+  font-size: 10.5px;
   color: #526359;
   flex-shrink: 0;
-  cursor: pointer;
 }
 
 .per-price-input {
@@ -847,8 +853,9 @@ td select {
 .item-num-desktop {
   font-weight: 800;
   color: #0e3a2a;
-  padding-top: 8px;
+  padding-top: 0;
   font-size: 13px;
+  text-align: center;
 }
 
 .item-card-top-bar {
@@ -957,9 +964,9 @@ td select {
 
 .wf-item-row {
   display: grid;
-  grid-template-columns: 1.2fr 1.5fr 95px 95px;
-  gap: 8px;
-  padding: 8px 12px;
+  grid-template-columns: minmax(110px, 0.9fr) minmax(160px, 1.4fr) 96px minmax(175px, 1.15fr);
+  gap: 12px;
+  padding: 9px 12px;
   border-bottom: 1px solid #eef2ec;
   font-size: 13px;
   align-items: center;
@@ -1027,7 +1034,7 @@ td select {
   gap: 8px;
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 1100px) {
   .per-row-head {
     display: none;
   }
@@ -1326,8 +1333,9 @@ td select {
 
 .daily-row-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) 115px 126px minmax(0, 1fr) 38px;
-  gap: 8px;
+  grid-template-columns: minmax(200px, 1.6fr) 115px 136px minmax(160px, 1fr) 40px;
+  gap: 12px;
+  align-items: center;
   background: #0e3a2a;
   color: #ffffff;
   padding: 10px 12px;
@@ -1338,8 +1346,8 @@ td select {
 
 .daily-row-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) 115px 126px minmax(0, 1fr) 38px;
-  gap: 8px;
+  grid-template-columns: minmax(200px, 1.6fr) 115px 136px minmax(160px, 1fr) 40px;
+  gap: 12px;
   align-items: center;
   padding: 10px 12px;
   border-bottom: 1px solid #eef2ec;

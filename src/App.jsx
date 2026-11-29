@@ -4,37 +4,10 @@ import { INITIAL_STATE, BRANCHES, CURATED_CATALOG } from './data/seedData'
 const STORAGE_KEY = 'lc_unified_purchasing_v6'
 const AUTH_STORAGE_KEY = 'lc_auth_role_v1'
 
-const FIXED_COST_CONTROL_OFFICERS = [
-  { id: 'cc_office_1', label: 'Cost Control Office · Main (El Gouna / Cairo)', phone: '201000000001' },
-  { id: 'cc_office_2', label: 'Cost Control Office · Night Shift', phone: '201000000002' },
-]
-
-function classifyPosterItem(name) {
-  const n = ` ${(name || '').toLowerCase()} `
-  if (/(foam|silver plate|plate 420|microwave|cover|lid\b|straw|napkin|towel|tissue|sponge|soap|detergent|chlorine|sanitizer|foil|cling|film|\bbag\b|takeaway|container|glove|trash|garbage|clean|bleach|disposable|toothpick|skewer|paper|degreaser|dishwasher|polish|charcoal|candle)/.test(n)) {
-    return { cat: 'Consumables', foodSub: 'Dry, Sauces & Bakery' }
-  }
-  if (/(beer|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|stella|sakara|heineken|desperados|corona|syrup|monin|puree|juice|soda|cola|pepsi|sprite|fanta|schweppes|tonic|red bull|water|dasani|aquafina|coffee|espresso|beans|\btea\b|matcha|kombucha|bitters|triple sec|amaretto|baileys|kahlua|jagermeister|ouzo|arak|sake|soju|alcohol|mojito|daiquiri)/.test(n)) {
-    return { cat: 'Bar & Beverages', foodSub: 'Beverages' }
-  }
-  if (/(beef|chicken|steak|burger|patty|meat|lamb|duck|turkey|fish|salmon|shrimp|prawn|calamari|tuna|crab|bacon|sausage|pepperoni|bresaola|prosciutto|veal|filet|ribeye|striploin|tenderloin)/.test(n)) {
-    return { cat: 'Food', foodSub: 'Meat & Seafood' }
-  }
-  if (/(tomato|onion|garlic|lettuce|potato|carrot|cucumber|pepper|lemon|lime|orange|apple|banana|berry|strawberry|mango|avocado|mushroom|spinach|arugula|rocca|basil|mint|parsley|coriander|cilantro|ginger|chili|zucchini|eggplant|cabbage|broccoli|corn|pineapple|watermelon|melon|grape|pear|peach|kiwi|celery|leek|radish|beet|herb|jalapeno|rucola)/.test(n)) {
-    return { cat: 'Food', foodSub: 'Produce (Veg & Fruit)' }
-  }
-  if (/(milk|cheese|mozzarella|cheddar|parmesan|feta|cream|butter|yogurt|egg|ricotta|mascarpone|brie|gouda|emmental|halloumi|labneh|ghee)/.test(n)) {
-    return { cat: 'Food', foodSub: 'Dairy & Eggs' }
-  }
-  return { cat: 'Food', foodSub: 'Dry, Sauces & Bakery' }
-}
-
 const ROLES = [
-  { id: 'staff', labelEn: 'Kitchen / Bar', labelAr: 'المطبخ / البار', icon: '🍳', pin: '1111', desc: 'Daily food & bar requests & order status', tabs: ['daily', 'my_orders'] },
-  { id: 'manager', labelEn: 'Restaurant Manager', labelAr: 'مدير المطعم', icon: '🧑‍💼', pin: '2222', desc: 'Equipment & supplies orders, receiving, shortages & inventory', tabs: ['periodic', 'daily', 'receiving', 'shortages', 'inventory'] },
-  { id: 'cost_office', labelEn: 'Cost Control Office', labelAr: 'مكتب مراقبة التكاليف', icon: '🗂️', pin: '3333', desc: 'Approve/Reject Daily, view Equipment orders & send to Supplier', tabs: ['daily', 'periodic', 'history', 'shortages'] },
-  { id: 'cost_control', labelEn: 'Cost Control Manager', labelAr: 'مدير مراقبة التكاليف', icon: '📊', pin: '4444', desc: 'Approve/Escalate Equipment & Supplies, edit Inventory & send to Supplier', tabs: ['periodic', 'daily', 'history', 'shortages', 'inventory'] },
-  { id: 'owner', labelEn: 'Owner · Lyudmyla', labelAr: 'المالكة · ليودميلا', icon: '👑', pin: null, desc: 'Final approvals, full history, inventory & view any role without PIN', tabs: ['periodic', 'history', 'shortages', 'inventory'] },
+  { id: 'staff', labelEn: 'Kitchen / Bar', labelAr: 'المطبخ / البار', icon: '🍳', pin: '1111', desc: 'View restaurant inventory, report breakage & request equipment', tabs: ['inventory', 'periodic'] },
+  { id: 'manager', labelEn: 'Restaurant Manager', labelAr: 'مدير المطعم', icon: '🧑‍💼', pin: '2222', desc: 'Update inventory, report breakage, receiving & equipment orders', tabs: ['inventory', 'periodic', 'receiving', 'shortages'] },
+  { id: 'owner', labelEn: 'Owner · Lyudmyla', labelAr: 'المالكة · ليودميلا', icon: '👑', pin: null, desc: 'Inspect inventory across all 4 restaurants, final approvals & history', tabs: ['inventory', 'periodic', 'history', 'shortages'] },
 ]
 
 const ITEM_IMAGES = {
@@ -144,7 +117,8 @@ export default function App() {
       return null
     }
     try {
-      return localStorage.getItem(AUTH_STORAGE_KEY) || null
+      const saved = localStorage.getItem(AUTH_STORAGE_KEY)
+      return ROLES.some((r) => r.id === saved) ? saved : null
     } catch (e) {
       return null
     }
@@ -154,6 +128,7 @@ export default function App() {
     if (isStartMode) return false
     try {
       const savedRole = localStorage.getItem(AUTH_STORAGE_KEY)
+      if (!ROLES.some((r) => r.id === savedRole)) return false
       if (savedRole === 'owner') return true
       return Boolean(localStorage.getItem('lc_auth_branch_v2'))
     } catch (e) {
@@ -174,7 +149,7 @@ export default function App() {
   })
   const [roleId, setRoleId] = useState(() => authRoleId || 'owner')
   const [lang, setLang] = useState('en')
-  const [activeTab, setActiveTab] = useState('periodic')
+  const [activeTab, setActiveTab] = useState('inventory')
   const [toast, setToast] = useState(null)
 
   useEffect(() => {
@@ -282,34 +257,6 @@ export default function App() {
     setTimeout(() => setToast(null), 3200)
   }
 
-  // Poster-linked stock lookup for Daily Requests (Food & Bar Beverages only — excludes Consumables/Packaging)
-  const stockOptions = useMemo(() => {
-    const posterItems = state.posterSnapshot?.branches?.[branchId]?.items || []
-    const foodAndBarPoster = posterItems.filter((p) => classifyPosterItem(p.name).cat !== 'Consumables')
-    const posterNames = new Set(foodAndBarPoster.map((p) => p.name.trim().toLowerCase()))
-    return [
-      ...foodAndBarPoster.map((p) => ({
-        name: p.name,
-        nameAr: p.name,
-        stock: p.poster_stock,
-        unit: p.unit,
-      })),
-      ...CURATED_CATALOG.filter((c) => c.category === 'Food' && !posterNames.has(c.name.trim().toLowerCase())).map((c) => ({
-        name: c.name,
-        nameAr: c.nameAr,
-        stock: c.posterStock[branchId] ?? 0,
-        unit: c.unit,
-      })),
-    ]
-  }, [state.posterSnapshot, branchId])
-
-  const findStock = (name) => {
-    const q = (name || '').trim().toLowerCase()
-    if (!q) return '—'
-    const found = stockOptions.find((s) => s.name.toLowerCase() === q || s.nameAr === name.trim())
-    return found ? `${found.stock} ${found.unit}` : '0 (Not in Poster)'
-  }
-
   // ============ WHATSAPP NUMBERS ============
   const DEFAULT_WA_PHONES = {
     office: '201000000001',
@@ -403,87 +350,7 @@ export default function App() {
     )
   }
 
-  // ============ DAILY STATE ============
-  const [dailyDate, setDailyDate] = useState('2026-11-24')
-  const [dailyDept, setDailyDept] = useState('Kitchen')
-  const [dailyRequester, setDailyRequester] = useState('Kitchen / Bar Lead')
-  const [selectedOfficerId, setSelectedOfficerId] = useState(FIXED_COST_CONTROL_OFFICERS[0].id)
-  const [savedDailyPreview, setSavedDailyPreview] = useState(null)
-  const [dailyRows, setDailyRows] = useState([
-    { name: '', qty: '1', notes: '' },
-  ])
-
-  const submitDaily = () => {
-    const items = dailyRows
-      .filter((r) => r.name.trim() && Number(r.qty) > 0)
-      .map((r) => ({
-        name: r.name.trim(),
-        stock: findStock(r.name),
-        qty: Number(r.qty),
-        notes: r.notes,
-      }))
-    if (items.length === 0) return
-    const id = `DR-${202 + state.dailyRequests.length}`
-    const time = new Date().toTimeString().slice(0, 5)
-    setState((prev) => ({
-      ...prev,
-      dailyRequests: [
-        {
-          id,
-          branchId,
-          date: dailyDate,
-          department: dailyDept,
-          requestedBy: dailyRequester,
-          status: 'Waiting Cost Control Office',
-          items,
-          timeline: [{ time, text: `Daily request created by ${dailyRequester}` }],
-        },
-        ...prev.dailyRequests,
-      ],
-    }))
-    const lines = items
-      .map((i) => `- ${i.name} | Stock: ${i.stock} | Order: ${i.qty}${i.notes ? ` (${i.notes})` : ''}`)
-      .join('\n')
-    const msg = `🥬 Daily Request ${id}\nRestaurant: ${branchTitle} (${dailyDept})\nBy: ${dailyRequester}\nDate: ${dailyDate}\n\n${lines}`
-    setSavedDailyPreview({ id, msg })
-    notify(isAr ? `تم حفظ الطلب ${id} — راجع المعاينة وأرسل لـ Cost Control` : `Saved ${id}! Review preview below and send to Cost Control.`)
-  }
-
-  const approveDailyByOffice = (dailyId) => {
-    const time = new Date().toTimeString().slice(0, 5)
-    setState((prev) => ({
-      ...prev,
-      dailyRequests: prev.dailyRequests.map((d) =>
-        d.id !== dailyId
-          ? d
-          : {
-              ...d,
-              status: 'Approved by Cost Control Office',
-              timeline: [...(d.timeline || []), { time, text: 'Approved by Cost Control Office' }],
-            }
-      ),
-    }))
-    notify(`✅ ${dailyId} approved by Cost Control Office`)
-  }
-
-  const rejectDailyByOffice = (dailyId) => {
-    const time = new Date().toTimeString().slice(0, 5)
-    setState((prev) => ({
-      ...prev,
-      dailyRequests: prev.dailyRequests.map((d) =>
-        d.id !== dailyId
-          ? d
-          : {
-              ...d,
-              status: 'Rejected by Cost Control Office',
-              timeline: [...(d.timeline || []), { time, text: 'Rejected by Cost Control Office' }],
-            }
-      ),
-    }))
-    notify(`❌ ${dailyId} rejected by Cost Control Office`)
-  }
-
-  // ============ PERIODIC STATE (NO PRICES, 4 SUBCATEGORIES, MANUAL INVENTORY -> NEED TO ORDER) ============
+  // ============ EQUIPMENT & SUPPLIES STATE ============
   const [perReqNo, setPerReqNo] = useState(`PER-00${state.periodicRequests.length + 1}`)
   const [perDate, setPerDate] = useState('2026-11-24')
   const [perDept, setPerDept] = useState('Restaurant')
@@ -492,7 +359,6 @@ export default function App() {
   ])
   const [savedPerPreview, setSavedPerPreview] = useState(null)
   const [openPerComboIdx, setOpenPerComboIdx] = useState(null)
-  const [openDailyComboIdx, setOpenDailyComboIdx] = useState(null)
 
   const supplyItems = CURATED_CATALOG.filter((c) => c.category === 'Non-food')
 
@@ -550,7 +416,6 @@ export default function App() {
     }
     const totalCost = Number(items.reduce((s, i) => s + (i.lineTotal || 0), 0).toFixed(2))
     const newId = perReqNo.trim() || `PER-00${state.periodicRequests.length + 1}`
-    const targetRole = roleId === 'cost_control' ? 'Owner (Lyudmyla)' : 'Cost Control Manager'
     setSavedPerPreview({
       id: newId,
       branchId,
@@ -559,21 +424,15 @@ export default function App() {
       department: perDept,
       totalCost,
       items,
-      targetRole,
+      targetRole: 'Owner (Lyudmyla)',
     })
   }
 
-  const sendPeriodicFromPreview = (route = 'office') => {
+  const sendPeriodicFromPreview = () => {
     if (!savedPerPreview) return
     const { id: newId, items, totalCost, date: reqDate, department: reqDept } = savedPerPreview
     const time = new Date().toTimeString().slice(0, 5)
-    const isCC = roleId === 'cost_control'
-    const sendToOwner = isCC && route === 'owner'
-    const destLabel = isCC
-      ? sendToOwner
-        ? 'Owner (Lyudmyla)'
-        : 'Cost Control Office'
-      : 'Cost Control Manager'
+    const submitterLabel = roleId === 'staff' ? 'Kitchen / Bar' : 'Restaurant Manager'
     setState((prev) => {
       const nextBranchCounts = { ...(prev.inventoryCounts?.[branchId] || {}) }
       for (const r of items) {
@@ -593,25 +452,19 @@ export default function App() {
             date: reqDate,
             department: reqDept,
             totalCost,
-            status: !isCC
-              ? 'Waiting Cost Control Manager'
-              : sendToOwner
-              ? 'Waiting Owner Final Approval'
-              : 'Approved by Cost Control Manager (Sent to Cost Control Office)',
+            status: 'Waiting Owner Final Approval',
             step1: {
               approved: true,
-              name: isCC ? 'Cost Control Manager' : 'Restaurant Manager',
-              sig: isCC ? 'Created' : 'Submitted',
+              name: submitterLabel,
+              sig: 'Submitted',
               time,
             },
-            step2: isCC
-              ? {
-                  approved: true,
-                  name: 'Cost Control Manager',
-                  sig: sendToOwner ? 'Escalated to Owner' : 'Sent to Cost Control Office',
-                  time,
-                }
-              : { approved: false, name: '', sig: '', time: '' },
+            step2: {
+              approved: true,
+              name: submitterLabel,
+              sig: 'Direct to Owner',
+              time,
+            },
             step3: { approved: false, name: '', sig: '', time: '' },
             items,
           },
@@ -623,7 +476,7 @@ export default function App() {
     setSavedPerPreview(null)
     setPerRows([{ name: '', specs: '', category: 'Tableware & Glassware', inventory: '0', unitPrice: '', qty: '1', photo: '' }])
     setPerReqNo(`PER-00${state.periodicRequests.length + 2}`)
-    notify(isAr ? `✅ تم إرسال الطلب ${newId} إلى ${destLabel}` : `✅ Success! Request ${newId} sent to ${destLabel}`)
+    notify(isAr ? `✅ تم إرسال الطلب ${newId} إلى Owner (Lyudmyla)` : `✅ Success! Request ${newId} sent to Owner (Lyudmyla)`)
   }
 
   const updatePeriodicItemPrice = (perId, itemIdx, priceVal) => {
@@ -918,7 +771,7 @@ export default function App() {
               </div>
               {pinError && <div style={{ color: '#b42318', fontSize: 12.5, fontWeight: 700, marginTop: 6 }}>{pinError}</div>}
               <div style={{ fontSize: 11.5, color: '#526359', marginTop: 8 }}>
-                Demo PINs — Kitchen/Bar: <b>1111</b> · Manager: <b>2222</b> · Cost Office: <b>3333</b> · Cost Manager: <b>4444</b>
+                Demo PINs — Kitchen/Bar: <b>1111</b> · Restaurant Manager: <b>2222</b>
               </div>
             </form>
           )}
@@ -979,10 +832,10 @@ export default function App() {
         <h1>L&amp;C Operations</h1>
         <p>
           {isAr
-            ? 'مركز التشغيل والمشتريات · مخزون بوستر · الاستلام وسجل الطلبات'
+            ? 'جرد المعدات والأدوات · تحديث المخزون وتسجيل التالف · طلبات التوريد'
             : isUk
-            ? 'Запити на закупівлю · Погодження · Залишки Poster · Прийомка та історія'
-            : 'Purchasing Requests · Approvals · Poster Stock · Receiving & Orders History'}
+            ? 'Інвентар по 4 ресторанах · Залишки та списання · Запити на обладнання'
+            : 'Equipment & Supplies Inventory · Stock & Breakage Control · Requests'}
         </p>
       </header>
 
@@ -1076,16 +929,14 @@ export default function App() {
 
       {/* Horizontal Top Tabs */}
       <div className="wa-tabs">
-        {role.tabs.includes('daily') && (
-          <button className={activeTab === 'daily' ? 'active' : ''} onClick={() => setActiveTab('daily')}>
-            🥬 {isAr ? 'طلب يومي | Daily' : 'Daily Request'}
-            <small>{isAr ? 'خضار وفاكهة ولحوم يومية مع رصيد بوستر' : 'Daily food orders checked with Poster stock'}</small>
-          </button>
-        )}
-        {role.tabs.includes('my_orders') && (
-          <button className={activeTab === 'my_orders' ? 'active' : ''} onClick={() => setActiveTab('my_orders')}>
-            📋 {isAr ? 'طلباتي' : 'My Orders'}
-            <small>{isAr ? 'متابعة حالة الطلبات والتحديثات' : 'Track submitted requests & timeline'}</small>
+        {role.tabs.includes('inventory') && (
+          <button className={activeTab === 'inventory' ? 'active' : ''} onClick={() => setActiveTab('inventory')}>
+            📦 {isAr ? 'المخزون والجرد' : isUk ? 'Інвентар' : 'Inventory'}
+            <small>
+              {roleId === 'owner'
+                ? (isUk ? 'Залишки та фото по 4 ресторанах' : 'Stock & photos across 4 restaurants')
+                : (isAr ? 'تحديث الرصيد وتسجيل التالف' : 'Update counts & report breakage')}
+            </small>
           </button>
         )}
         {role.tabs.includes('periodic') && (
@@ -1095,9 +946,9 @@ export default function App() {
               {isAr
                 ? 'أدوات المطبخ والبار والمعدات مع الجرد'
                 : isUk
-                ? 'Фінальне погодження запитів від Cost Control'
+                ? 'Фінальне погодження запитів'
                 : roleId === 'owner'
-                ? 'Final Approve / Reject for Cost Control requests'
+                ? 'Final Approve / Reject for equipment requests'
                 : 'Tableware, bar tools & equipment orders'}
             </small>
           </button>
@@ -1110,8 +961,8 @@ export default function App() {
         )}
         {role.tabs.includes('history') && (
           <button className={activeTab === 'history' ? 'active' : ''} onClick={() => setActiveTab('history')}>
-            📋 {isAr ? 'سجل اليومي والدوري' : isUk ? 'Історія замовлень' : 'Orders History'}
-            <small>{isAr ? `سجل كامل لطلبات ${branchTitle}` : isUk ? `Усі щоденні та періодичні · ${branchTitle}` : `Full log of Daily & Periodic · ${branchTitle}`}</small>
+            📋 {isAr ? 'سجل الطلبات' : isUk ? 'Історія замовлень' : 'Orders History'}
+            <small>{isAr ? `سجل طلبات ${branchTitle}` : isUk ? `Усі запити на обладнання · ${branchTitle}` : `Equipment & Supplies log · ${branchTitle}`}</small>
           </button>
         )}
         {role.tabs.includes('shortages') && (
@@ -1123,539 +974,11 @@ export default function App() {
             </small>
           </button>
         )}
-        {role.tabs.includes('inventory') && (
-          <button className={activeTab === 'inventory' ? 'active' : ''} onClick={() => setActiveTab('inventory')}>
-            📦 {isUk ? 'Інвентар' : 'Inventory'}
-            <small>{isUk ? 'Залишки та фото по 4 ресторанах' : 'Stock & photos across 4 restaurants'}</small>
-          </button>
-        )}
       </div>
 
       {/* Main Content Body */}
       <div className="wa-body">
-        {/* ================= TAB 1: DAILY ================= */}
-        {activeTab === 'daily' && (
-          <div>
-            <h2 style={{ marginTop: 0 }}>🥬 {isAr ? `طلب يومي · ${branchTitle}` : `Daily Purchase Request · ${branchTitle}`}</h2>
-
-            {/* Fixed Cost Control Officer selector (locked numbers — no manual phone editing) */}
-            {(roleId === 'staff' || roleId === 'manager') && (
-              <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <div className="wa-field" style={{ flex: '1 1 260px' }}>
-                  <label>📱 {isAr ? 'مسؤول مراقبة التكاليف (ثابت):' : 'Send to Cost Control Officer (Fixed):'}</label>
-                  <select value={selectedOfficerId} onChange={(e) => setSelectedOfficerId(e.target.value)}>
-                    {FIXED_COST_CONTROL_OFFICERS.map((off) => (
-                      <option key={off.id} value={off.id}>
-                        {off.label} ({off.phone})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {/* COST CONTROL OFFICE: Approve or Reject Daily Requests (Separated cards with clear accents) */}
-            {roleId === 'cost_office' && (
-              <div>
-                <h3 style={{ marginTop: 0, marginBottom: 12 }}>
-                  👁️ {isAr ? 'مكتب مراقبة التكاليف — اعتماد أو رفض الطلبات اليومية' : 'Cost Control Office — Approve or Reject Daily Requests'}
-                </h3>
-                {branchDaily.map((d) => (
-                  <div key={d.id} className="daily-review-card">
-                    <div className="daily-review-head">
-                      <div className="daily-review-meta">
-                        <strong style={{ fontSize: 15, color: '#0e3a2a' }}>{d.id}</strong>
-                        <span className="dept-pill">
-                          {d.department === 'Bar' ? '🍸' : '🍳'} {d.department}
-                        </span>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: '#2b3a31' }}>· {d.requestedBy}</span>
-                        <span className="date-pill">📅 {d.date}</span>
-                      </div>
-                      <span className={`wa-badge ${d.status.includes('Approved') ? 'green' : d.status.includes('Rejected') ? 'red' : 'amber'}`}>
-                        {d.status}
-                      </span>
-                    </div>
-
-                    <div style={{ marginTop: 10 }}>
-                      {d.items.map((i, idx) => (
-                        <div key={idx} className="history-detail-row">
-                          <span>
-                            <strong>{i.name}</strong>
-                            <span className="wa-badge green" style={{ marginInlineStart: 8 }}>Stock: {i.stock}</span>
-                          </span>
-                          <strong style={{ color: '#0e3a2a' }}>× {i.qty}</strong>
-                        </div>
-                      ))}
-                    </div>
-
-                    {!d.status.includes('Approved') && !d.status.includes('Rejected') && (
-                      <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button className="wa-btn" style={{ flex: '1 1 130px' }} onClick={() => approveDailyByOffice(d.id)}>
-                          ✅ {isAr ? 'موافقة' : 'Approve'}
-                        </button>
-                        <button className="wa-btn red" style={{ flex: '1 1 130px' }} onClick={() => rejectDailyByOffice(d.id)}>
-                          ❌ {isAr ? 'رفض' : 'Reject'}
-                        </button>
-                      </div>
-                    )}
-
-                    {d.status === 'Approved by Cost Control Office' && (
-                      <div className="supplier-box">
-                        <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0e3a2a', marginBottom: 6 }}>
-                          📤 {isAr ? 'تمت الموافقة — إرسال للمورد:' : 'Approved — Ready to Send to Supplier:'}
-                        </div>
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                          <input
-                            placeholder="Supplier WhatsApp (2010...)"
-                            value={waPhones.supplier}
-                            onChange={(e) => setWaPhones((p) => ({ ...p, supplier: e.target.value }))}
-                            style={{ flex: '1 1 160px', padding: '7px 10px', border: '1px solid #9ab0a2', borderRadius: 8, fontSize: 13 }}
-                          />
-                          <button
-                            className="wa-btn whatsapp"
-                            style={{ padding: '8px 14px', fontSize: 13 }}
-                            onClick={() =>
-                              sendSupplierWhatsApp({
-                                id: d.id,
-                                branchName: branchTitle,
-                                department: d.department,
-                                date: d.date,
-                                items: d.items,
-                              })
-                            }
-                          >
-                            📱 {isAr ? 'إرسال للمورد' : 'Send to Supplier'}
-                          </button>
-                          <button
-                            className="wa-btn ghost"
-                            style={{ padding: '8px 12px', fontSize: 12.5 }}
-                            onClick={() =>
-                              printOrderPdf({
-                                id: d.id,
-                                type: 'Daily',
-                                branchName: branchTitle,
-                                department: d.department,
-                                date: d.date,
-                                items: d.items,
-                                status: d.status,
-                              })
-                            }
-                          >
-                            📄 Download PDF
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* COST CONTROL MANAGER: Daily is INFORMATION ONLY (no approve button, no order creation) */}
-            {roleId === 'cost_control' && (
-              <div>
-                <h3 style={{ marginTop: 0, marginBottom: 4 }}>
-                  👁️ {isAr ? 'مدير مراقبة التكاليف — الطلبات اليومية (للعلم فقط)' : 'Cost Control Manager — Daily Requests (Information Only)'}
-                </h3>
-                <p style={{ fontSize: 13, color: '#526359', marginTop: 0, marginBottom: 12 }}>
-                  {isAr ? 'للعلم فقط (الاعتماد من مكتب مراقبة التكاليف).' : 'Shown for information only (Cost Control Manager approves Equipment & Supplies only).'}
-                </p>
-                {branchDaily.map((d) => (
-                  <div key={d.id} className="daily-review-card">
-                    <div className="daily-review-head">
-                      <div className="daily-review-meta">
-                        <strong style={{ fontSize: 15, color: '#0e3a2a' }}>{d.id}</strong>
-                        <span className="dept-pill">
-                          {d.department === 'Bar' ? '🍸' : '🍳'} {d.department}
-                        </span>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: '#2b3a31' }}>· {d.requestedBy}</span>
-                        <span className="date-pill">📅 {d.date}</span>
-                      </div>
-                      <span className={`wa-badge ${d.status.includes('Approved') ? 'green' : d.status.includes('Rejected') ? 'red' : 'amber'}`}>
-                        {d.status}
-                      </span>
-                    </div>
-                    <div style={{ marginTop: 10 }}>
-                      {d.items.map((i, idx) => (
-                        <div key={idx} className="history-detail-row">
-                          <span>
-                            <strong>{i.name}</strong>
-                            <span className="wa-badge green" style={{ marginInlineStart: 8 }}>Stock: {i.stock}</span>
-                          </span>
-                          <strong style={{ color: '#0e3a2a' }}>× {i.qty}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* KITCHEN / BAR / RESTAURANT MANAGER: Create Daily with +/- steppers & send ONLY to Cost Control Office */}
-            {(roleId === 'staff' || roleId === 'manager') && (
-              <>
-                {!savedDailyPreview ? (
-                  <>
-                    <div className="wa-grid-3">
-                      <div className="wa-field">
-                        <label>{isAr ? 'التاريخ / Date' : 'Date'}</label>
-                        <input type="date" value={dailyDate} onChange={(e) => setDailyDate(e.target.value)} />
-                      </div>
-                      <div className="wa-field">
-                        <label>{isAr ? 'القسم / Department' : 'Department'}</label>
-                        <select value={dailyDept} onChange={(e) => setDailyDept(e.target.value)}>
-                          <option value="Kitchen">Kitchen</option>
-                          <option value="Bar">Bar</option>
-                        </select>
-                      </div>
-                      <div className="wa-field">
-                        <label>{isAr ? 'اسم الطالب / Requested By' : 'Requested By'}</label>
-                        <input value={dailyRequester} onChange={(e) => setDailyRequester(e.target.value)} />
-                      </div>
-                    </div>
-
-                    <div className="wa-table-wrap">
-                      <div className="daily-row-head">
-                        <div>{isAr ? 'اسم الصنف / Item' : 'Item Name'}</div>
-                        <div>{isAr ? 'بوستر / Stock' : 'In Stock'}</div>
-                        <div>{isAr ? 'الكمية / Order Qty' : 'Order Qty'}</div>
-                        <div>{isAr ? 'ملاحظات / Notes' : 'Notes'}</div>
-                        <div></div>
-                      </div>
-                      {dailyRows.map((row, idx) => {
-                        const dq = (row.name || '').trim().toLowerCase()
-                        const dExact = stockOptions.some((s) => s.name.toLowerCase() === dq || s.nameAr === row.name.trim())
-                        const filteredDailyStock = !dq || dExact
-                          ? stockOptions
-                          : stockOptions.filter((s) => s.name.toLowerCase().includes(dq) || s.nameAr.includes(row.name.trim()))
-                        return (
-                        <div key={idx} className="daily-row-grid">
-                          <div className="item-card-top-bar">
-                            <strong style={{ color: '#0e3a2a', fontSize: 13.5 }}>
-                              {isAr ? `صنف #${idx + 1}` : `Item #${idx + 1}`}
-                            </strong>
-                            <button
-                              type="button"
-                              className="wa-btn ghost"
-                              style={{ padding: '4px 10px', fontSize: 12 }}
-                              onClick={() => setDailyRows((p) => p.filter((_, i) => i !== idx))}
-                            >
-                              ✕ {isAr ? 'حذف' : 'Remove'}
-                            </button>
-                          </div>
-
-                          <div>
-                            <div className="per-cell-label">{isAr ? 'اسم الصنف / Item' : 'Item Name'}</div>
-                            <div className="combo-wrap">
-                              <div className="combo-input-row">
-                                <input
-                                  type="text"
-                                  placeholder={isAr ? 'اكتب أو اختر الصنف...' : 'Type or pick item...'}
-                                  value={row.name}
-                                  onFocus={() => setOpenDailyComboIdx(idx)}
-                                  onBlur={() => setTimeout(() => setOpenDailyComboIdx((cur) => (cur === idx ? null : cur)), 160)}
-                                  onChange={(e) => {
-                                    setDailyRows((p) => p.map((r, i) => (i === idx ? { ...r, name: e.target.value } : r)))
-                                    setOpenDailyComboIdx(idx)
-                                  }}
-                                />
-                                <button
-                                  type="button"
-                                  className="combo-toggle-btn"
-                                  onMouseDown={(e) => e.preventDefault()}
-                                  onClick={() => setOpenDailyComboIdx((cur) => (cur === idx ? null : idx))}
-                                  aria-label="Toggle daily items list"
-                                >
-                                  ▾
-                                </button>
-                              </div>
-
-                              {openDailyComboIdx === idx && (
-                                <div className="combo-menu">
-                                  {filteredDailyStock.length === 0 ? (
-                                    <div className="combo-option" style={{ color: '#526359', cursor: 'default' }}>
-                                      <span>{isAr ? `صنف مخصص: "${row.name}"` : `Custom item: "${row.name}"`}</span>
-                                    </div>
-                                  ) : (
-                                    filteredDailyStock.map((s, si) => (
-                                      <div
-                                        key={si}
-                                        className="combo-option"
-                                        onMouseDown={(e) => {
-                                          e.preventDefault()
-                                          const pickedName = isAr ? s.nameAr : s.name
-                                          setDailyRows((p) => p.map((r, i) => (i === idx ? { ...r, name: pickedName } : r)))
-                                          setOpenDailyComboIdx(null)
-                                        }}
-                                      >
-                                        <span>
-                                          <b>{isAr ? s.nameAr : s.name}</b>
-                                          <span style={{ color: '#526359', marginInlineStart: 6, fontSize: 12 }}>
-                                            {isAr ? s.name : s.nameAr}
-                                          </span>
-                                        </span>
-                                        <small>{s.stock} {s.unit}</small>
-                                      </div>
-                                    ))
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="per-steppers-pair">
-                            <div>
-                              <div className="per-cell-label">{isAr ? 'الموجود / Stock' : 'In Stock (Poster)'}</div>
-                              <span className="wa-badge green">{findStock(row.name)}</span>
-                            </div>
-
-                            <div>
-                              <div className="per-cell-label">{isAr ? 'الكمية المطلوبة / Order Qty' : 'Order Qty'}</div>
-                              <div className="stepper-box">
-                                <button
-                                  type="button"
-                                  className="stepper-btn"
-                                  onClick={() =>
-                                    setDailyRows((p) =>
-                                      p.map((r, i) => (i === idx ? { ...r, qty: String(Math.max(0, Number(r.qty || 0) - 1)) } : r))
-                                    )
-                                  }
-                                >
-                                  −
-                                </button>
-                                <input
-                                  type="number"
-                                  className="stepper-val"
-                                  value={row.qty}
-                                  onChange={(e) => setDailyRows((p) => p.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))}
-                                />
-                                <button
-                                  type="button"
-                                  className="stepper-btn plus"
-                                  onClick={() =>
-                                    setDailyRows((p) =>
-                                      p.map((r, i) => (i === idx ? { ...r, qty: String(Number(r.qty || 0) + 1) } : r))
-                                    )
-                                  }
-                                >
-                                  +
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div>
-                            <div className="per-cell-label">{isAr ? 'ملاحظات / Notes' : 'Notes'}</div>
-                            <input
-                              placeholder={isAr ? 'اختياري' : 'Optional'}
-                              value={row.notes}
-                              onChange={(e) => setDailyRows((p) => p.map((r, i) => (i === idx ? { ...r, notes: e.target.value } : r)))}
-                            />
-                          </div>
-
-                          <div className="per-remove-desktop-cell">
-                            <button className="wa-btn ghost" style={{ padding: '6px 10px' }} onClick={() => setDailyRows((p) => p.filter((_, i) => i !== idx))}>✕</button>
-                          </div>
-                        </div>
-                        )
-                      })}
-                    </div>
-
-                    <div className="per-actions-bar">
-                      <button className="wa-btn ghost" onClick={() => setDailyRows((p) => [...p, { name: '', qty: '1', notes: '' }])}>
-                        + {isAr ? 'إضافة صنف' : 'Add Item'}
-                      </button>
-                      <button className="wa-btn" onClick={submitDaily}>
-                        ✅ {isAr ? 'حفظ الطلب للمراجعة' : 'Save Daily Request'}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="wa-box" style={{ marginTop: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                      <b>✅ {savedDailyPreview.id} Saved — Preview for Cost Control Office:</b>
-                      <button
-                        type="button"
-                        className="wa-btn ghost"
-                        style={{ padding: '4px 10px', fontSize: 12 }}
-                        onClick={() => setSavedDailyPreview(null)}
-                      >
-                        ✏️ Edit
-                      </button>
-                    </div>
-                    <pre style={{ margin: '10px 0 12px', padding: 12, background: '#ffffff', border: '1px solid #c8d3c3', borderRadius: 8, fontSize: 12.5, whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>
-                      {savedDailyPreview.msg}
-                    </pre>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <button
-                        className="wa-btn whatsapp"
-                        style={{ width: '100%' }}
-                        onClick={() => {
-                          const officer = FIXED_COST_CONTROL_OFFICERS.find((o) => o.id === selectedOfficerId) || FIXED_COST_CONTROL_OFFICERS[0]
-                          sendWhatsApp(officer.phone, savedDailyPreview.msg)
-                          setSavedDailyPreview(null)
-                          setDailyRows([{ name: '', qty: '1', notes: '' }])
-                        }}
-                      >
-                        📱 {isAr ? 'إرسال الآن إلى Cost Control Office' : `Send to ${FIXED_COST_CONTROL_OFFICERS.find((o) => o.id === selectedOfficerId)?.label || 'Cost Control Office'} (WhatsApp)`}
-                      </button>
-                      <button
-                        type="button"
-                        className="wa-btn ghost"
-                        style={{ width: '100%' }}
-                        onClick={() => {
-                          setSavedDailyPreview(null)
-                          setDailyRows([{ name: '', qty: '1', notes: '' }])
-                        }}
-                      >
-                        + {isAr ? 'إضافة طلب آخر' : 'Add another one'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-
-        {/* ================= TAB 2: MY ORDERS (SCALABLE ACCORDION LIST) ================= */}
-        {activeTab === 'my_orders' && (() => {
-          const mq = myOrdersSearch.trim().toLowerCase()
-          const filteredMyOrders = branchDaily.filter((d) => {
-            if (myOrdersFilter === 'Waiting' && (d.status.includes('Approved') || d.status.includes('Rejected'))) return false
-            if (myOrdersFilter === 'Approved' && !d.status.includes('Approved')) return false
-            if (myOrdersFilter === 'Rejected' && !d.status.includes('Rejected')) return false
-            if (!mq) return true
-            return (
-              d.id.toLowerCase().includes(mq) ||
-              d.date.toLowerCase().includes(mq) ||
-              d.department.toLowerCase().includes(mq) ||
-              d.items.some((i) => i.name.toLowerCase().includes(mq))
-            )
-          })
-
-          return (
-            <div>
-              <div className="section-head-clean">
-                <h2>📋 {isAr ? `طلباتي · ${branchTitle}` : `My Orders · ${branchTitle}`}</h2>
-                <p>{isAr ? 'اضغط على أي طلب لعرض الأصناف والتحديثات' : 'Tap any order card to inspect items, status timeline & add notes.'}</p>
-              </div>
-
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-                <div className="chip-row" style={{ marginBottom: 0 }}>
-                  {['All', 'Waiting', 'Approved', 'Rejected'].map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      className={`chip-btn ${myOrdersFilter === f ? 'active' : ''}`}
-                      onClick={() => setMyOrdersFilter(f)}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  placeholder={isAr ? '🔍 بحث برقم الطلب أو الصنف...' : '🔍 Search order ID, item, or date...'}
-                  value={myOrdersSearch}
-                  onChange={(e) => setMyOrdersSearch(e.target.value)}
-                  style={{ flex: '1 1 220px', padding: '8px 12px', border: '1.5px solid #9ab0a2', borderRadius: 10, fontSize: 13.5 }}
-                />
-              </div>
-
-              {filteredMyOrders.length === 0 ? (
-                <div className="wa-card" style={{ color: '#526359' }}>
-                  {isAr ? 'لا توجد طلبات مطابقة.' : 'No orders found.'}
-                </div>
-              ) : (
-                filteredMyOrders.map((d) => {
-                  const isOpen = expandedMyOrderId === d.id
-                  const badgeCls = d.status.includes('Approved') ? 'green' : d.status.includes('Rejected') ? 'red' : 'amber'
-                  return (
-                    <div key={d.id} className="daily-review-card" style={{ marginBottom: 10 }}>
-                      <div
-                        className="daily-review-head"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => setExpandedMyOrderId(isOpen ? null : d.id)}
-                      >
-                        <div className="daily-review-meta">
-                          <strong style={{ fontSize: 15, color: '#0e3a2a' }}>{d.id}</strong>
-                          <span className="dept-pill">
-                            {d.department === 'Bar' ? '🍸' : '🍳'} {d.department}
-                          </span>
-                          <span className="date-pill">📅 {d.date}</span>
-                          <span style={{ fontSize: 12.5, color: '#526359' }}>
-                            · {d.items.length} {d.items.length === 1 ? 'item' : 'items'}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span className={`wa-badge ${badgeCls}`}>{d.status}</span>
-                          <span style={{ fontSize: 13, color: '#526359', fontWeight: 700 }}>{isOpen ? '▲' : '▼'}</span>
-                        </div>
-                      </div>
-
-                      {!isOpen && (
-                        <div
-                          style={{ fontSize: 12.5, color: '#526359', marginTop: 6, cursor: 'pointer' }}
-                          onClick={() => setExpandedMyOrderId(d.id)}
-                        >
-                          {d.items.map((i) => `${i.name} (×${i.qty})`).join(', ')}
-                        </div>
-                      )}
-
-                      {isOpen && (
-                        <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #e6ece3' }}>
-                          <div style={{ marginBottom: 10 }}>
-                            {d.items.map((i, idx) => (
-                              <div key={idx} className="history-detail-row">
-                                <span>
-                                  <strong>{i.name}</strong>
-                                  {i.notes ? <span style={{ color: '#526359', fontSize: 12, marginInlineStart: 6 }}>({i.notes})</span> : null}
-                                </span>
-                                <strong style={{ color: '#0e3a2a' }}>× {i.qty}</strong>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div style={{ background: '#f8faf7', padding: 12, borderRadius: 10, marginBottom: 10 }}>
-                            <strong style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>Timeline</strong>
-                            <div className="timeline-list">
-                              {(d.timeline || []).map((t, i) => (
-                                <div key={i} className="timeline-item">
-                                  <span className="timeline-dot" />
-                                  <span><strong>{t.time}</strong> — {t.text}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                            <input
-                              style={{ flex: '1 1 200px', padding: '8px 10px', border: '1.5px solid #cfd9cb', borderRadius: 8, fontSize: 13 }}
-                              placeholder={isAr ? 'أضف ملاحظة...' : 'Add a note...'}
-                              value={orderNoteText}
-                              onChange={(e) => setOrderNoteText(e.target.value)}
-                            />
-                            <button className="wa-btn" onClick={() => addTimelineNote(d.id, orderNoteText)}>
-                              📎 {isAr ? 'إضافة ملاحظة' : 'Add Note'}
-                            </button>
-                            <button
-                              className="wa-btn ghost"
-                              onClick={() => addTimelineNote(d.id, 'Asked Cost Control Office for update')}
-                            >
-                              {isAr ? 'طلب تحديث' : 'Ask for Update'}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })
-              )}
-            </div>
-          )
-        })()}
-
-        {/* ================= TAB 3: PERIODIC (NO PRICES, 4 SUBCATEGORIES, MANUAL INVENTORY -> NEED) ================= */}
+        {/* ================= TAB: EQUIPMENT & SUPPLIES ================= */}
         {activeTab === 'periodic' && (
           <div>
             <div className="section-head-clean">
@@ -1667,11 +990,11 @@ export default function App() {
               <p>
                 {roleId === 'owner'
                   ? (isUk
-                      ? 'Тут ви отримуєте запити на обладнання та інвентар від Cost Control Manager для фінального рішення — погодити (Approve) або відхилити (Reject). Натисніть на картку, щоб переглянути деталі, або зв’яжіться з Cost Control Manager напряму.'
-                      : 'Here you receive Equipment & Supplies Requests escalated by the Cost Control Manager for your final Approve or Reject decision. Tap any card to inspect full item details & stock, or contact the Cost Control Manager directly.')
+                      ? 'Тут ви отримуєте запити на обладнання та інвентар для фінального рішення — погодити (Approve) або відхилити (Reject). Натисніть на картку, щоб переглянути деталі.'
+                      : 'Review Equipment & Supplies requests from your restaurant teams for final Approve or Reject decision.')
                   : isAr
                   ? 'طلبات المعدات والأطباق والزجاجيات وأدوات المطبخ والبار مع مقارنة الرصيد الحالي.'
-                  : 'Non-daily requests for Tableware & Glassware, Kitchen & Bar Tools, Small Equipment & Textiles with current inventory counts.'}
+                  : 'Requests for Tableware & Glassware, Kitchen & Bar Tools, Small Equipment & Textiles sent to Owner.'}
               </p>
             </div>
 
@@ -1681,33 +1004,11 @@ export default function App() {
                   <div className="wa-contacts-summary">
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <span style={{ fontWeight: 700, color: '#425348' }}>
-                        📱 {isAr ? 'جهات اتصال الموافقات:' : 'Approval Contacts (WhatsApp):'}
+                        📱 {isAr ? 'جهات اتصال الموافقات:' : 'Approval Contact (WhatsApp):'}
                       </span>
-                      {roleId === 'manager' && (
-                        <>
-                          <span className="wa-contact-pill">
-                            Cost Control Manager: <b>{waPhones.costMgr || DEFAULT_WA_PHONES.costMgr}</b>
-                          </span>
-                          <span className="wa-contact-pill">
-                            Owner (Lyudmyla): <b>{waPhones.owner || DEFAULT_WA_PHONES.owner}</b>
-                          </span>
-                        </>
-                      )}
-                      {roleId === 'cost_control' && (
-                        <>
-                          <span className="wa-contact-pill">
-                            Cost Control Office: <b>{waPhones.office || DEFAULT_WA_PHONES.office}</b>
-                          </span>
-                          <span className="wa-contact-pill">
-                            Owner (Lyudmyla): <b>{waPhones.owner || DEFAULT_WA_PHONES.owner}</b>
-                          </span>
-                        </>
-                      )}
-                      {roleId === 'cost_office' && (
-                        <span className="wa-contact-pill">
-                          Owner (Lyudmyla): <b>{waPhones.owner || DEFAULT_WA_PHONES.owner}</b>
-                        </span>
-                      )}
+                      <span className="wa-contact-pill">
+                        Owner (Lyudmyla): <b>{waPhones.owner || DEFAULT_WA_PHONES.owner}</b>
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -1721,7 +1022,7 @@ export default function App() {
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                       <strong style={{ fontSize: 12.5, color: '#0e3a2a' }}>
-                        📱 {isAr ? 'تعديل أرقام الواتساب' : 'Edit Approval WhatsApp Numbers'}
+                        📱 {isAr ? 'تعديل رقم الواتساب' : 'Edit Owner WhatsApp Number'}
                       </strong>
                       <button
                         type="button"
@@ -1732,36 +1033,10 @@ export default function App() {
                       </button>
                     </div>
                     <div className="wa-grid">
-                      {roleId === 'manager' && (
-                        <>
-                          <div className="wa-field">
-                            <label>Cost Control Manager WhatsApp</label>
-                            <input placeholder="2010xxxxxxxx" value={waPhones.costMgr} onChange={(e) => setWaPhones((p) => ({ ...p, costMgr: e.target.value }))} />
-                          </div>
-                          <div className="wa-field">
-                            <label>Owner / Lyudmyla WhatsApp</label>
-                            <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
-                          </div>
-                        </>
-                      )}
-                      {roleId === 'cost_control' && (
-                        <>
-                          <div className="wa-field">
-                            <label>Cost Control Office WhatsApp</label>
-                            <input placeholder="2010xxxxxxxx" value={waPhones.office} onChange={(e) => setWaPhones((p) => ({ ...p, office: e.target.value }))} />
-                          </div>
-                          <div className="wa-field">
-                            <label>Owner / Lyudmyla WhatsApp</label>
-                            <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
-                          </div>
-                        </>
-                      )}
-                      {roleId === 'cost_office' && (
-                        <div className="wa-field">
-                          <label>Owner / Lyudmyla WhatsApp</label>
-                          <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
-                        </div>
-                      )}
+                      <div className="wa-field">
+                        <label>Owner / Lyudmyla WhatsApp</label>
+                        <input placeholder="2010xxxxxxxx" value={waPhones.owner} onChange={(e) => setWaPhones((p) => ({ ...p, owner: e.target.value }))} />
+                      </div>
                     </div>
                     <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <button className="wa-btn" style={{ padding: '6px 12px', fontSize: 12.5 }} onClick={saveWaPhones}>
@@ -1776,8 +1051,8 @@ export default function App() {
               </div>
             )}
 
-            {/* Restaurant Manager & Cost Control Manager: Create Periodic Request (auto-fills last Inventory + +/- steppers, NO PRICES) */}
-            {(roleId === 'manager' || roleId === 'cost_control') && (
+            {/* Restaurant Manager & Kitchen / Bar: Create Equipment & Supplies Request */}
+            {(roleId === 'manager' || roleId === 'staff') && (
               !savedPerPreview ? (
                 <div className="wa-card">
                 <div className="wa-grid-3" style={{ marginBottom: 12 }}>
@@ -2059,7 +1334,7 @@ export default function App() {
                               <div className="per-cell-label">{isAr ? 'الموجود حالياً' : 'Inventory (Have Now)'}</div>
                               <div className="inv-badge-wrap">
                                 <span className="inv-count-pill">{row.inventory || 0}</span>
-                                {roleId === 'manager' && (
+                                {(roleId === 'manager' || roleId === 'staff') && (
                                   <div className="inv-arrow-stack">
                                     <button
                                       type="button"
@@ -2225,73 +1500,37 @@ export default function App() {
                     )}
 
                     <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {roleId === 'cost_control' ? (
-                        <>
-                          <button
-                            type="button"
-                            className="wa-btn"
-                            style={{ width: '100%' }}
-                            onClick={() => sendPeriodicFromPreview('office')}
-                          >
-                            📤 {isAr ? 'إرسال إلى مكتب مراقبة التكاليف' : 'Send to Cost Control Office'}
-                          </button>
-                          <button
-                            type="button"
-                            className="draft-escalate-btn"
-                            onClick={() => sendPeriodicFromPreview('owner')}
-                          >
-                            👑 {isAr ? 'إرسال لاعتماد المالكة (للمبالغ الكبيرة)' : 'Escalate to Owner (Lyudmyla) — Large / Unclear Amount'}
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="wa-btn"
-                          style={{ width: '100%' }}
-                          onClick={() => sendPeriodicFromPreview('manager')}
-                        >
-                          📤 {isAr ? 'إرسال الطلب إلى مدير مراقبة التكاليف' : 'Send to Cost Control Manager'}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="wa-btn"
+                        style={{ width: '100%' }}
+                        onClick={sendPeriodicFromPreview}
+                      >
+                        📤 {isAr ? 'إرسال الطلب إلى المالكة' : 'Send Request to Owner (Lyudmyla)'}
+                      </button>
                     </div>
                   </div>
               )
             )}
 
-            {/* Approval Workflow — Grouped by Person Whose Approval We Are Waiting For */}
+            {/* Approval Workflow — Direct to Owner */}
             {branchPeriodic.length > 0 && (() => {
-              const waitingStep2 = branchPeriodic.filter((p) => !p.step2?.approved && !p.step2?.rejected && !p.status.includes('Rejected'))
-              const waitingStep3 = branchPeriodic.filter((p) => p.step2?.approved && !p.step3?.approved && !p.step3?.rejected && p.status.includes('Owner') && !p.status.includes('Cost Control Office'))
-              const completedOrRejected = branchPeriodic.filter(
-                (p) => !waitingStep2.includes(p) && !waitingStep3.includes(p)
-              )
+              const waitingOwner = branchPeriodic.filter((p) => !p.step3?.approved && !p.step3?.rejected && !p.status.includes('Rejected'))
+              const completedOrRejected = branchPeriodic.filter((p) => !waitingOwner.includes(p))
 
               const buckets = [
                 {
-                  num: 2,
-                  title: roleId === 'cost_control'
-                    ? (isAr ? '⚡ بانتظار موافقتك الآن' : '⚡ Waiting for you to approve')
-                    : '1 - Cost Control Manager',
-                  subtitle: roleId === 'cost_control'
-                    ? (isAr ? 'مطلوب إجراء منك — راجع واعتمد أو ارفض' : 'Action required — review items and Approve, Reject, or Escalate to Owner')
-                    : (isAr ? 'في انتظار اعتماد Cost Control Manager' : 'Submitted · Waiting for Cost Control Manager'),
-                  items: waitingStep2,
-                  canAct: roleId === 'cost_control',
-                  reminderPhone: waPhones.costMgr,
-                  reminderLabel: isAr ? '📱 تذكير Cost Control Manager' : '📱 Send Reminder to Cost Control Manager',
-                },
-                {
                   num: 3,
-                  title: '2 - Owner (Lyudmyla)',
-                  subtitle: isAr ? 'في انتظار الاعتماد النهائي من المالكة' : 'Waiting for Owner final approval',
-                  items: waitingStep3,
+                  title: 'Owner (Lyudmyla)',
+                  subtitle: isAr ? 'في انتظار اعتماد المالكة' : 'Waiting for Owner final approval',
+                  items: waitingOwner,
                   canAct: roleId === 'owner',
                   reminderPhone: waPhones.owner,
                   reminderLabel: isAr ? '📱 تذكير المالكة' : '📱 Send Reminder to Owner',
                 },
               ]
 
-              const visibleBuckets = roleId === 'owner' ? buckets.filter((b) => b.num === 3) : buckets
+              const visibleBuckets = buckets
 
               return (
                 <div style={{ marginTop: roleId === 'owner' ? 8 : 22 }}>
@@ -2656,7 +1895,7 @@ export default function App() {
                           <div style={{ fontSize: 12.5, color: '#2b3a31', marginTop: 6 }}>
                             {req.items.map((i) => `${i.name} (Have: ${i.inventory ?? 0} → Order: ${i.qty})`).join(' · ')}
                           </div>
-                          {isFullyApproved && (roleId === 'cost_office' || roleId === 'cost_control') && (
+                          {isFullyApproved && (roleId === 'manager' || roleId === 'owner') && (
                             <div className="supplier-box">
                               <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0e3a2a', marginBottom: 6 }}>
                                 📤 {isAr ? 'إرسال الطلب المعتمد للمورد:' : 'Fully Approved — Send to Supplier:'}
@@ -2714,56 +1953,30 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= TAB 7: INVENTORY EXPLORER (OWNER VIEW + MANAGER LIVE UPDATE & BREAKAGE) ================= */}
+        {/* ================= TAB: INVENTORY EXPLORER (OWNER VIEW + MANAGER & KITCHEN/BAR UPDATE & BREAKAGE) ================= */}
         {activeTab === 'inventory' && (() => {
           const invCategories = [
-            { id: 'Food', label: isUk ? 'Продукти (Poster)' : 'Food (Poster Kitchen)', icon: '🥬', hero: true },
-            { id: 'Tableware & Glassware', label: isUk ? 'Посуд та скло' : 'Tableware & Glassware', icon: '🍽️' },
-            { id: 'Kitchen & Bar Tools', label: isUk ? 'Інвентар кухні та бару' : 'Kitchen & Bar Tools', icon: '🔪' },
-            { id: 'Small Equipment', label: isUk ? 'Мале обладнання' : 'Small Equipment', icon: '⚙️' },
-            { id: 'Linen & Textiles', label: isUk ? 'Текстиль' : 'Linen & Textiles', icon: '🧺' },
-            { id: 'Consumables', label: isUk ? 'Упаковка та хімія' : 'Packaging & Hygiene', icon: '🧤' },
-            { id: 'Bar & Beverages', label: isUk ? 'Бар та напої (Poster)' : 'Bar & Beverages (Poster)', icon: '🍸' },
+            { id: 'Tableware & Glassware', label: isUk ? 'Посуд та скло' : isAr ? 'أطباق وكاسات' : 'Tableware & Glassware', icon: '🍽️' },
+            { id: 'Kitchen & Bar Tools', label: isUk ? 'Інвентар кухні та бару' : isAr ? 'أدوات المطبخ والبار' : 'Kitchen & Bar Tools', icon: '🔪' },
+            { id: 'Small Equipment', label: isUk ? 'Обладнання' : isAr ? 'معدات' : 'Equipment & Tools', icon: '⚙️' },
+            { id: 'Linen & Textiles', label: isUk ? 'Текстиль та форма' : isAr ? 'مفروشات وملابس' : 'Linen & Uniforms', icon: '🧺' },
+            { id: 'Consumables', label: isUk ? 'Упаковка та хімія' : isAr ? 'مستهلكات وتغليف' : 'Packaging & Hygiene', icon: '🧤' },
           ]
 
-          const getPosterBranchItems = (bId = branchId) =>
-            (state.posterSnapshot?.branches?.[bId]?.items || []).map((p) => {
-              const cls = classifyPosterItem(p.name)
-              return {
-                id: `POSTER-${p.poster_id}`,
-                name: p.name,
-                nameAr: p.name,
-                spec: `Poster ID #${p.poster_id} · ${cls.cat === 'Food' ? cls.foodSub : cls.cat}${p.prime_cost ? ` · ${p.prime_cost} EGP` : ''}`,
-                category: cls.cat,
-                subType: cls.cat === 'Food' ? cls.foodSub : cls.cat,
-                foodSub: cls.foodSub,
-                unit: p.unit,
-                emoji: cls.cat === 'Consumables' ? '🧤' : cls.cat === 'Bar & Beverages' ? '🍸' : '🥬',
-                posterStock: { [bId]: p.poster_stock },
-                isPoster: true,
-              }
-            })
+          const matchesInvCategory = (item, catId) => {
+            if (catId === 'Small Equipment') return item.subType === 'Small Equipment' || item.subType === 'Equipment'
+            if (catId === 'Linen & Textiles') return item.subType === 'Linen & Textiles' || item.subType === 'Uniforms'
+            return item.subType === catId
+          }
 
           const branchItemQty = (item, bId = branchId) => getBranchStock(item, bId)
           const sq = invSearch.trim().toLowerCase()
-          const canEditInv = roleId === 'manager' || roleId === 'cost_control'
+          const canEditInv = roleId === 'manager' || roleId === 'staff'
           const nonFoodCatalog = CURATED_CATALOG.filter((c) => c.category === 'Non-food')
-          const posterBranchItems = getPosterBranchItems(branchId)
-
-          const allCombinedItems = [
-            ...nonFoodCatalog,
-            ...posterBranchItems,
-          ]
 
           const catCatalogItems = (sq
-            ? allCombinedItems
-            : invCategory === 'Food'
-            ? posterBranchItems.filter((p) => p.category === 'Food' && p.foodSub === invFoodSub)
-            : invCategory === 'Bar & Beverages'
-            ? posterBranchItems.filter((p) => p.category === 'Bar & Beverages')
-            : invCategory === 'Consumables'
-            ? [...nonFoodCatalog.filter((c) => c.subType === 'Consumables'), ...posterBranchItems.filter((p) => p.category === 'Consumables')]
-            : nonFoodCatalog.filter((c) => c.subType === invCategory)
+            ? nonFoodCatalog
+            : nonFoodCatalog.filter((c) => matchesInvCategory(c, invCategory))
           ).filter((c) => {
             if (branchItemQty(c) <= 0 && !canEditInv) return false
             if (canEditInv && branchItemQty(c) <= 0 && !sq) return false
@@ -2772,8 +1985,7 @@ export default function App() {
               c.name.toLowerCase().includes(sq) ||
               (c.nameAr || '').includes(invSearch.trim()) ||
               (c.spec || '').toLowerCase().includes(sq) ||
-              (c.subType || '').toLowerCase().includes(sq) ||
-              c.category.toLowerCase().includes(sq)
+              (c.subType || '').toLowerCase().includes(sq)
             )
           })
 
@@ -2782,41 +1994,34 @@ export default function App() {
           return (
             <div>
               <div className="section-head-clean">
-                <h2>📦 {isUk ? `Інвентар та залишки · ${branchTitle}` : `Restaurant Inventory · ${branchTitle}`}</h2>
+                <h2>📦 {isUk ? `Інвентар та залишки · ${branchTitle}` : isAr ? `مخزون وجرد المطعم · ${branchTitle}` : `Restaurant Inventory · ${branchTitle}`}</h2>
                 <p>
                   {canEditInv
-                    ? `Live Poster food stock (${state.posterSnapshot?.fetched_at_utc || 'synced'}) + bar/kitchen supplies. Update actual counts or record breakage with a mandatory reason.`
+                    ? isAr
+                      ? 'اعرض الرصيد الحالي وعدّل الكمية الفعلية أو سجّل التالف والمكسور مع كتابة السبب.'
+                      : 'View current tableware, kitchen/bar tools & equipment. Update actual counts or report breakage with a mandatory reason.'
                     : isUk
-                    ? `Живі залишки продуктів із Poster (${state.posterSnapshot?.fetched_at_utc || ''}) та інвентар бару/кухні по кожному ресторану.`
-                    : `Live Poster food stock (${state.posterSnapshot?.fetched_at_utc || 'synced'}) plus tableware, bar/kitchen tools & equipment.`}
+                    ? 'Переглядайте наявний посуд, інвентар кухні/бару та обладнання по кожному ресторану.'
+                    : 'Inspect tableware, kitchen/bar tools, equipment & supplies across each restaurant.'}
                 </p>
               </div>
 
               {(() => {
-                const needsBranchPick = (roleId === 'owner' || roleId === 'cost_control') && !invBranchPicked
+                const needsBranchPick = roleId === 'owner' && !invBranchPicked
                 const activeBranchObj = BRANCHES.find((b) => b.id === branchId) || BRANCHES[0]
-                const activePosterCount = (state.posterSnapshot?.branches?.[activeBranchObj.id]?.items || []).filter((p) => p.poster_stock > 0).length
                 const activeNonFoodCount = nonFoodCatalog.filter((c) => branchItemQty(c, activeBranchObj.id) > 0).length
                 const getCatCount = (cat) =>
-                  (cat.id === 'Food'
-                    ? posterBranchItems.filter((p) => p.category === 'Food')
-                    : cat.id === 'Bar & Beverages'
-                    ? posterBranchItems.filter((p) => p.category === 'Bar & Beverages')
-                    : cat.id === 'Consumables'
-                    ? [...nonFoodCatalog.filter((c) => c.subType === 'Consumables'), ...posterBranchItems.filter((p) => p.category === 'Consumables')]
-                    : nonFoodCatalog.filter((c) => c.subType === cat.id)
-                  ).filter((c) => branchItemQty(c) > 0).length
+                  nonFoodCatalog.filter((c) => matchesInvCategory(c, cat.id) && branchItemQty(c) > 0).length
                 const activeCatObj = invCategories.find((c) => c.id === invCategory) || invCategories[0]
 
                 if (needsBranchPick) {
                   return (
                     <div style={{ marginTop: 8 }}>
                       <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0e3a2a', marginBottom: 10 }}>
-                        {isUk ? 'Крок 1: Оберіть ресторан, щоб переглянути залишки' : 'Step 1: Choose a restaurant to view its inventory'}
+                        {isUk ? 'Крок 1: Оберіть ресторан, щоб переглянути інвентар' : 'Step 1: Choose a restaurant to view its inventory'}
                       </div>
                       <div className="inv-branch-grid">
                         {BRANCHES.map((b) => {
-                          const pCount = (state.posterSnapshot?.branches?.[b.id]?.items || []).filter((p) => p.poster_stock > 0).length
                           const nCount = nonFoodCatalog.filter((c) => branchItemQty(c, b.id) > 0).length
                           return (
                             <button
@@ -2834,7 +2039,7 @@ export default function App() {
                                 <span style={{ color: '#0e3a2a', fontWeight: 700 }}>→</span>
                               </div>
                               <div style={{ fontSize: 12, color: '#526359', marginTop: 5 }}>
-                                📍 {b.city} · {pCount} Poster + {nCount} supplies
+                                📍 {b.city} · {nCount} {isUk ? 'позицій' : 'items in stock'}
                               </div>
                             </button>
                           )
@@ -2846,12 +2051,12 @@ export default function App() {
 
                 return (
                   <>
-                    {(roleId === 'owner' || roleId === 'cost_control') && (
+                    {roleId === 'owner' && (
                       <div className="inv-active-branch-bar">
                         <div>
                           <strong style={{ fontSize: 15 }}>🏪 {activeBranchObj.name}</strong>
                           <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 2 }}>
-                            📍 {activeBranchObj.city} · {activePosterCount} Poster + {activeNonFoodCount} supplies
+                            📍 {activeBranchObj.city} · {activeNonFoodCount} {isUk ? 'позицій в наявності' : 'items in stock'}
                           </div>
                         </div>
                         <button
@@ -2875,12 +2080,12 @@ export default function App() {
                         onClick={() => setInvCatOpen((v) => !v)}
                       >
                         <div style={{ minWidth: 0 }}>
-                          <div className="inv-picker-eyebrow">{isUk ? 'Крок 2 · Категорія' : 'Category'}</div>
+                          <div className="inv-picker-eyebrow">{isUk ? 'Крок 2 · Категорія' : isAr ? 'الفئة' : 'Category'}</div>
                           <strong style={{ color: '#0e3a2a', fontSize: 15, display: 'block' }}>
                             {activeCatObj.icon} {activeCatObj.label}
                           </strong>
                           <div style={{ fontSize: 11.5, color: '#526359', marginTop: 2 }}>
-                            {getCatCount(activeCatObj)} {isUk ? 'позицій в наявності' : 'items in stock'}
+                            {getCatCount(activeCatObj)} {isUk ? 'позицій в наявності' : isAr ? 'صنف متاح' : 'items in stock'}
                           </div>
                         </div>
                         <span className="inv-picker-chevron">{invCatOpen ? '▲ Close' : 'Choose Category ▾'}</span>
@@ -2917,7 +2122,9 @@ export default function App() {
                         className="inv-search-input"
                         placeholder={
                           isUk
-                            ? '🔍 Пошук по назві або категорії (наприклад: Glass, Wine, Tomatoes)...'
+                            ? '🔍 Пошук по назві або категорії (наприклад: Glass, Fork, Napkin)...'
+                            : isAr
+                            ? '🔍 ابحث باسم الصنف أو الفئة...'
                             : '🔍 Search item or category across this restaurant...'
                         }
                         value={invSearch}
@@ -2938,27 +2145,8 @@ export default function App() {
                 )
               })()}
 
-              {!((roleId === 'owner' || roleId === 'cost_control') && !invBranchPicked) && (
+              {!(roleId === 'owner' && !invBranchPicked) && (
               <>
-              {!sq && invCategory === 'Food' && (
-                <div className="inv-subcat-bar">
-                  <div className="inv-subcat-label">
-                    {isUk ? 'Підкатегорія продуктів (Poster):' : 'Food Subcategory (Choose group):'}
-                  </div>
-                  <div className="inv-subcat-grid">
-                    {['Meat & Seafood', 'Produce (Veg & Fruit)', 'Dairy & Eggs', 'Dry, Sauces & Bakery'].map((sub) => (
-                      <button
-                        key={sub}
-                        type="button"
-                        className={`inv-subcat-btn ${invFoodSub === sub ? 'active' : ''}`}
-                        onClick={() => setInvFoodSub(sub)}
-                      >
-                        {sub}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {catCatalogItems.length === 0 ? (
                 <div className="wa-card" style={{ color: '#526359', fontSize: 13.5 }}>
@@ -3180,71 +2368,37 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= TAB 5: ORDERS HISTORY (DAILY & PERIODIC — COMPACT EXPANDABLE CARDS) ================= */}
+        {/* ================= TAB: ORDERS HISTORY (EQUIPMENT & SUPPLIES) ================= */}
         {activeTab === 'history' && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <h2 style={{ margin: 0 }}>
-                📋 {isAr ? `سجل اليومي والدوري · ${branchTitle}` : isUk ? `Історія замовлень · ${branchTitle}` : `Orders History · ${branchTitle}`}
+                📋 {isAr ? `سجل الطلبات · ${branchTitle}` : isUk ? `Історія замовлень · ${branchTitle}` : `Orders History · ${branchTitle}`}
               </h2>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {['All', 'Daily', 'Periodic'].map((f) => (
-                  <button key={f} className={`wa-lang-btn ${historyFilter === f ? 'active' : ''}`} onClick={() => setHistoryFilter(f)}>
-                    {isUk ? (f === 'All' ? 'Усі' : f === 'Daily' ? 'Щоденні' : 'Періодичні') : f}
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div className="history-list">
-              {[
-                ...(historyFilter !== 'Periodic'
-                  ? state.dailyRequests
-                      .filter((d) => d.branchId === branchId)
-                      .map((d) => ({
-                        type: 'Daily',
-                        id: d.id,
-                        date: d.date,
-                        dept: d.department,
-                        actor: `${isUk ? 'Запит від:' : 'Requested by:'} ${d.requestedBy}`,
-                        approvedBy: d.status.includes('Approved')
-                          ? (isUk ? 'Погоджено: Cost Control Office' : 'Approved by: Cost Control Office')
-                          : d.status.includes('Rejected')
-                          ? (isUk ? 'Відхилено: Cost Control Office' : 'Rejected by: Cost Control Office')
-                          : '',
-                        itemsList: d.items.map((i) => ({ name: i.name, qty: i.qty, stockLabel: `Stock: ${i.stock}` })),
-                        status: d.status,
-                        timeline: d.timeline || [],
-                      }))
-                  : []),
-                ...(historyFilter !== 'Daily'
-                  ? state.periodicRequests
-                      .filter((p) => p.branchId === branchId)
-                      .map((p) => ({
-                        type: 'Periodic',
-                        id: p.id,
-                        date: p.date,
-                        dept: p.department,
-                        actor: [
-                          p.step1?.approved ? `${isUk ? 'Подано:' : 'Requested:'} ${p.step1.name}` : null,
-                          p.step2?.approved ? `CC Mgr: ${p.step2.name}` : null,
-                          p.step3?.approved ? `Owner: ${p.step3.name}` : null,
-                        ].filter(Boolean).join(' · '),
-                        approvedBy: p.step3?.approved
-                          ? (isUk ? `Погоджено: Owner (${p.step3.name})` : `Approved by: Owner (${p.step3.name})`)
-                          : p.step2?.approved
-                          ? (isUk ? `Погоджено: Cost Control Manager (${p.step2.name})` : `Approved by: Cost Control Manager (${p.step2.name})`)
-                          : p.step3?.rejected
-                          ? (isUk ? `Відхилено: Owner (${p.step3.name})` : `Rejected by: Owner (${p.step3.name})`)
-                          : p.step2?.rejected
-                          ? (isUk ? `Відхилено: Cost Control Manager (${p.step2.name})` : `Rejected by: Cost Control Manager (${p.step2.name})`)
-                          : '',
-                        itemsList: p.items.map((i) => ({ name: i.name, qty: i.qty, stockLabel: `Have: ${i.inventory ?? 0}` })),
-                        status: p.status,
-                        timeline: [],
-                      }))
-                  : []),
-              ].map((r) => {
+              {state.periodicRequests
+                .filter((p) => p.branchId === branchId)
+                .map((p) => ({
+                  type: 'Equipment',
+                  id: p.id,
+                  date: p.date,
+                  dept: p.department,
+                  actor: [
+                    p.step1?.approved ? `${isUk ? 'Подано:' : 'Requested:'} ${p.step1.name}` : null,
+                    p.step3?.approved ? `Owner: ${p.step3.name}` : null,
+                  ].filter(Boolean).join(' · '),
+                  approvedBy: p.step3?.approved
+                    ? (isUk ? `Погоджено: Owner (${p.step3.name})` : `Approved by: Owner (${p.step3.name})`)
+                    : p.step3?.rejected
+                    ? (isUk ? `Відхилено: Owner (${p.step3.name})` : `Rejected by: Owner (${p.step3.name})`)
+                    : '',
+                  itemsList: p.items.map((i) => ({ name: i.name, qty: i.qty, stockLabel: `Have: ${i.inventory ?? 0}` })),
+                  status: p.status,
+                  timeline: [],
+                }))
+              .map((r) => {
                 const isOpen = expandedHistoryId === r.id
                 const previewText = r.itemsList.slice(0, 2).map((it) => `${it.name} (×${it.qty})`).join(', ') + (r.itemsList.length > 2 ? ` +${r.itemsList.length - 2}` : '')
                 return (

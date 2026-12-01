@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { Search, RotateCcw, Calendar, AlertTriangle, CheckCircle2, X, ShoppingCart, Package } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
+import { getBranchCairoPhoto } from '../data/inventoryUtils'
 
 export default function NewRequestView({
   state,
@@ -19,8 +20,13 @@ export default function NewRequestView({
   const canSeePrices = role.canViewPrices
 
   const [viewMode, setViewMode] = useState('quick') // quick | photo | poster
-  const [catFilter, setCatFilter] = useState('Food')
+  const [catFilter, setCatFilter] = useState(role.id === 'bartender' ? 'Drinks' : 'Food')
   const [subCatFilter, setSubCatFilter] = useState('All')
+
+  useEffect(() => {
+    setCatFilter(role.id === 'bartender' ? 'Drinks' : 'Food')
+    setSubCatFilter('All')
+  }, [role.id])
   const [search, setSearch] = useState('')
   const [neededBy, setNeededBy] = useState('2026-11-21')
   const [quantities, setQuantities] = useState({})
@@ -204,7 +210,7 @@ export default function NewRequestView({
               {[
                 ['Food', t.food],
                 ['Drinks', t.drinks],
-                ['Cleaning', t.cleaning],
+                ['Cleaning', lang === 'ar' ? 'التعبئة والتنظيف' : 'Packaging & Cleaning'],
                 ['Non-food', t.nonFoodCat],
               ].map(([k, label]) => (
                 <button
@@ -277,7 +283,16 @@ export default function NewRequestView({
                   <tr key={item.id}>
                     <td>
                       <div className="item-cell">
-                        <div className="item-thumb">{item.emoji}</div>
+                        {getBranchCairoPhoto(item.id, activeBranch) ? (
+                          <img
+                            src={getBranchCairoPhoto(item.id, activeBranch)}
+                            alt={item.name}
+                            className="item-thumb"
+                            style={{ objectFit: 'cover', background: '#fff' }}
+                          />
+                        ) : (
+                          <div className="item-thumb">{item.emoji}</div>
+                        )}
                         <div>
                           <div style={{ fontWeight: 600 }}>
                             {lang === 'ar' ? item.nameAr : item.name}{' '}
@@ -367,36 +382,47 @@ export default function NewRequestView({
         </div>
       ) : (
         <div className="photo-grid">
-          {itemsList.map((item) => (
-            <div key={item.id} className="photo-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 34 }}>{item.emoji}</span>
-                <span className={`pill ${item.checkPolicy === 'Count due' ? 'pill-amber' : 'pill-gray'}`}>
-                  {item.checkPolicy}
-                </span>
+          {itemsList.map((item) => {
+            const cairoPhoto = getBranchCairoPhoto(item.id, activeBranch)
+            return (
+              <div key={item.id} className="photo-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  {cairoPhoto ? (
+                    <img
+                      src={cairoPhoto}
+                      alt={item.name}
+                      style={{ width: 52, height: 52, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--border)' }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: 34 }}>{item.emoji}</span>
+                  )}
+                  <span className={`pill ${item.checkPolicy === 'Count due' ? 'pill-amber' : 'pill-gray'}`}>
+                    {item.checkPolicy}
+                  </span>
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{lang === 'ar' ? item.nameAr : item.name}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{item.spec}</div>
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                  Stock: <strong>{item.stock} {item.unit}</strong>
+                  {canSeePrices && item.lastPaid ? ` · EGP ${item.lastPaid}/${item.unit}` : ''}
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                  <input
+                    type="number"
+                    min="0"
+                    className="input"
+                    style={{ flex: 1 }}
+                    placeholder={`Qty (${item.unit})`}
+                    value={quantities[item.id] ?? ''}
+                    onChange={(e) => setQuantities((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                  />
+                  <button className="btn btn-outline" onClick={() => openCheckDrawer(item)}>Check</button>
+                </div>
               </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>{lang === 'ar' ? item.nameAr : item.name}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{item.spec}</div>
-              </div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                Stock: <strong>{item.stock} {item.unit}</strong>
-                {canSeePrices && item.lastPaid ? ` · EGP ${item.lastPaid}/${item.unit}` : ''}
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
-                <input
-                  type="number"
-                  min="0"
-                  className="input"
-                  style={{ flex: 1 }}
-                  placeholder={`Qty (${item.unit})`}
-                  value={quantities[item.id] ?? ''}
-                  onChange={(e) => setQuantities((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                />
-                <button className="btn btn-outline" onClick={() => openCheckDrawer(item)}>Check</button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 

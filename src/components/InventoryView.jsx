@@ -1,0 +1,672 @@
+import React, { useState } from 'react'
+import { AlertTriangle, CheckCircle2, Search, Package, Edit3, PlusCircle, Calendar, RotateCcw } from 'lucide-react'
+import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
+import {
+  CAIRO_ADDED_DATE,
+  classifyPosterItem,
+  getBranchCairoPhoto,
+  getItemAddedDate,
+} from '../data/inventoryUtils'
+
+export default function InventoryView({
+  state,
+  branchFilter,
+  role,
+  lang,
+  onBranchChange,
+  onLogBreakage,
+  onUpdateInitialStock,
+}) {
+  const isAr = lang === 'ar'
+  const isOwner = role.id === 'owner'
+  const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender'
+  const canEditInitial = role.id === 'manager'
+
+  const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
+  const [ownerBranchPicked, setOwnerBranchPicked] = useState(false)
+  const [invCatOpen, setInvCatOpen] = useState(false)
+  const [invCategory, setInvCategory] = useState(() => {
+    if (role.id === 'bartender') return 'Tableware & Glassware'
+    if (role.id === 'chef') return 'Kitchen & Bar Tools'
+    return 'Tableware & Glassware'
+  })
+  const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
+  const [invSearch, setInvSearch] = useState('')
+  const [zoomedItem, setZoomedItem] = useState(null)
+
+  // Breakage / Spoilage Modal state
+  const [breakageItem, setBreakageItem] = useState(null)
+  const [breakageQty, setBreakageQty] = useState('1')
+  const [breakageReason, setBreakageReason] = useState('Broken')
+  const [breakageNote, setBreakageNote] = useState('')
+
+  // Initial / Restock Edit Modal state
+  const [editInitialItem, setEditInitialItem] = useState(null)
+  const [editInitialQty, setEditInitialQty] = useState('')
+  const [editInitialDate, setEditInitialDate] = useState(() =>
+    new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1')
+  )
+
+  const invCategories = [
+    { id: 'Tableware & Glassware', label: isAr ? 'أطباق وكاسات وأدوات مائدة' : 'Tableware & Glassware', icon: '🍽️' },
+    { id: 'Kitchen & Bar Tools', label: isAr ? 'أدوات المطبخ والبار' : 'Kitchen & Bar Tools', icon: '🔪' },
+    { id: 'Small Equipment', label: isAr ? 'معدات وأجهزة' : 'Equipment & Tools', icon: '⚙️' },
+    { id: 'Linen & Textiles', label: isAr ? 'مفروشات وملابس' : 'Linen & Uniforms', icon: '🧺' },
+    { id: 'Consumables', label: isAr ? 'تغليف ومنظفات' : 'Packaging & Hygiene', icon: '🧤' },
+    { id: 'Drinks', label: isAr ? 'مشروبات وبار' : 'Bar & Beverages', icon: '🍸' },
+    { id: 'Food', label: isAr ? 'مواد غذائية (بوستر)' : 'Food (Kitchen & Poster)', icon: '🥬' },
+  ]
+
+  const getBranchRecords = (bId = activeBranch) => state.inventoryRecords?.[bId] || {}
+
+  const getItemStats = (item, bId = activeBranch) => {
+    const rec = getBranchRecords(bId)[item.id]
+    const initialQty = rec?.initialQty !== undefined ? Number(rec.initialQty) : Number(item.posterStock?.[bId] ?? item.stockFallback ?? 0)
+    const lostQty = Number(rec?.lostQty || 0)
+    const availableQty = Math.max(0, Number((initialQty - lostQty).toFixed(3)))
+    const addedDate = getItemAddedDate(item, bId, rec)
+    return { initialQty, lostQty, availableQty, addedDate }
+  }
+
+  const getPosterBranchItems = (bId = activeBranch) =>
+    (state.posterSnapshot?.branches?.[bId]?.items || []).map((p) => {
+      const cls = classifyPosterItem(p.name)
+      return {
+        id: `POSTER-${p.poster_id}`,
+        name: p.name,
+        nameAr: p.name,
+        spec: `Poster ID #${p.poster_id} · ${cls.cat === 'Food' ? cls.foodSub : cls.cat}${p.prime_cost ? ` · ${p.prime_cost} EGP` : ''}`,
+        category: cls.cat,
+        subType: cls.cat === 'Food' ? cls.foodSub : cls.cat,
+        foodSub: cls.foodSub,
+        unit: p.unit,
+        emoji: cls.cat === 'Consumables' ? '🧤' : cls.cat === 'Drinks' ? '🍸' : '🥬',
+        posterStock: { [bId]: p.poster_stock },
+        stockFallback: p.poster_stock,
+        isPoster: true,
+        addedDate: '27 Nov, 2026',
+      }
+    })
+
+  const nonFoodCatalog = CURATED_CATALOG.filter((c) => c.category === 'Non-food')
+  const curatedFoodDrinks = CURATED_CATALOG.filter((c) => c.category === 'Food' || c.category === 'Drinks' || c.category === 'Cleaning')
+  const posterBranchItems = getPosterBranchItems(activeBranch)
+
+  const matchesCategory = (item, catId) => {
+    if (catId === 'Small Equipment') return item.subType === 'Small Equipment' || item.subType === 'Equipment'
+    if (catId === 'Linen & Textiles') return item.subType === 'Linen & Textiles' || item.subType === 'Uniforms'
+    if (catId === 'Consumables') {
+      return (item.category === 'Non-food' && item.subType === 'Consumables') || item.category === 'Cleaning' || (item.isPoster && item.category === 'Consumables')
+    }
+    if (catId === 'Drinks') {
+      return item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks')
+    }
+    if (catId === 'Food') {
+      if (item.isPoster) return item.category === 'Food' && item.foodSub === invFoodSub
+      return item.category === 'Food' && invFoodSub === 'All'
+    }
+    return item.subType === catId
+  }
+
+  const allCombinedItems = [...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems]
+  const sq = invSearch.trim().toLowerCase()
+
+  const visibleItems = (sq
+    ? allCombinedItems
+    : invCategory === 'Food'
+    ? posterBranchItems.filter((p) => p.category === 'Food' && p.foodSub === invFoodSub)
+    : allCombinedItems.filter((it) => matchesCategory(it, invCategory))
+  ).filter((c) => {
+    const stats = getItemStats(c)
+    if (stats.initialQty <= 0 && stats.lostQty <= 0 && !sq) return false
+    if (!sq) return true
+    return (
+      c.name.toLowerCase().includes(sq) ||
+      (c.nameAr || '').includes(invSearch.trim()) ||
+      (c.spec || '').toLowerCase().includes(sq) ||
+      (c.subType || '').toLowerCase().includes(sq) ||
+      (c.category || '').toLowerCase().includes(sq)
+    )
+  })
+
+  const getCatCount = (cat) => {
+    if (cat.id === 'Food') {
+      return posterBranchItems.filter((p) => p.category === 'Food' && getItemStats(p).initialQty > 0).length
+    }
+    return allCombinedItems.filter((it) => matchesCategory(it, cat.id) && (getItemStats(it).initialQty > 0 || getItemStats(it).lostQty > 0)).length
+  }
+
+  const branchBreakageLog = (state.breakageLog || []).filter((l) => l.branchId === activeBranch)
+
+  // Period Totals across visible or non-food + all items for this restaurant
+  const branchTotals = allCombinedItems.reduce(
+    (acc, item) => {
+      const s = getItemStats(item)
+      if (s.initialQty > 0 || s.lostQty > 0) {
+        acc.initial += s.initialQty
+        acc.lost += s.lostQty
+        acc.available += s.availableQty
+      }
+      return acc
+    },
+    { initial: 0, lost: 0, available: 0 }
+  )
+
+  const activeBranchObj = BRANCHES.find((b) => b.id === activeBranch) || BRANCHES[0]
+  const branchTitle = isAr ? activeBranchObj.nameAr : activeBranchObj.name
+  const activeCatObj = invCategories.find((c) => c.id === invCategory) || invCategories[0]
+
+  const needsBranchPick = isOwner && !ownerBranchPicked
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">📦 {isAr ? `المخزون والجرد والتوالف · ${branchTitle}` : `Inventory & Breakage · ${branchTitle}`}</h1>
+          <p className="page-subtitle">
+            {canLogBreakage
+              ? isAr
+                ? 'تابع الرصيد الأصلي والتالف والمكسور والمتاح حالياً مع تاريخ الإضافة.'
+                : 'Track Initial stock, Period Breakage/Spoilage/Loss, Available Now, and exact Added Date.'
+              : `Inspect restaurant stock across all 4 locations · Initial vs Lost vs Available + Added Dates (Cairo additions: ${CAIRO_ADDED_DATE}).`}
+          </p>
+        </div>
+      </div>
+
+      {needsBranchPick ? (
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: '#0e3a2a', marginBottom: 10 }}>
+            Step 1: Choose a restaurant to inspect its inventory &amp; breakage log
+          </div>
+          <div className="inv-branch-grid">
+            {BRANCHES.map((b) => {
+              const bNonFoodCount = nonFoodCatalog.filter((c) => getItemStats(c, b.id).initialQty > 0).length
+              const bPosterCount = (state.posterSnapshot?.branches?.[b.id]?.items || []).filter((p) => p.poster_stock > 0).length
+              const bLost = (state.breakageLog || []).filter((l) => l.branchId === b.id).reduce((s, l) => s + Number(l.qtyLost || 0), 0)
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  className="inv-branch-card"
+                  onClick={() => {
+                    onBranchChange(b.id)
+                    setOwnerBranchPicked(true)
+                    setInvCatOpen(false)
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <strong style={{ color: '#0e3a2a', fontSize: 15 }}>🏪 {b.name}</strong>
+                    <span style={{ color: '#0e3a2a', fontWeight: 700 }}>→</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#526359', marginTop: 5 }}>
+                    📍 {b.city} · {bNonFoodCount} equipment/supplies + {bPosterCount} food/bar
+                  </div>
+                  <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {b.id === 'cairo' && (
+                      <span className="pill pill-green" style={{ fontSize: 11 }}>📅 Added: {CAIRO_ADDED_DATE}</span>
+                    )}
+                    {bLost > 0 && (
+                      <span className="pill pill-amber" style={{ fontSize: 11 }}>⚠️ Period Lost: −{bLost}</span>
+                    )}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
+          {isOwner && (
+            <div className="inv-active-branch-bar">
+              <div>
+                <strong style={{ fontSize: 15 }}>🏪 {branchTitle}</strong>
+                <div style={{ fontSize: 12, opacity: 0.88, marginTop: 2 }}>
+                  📍 {activeBranchObj.city} · Initial: {Math.round(branchTotals.initial)} · Lost: −{branchTotals.lost} · Available: {Math.round(branchTotals.available)}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="inv-change-branch-btn"
+                onClick={() => {
+                  setOwnerBranchPicked(false)
+                  setInvCatOpen(false)
+                  setInvSearch('')
+                }}
+              >
+                ← Change Restaurant
+              </button>
+            </div>
+          )}
+
+          {/* Period Summary Strip */}
+          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: 14 }}>
+            <div className="kpi-card" style={{ cursor: 'default' }}>
+              <div className="kpi-icon"><Package size={18} /></div>
+              <div>
+                <div className="kpi-label">{isAr ? 'الرصيد الأصلي' : 'Initial (Opening)'}</div>
+                <div className="kpi-value" style={{ fontSize: 20 }}>{Number(branchTotals.initial.toFixed(1))}</div>
+              </div>
+            </div>
+            <div className={`kpi-card ${branchTotals.lost > 0 ? 'amber' : ''}`} style={{ cursor: 'default' }}>
+              <div className="kpi-icon"><AlertTriangle size={18} /></div>
+              <div>
+                <div className="kpi-label">{isAr ? 'مكسور / تالف / مفقود' : 'Lost / Broken (Period)'}</div>
+                <div className="kpi-value" style={{ fontSize: 20, color: branchTotals.lost > 0 ? '#b42318' : 'inherit' }}>
+                  {branchTotals.lost > 0 ? `−${branchTotals.lost}` : '0'}
+                </div>
+              </div>
+            </div>
+            <div className="kpi-card" style={{ cursor: 'default' }}>
+              <div className="kpi-icon"><CheckCircle2 size={18} /></div>
+              <div>
+                <div className="kpi-label">{isAr ? 'المتاح حالياً' : 'Available Now'}</div>
+                <div className="kpi-value" style={{ fontSize: 20, color: '#146c43' }}>{Number(branchTotals.available.toFixed(1))}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Category Picker + Search */}
+          <div className="inv-picker-wrap" style={{ marginBottom: 12 }}>
+            <button
+              type="button"
+              className="inv-picker-card"
+              onClick={() => setInvCatOpen((v) => !v)}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div className="inv-picker-eyebrow">{isAr ? 'الفئة' : 'Category'}</div>
+                <strong style={{ color: '#0e3a2a', fontSize: 15, display: 'block' }}>
+                  {activeCatObj.icon} {activeCatObj.label}
+                </strong>
+                <div style={{ fontSize: 11.5, color: '#526359', marginTop: 2 }}>
+                  {getCatCount(activeCatObj)} {isAr ? 'صنف مسجل' : 'items recorded'}
+                </div>
+              </div>
+              <span className="inv-picker-chevron">{invCatOpen ? '▲ Close' : 'Choose Category ▾'}</span>
+            </button>
+
+            {invCatOpen && (
+              <div className="inv-picker-menu">
+                {invCategories.map((cat) => {
+                  const count = getCatCount(cat)
+                  const isActive = invCategory === cat.id
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={`inv-picker-option ${isActive ? 'active' : ''}`}
+                      onClick={() => {
+                        setInvCategory(cat.id)
+                        setInvCatOpen(false)
+                      }}
+                    >
+                      <span>{cat.icon} <b>{cat.label}</b></span>
+                      <span style={{ fontSize: 12, opacity: 0.85 }}>({count})</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="inv-search-wrap">
+            <Search size={16} style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: '#526359' }} />
+            <input
+              className="inv-search-input"
+              style={{ paddingLeft: 38 }}
+              placeholder={isAr ? 'ابحث باسم الصنف أو الفئة...' : 'Search item or category across this restaurant...'}
+              value={invSearch}
+              onChange={(e) => setInvSearch(e.target.value)}
+            />
+            {invSearch && (
+              <button
+                type="button"
+                className="inv-search-clear"
+                onClick={() => setInvSearch('')}
+                aria-label="Clear search"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {!sq && invCategory === 'Food' && (
+            <div className="inv-subcat-bar">
+              <div className="inv-subcat-label">Food Subcategory:</div>
+              <div className="inv-subcat-grid">
+                {['Meat & Seafood', 'Produce (Veg & Fruit)', 'Dairy & Eggs', 'Dry, Sauces & Bakery'].map((sub) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    className={`inv-subcat-btn ${invFoodSub === sub ? 'active' : ''}`}
+                    onClick={() => setInvFoodSub(sub)}
+                  >
+                    {sub}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Items Grid */}
+          {visibleItems.length === 0 ? (
+            <div className="card" style={{ color: '#526359', fontSize: 13.5 }}>
+              No items found in "{activeCatObj.label}" for {branchTitle}.
+            </div>
+          ) : (
+            <div className="inv-items-grid">
+              {visibleItems.map((item) => {
+                const imgSrc = getBranchCairoPhoto(item.id, activeBranch)
+                const stats = getItemStats(item)
+                return (
+                  <div key={item.id} className="inv-item-card" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                    <div
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setZoomedItem({ ...item, imgSrc, stats })}
+                      title="Tap to enlarge"
+                    >
+                      <div className="inv-item-media" style={{ width: '100%', height: 140 }}>
+                        {imgSrc ? (
+                          <img src={imgSrc} alt={item.name} loading="lazy" />
+                        ) : (
+                          <span style={{ fontSize: 40 }}>{item.emoji || '📦'}</span>
+                        )}
+                      </div>
+                      <div className="inv-item-body" style={{ flexDirection: 'column', gap: 6 }}>
+                        <div>
+                          <strong style={{ fontSize: 14, color: '#0e3a2a', display: 'block' }}>
+                            {isAr ? item.nameAr || item.name : item.name}
+                          </strong>
+                          <div style={{ fontSize: 11.5, color: '#526359', marginTop: 2 }}>{item.spec}</div>
+                        </div>
+
+                        {/* Added Date Badge */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#3f5749', fontWeight: 600 }}>
+                          <Calendar size={12} />
+                          <span>Added: <b>{stats.addedDate}</b></span>
+                        </div>
+
+                        {/* 3-Column Inventory Accounting: Initial | Lost | Available */}
+                        <div className="inv-accounting-row">
+                          <div className="inv-acc-cell">
+                            <span>Initial</span>
+                            <strong>{stats.initialQty}</strong>
+                          </div>
+                          <div className={`inv-acc-cell ${stats.lostQty > 0 ? 'lost' : ''}`}>
+                            <span>Lost</span>
+                            <strong>{stats.lostQty > 0 ? `−${stats.lostQty}` : '0'}</strong>
+                          </div>
+                          <div className="inv-acc-cell avail">
+                            <span>Available</span>
+                            <strong>{stats.availableQty} {item.unit}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {(canLogBreakage || canEditInitial) && (
+                      <div style={{ padding: '0 12px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {canLogBreakage && (
+                          <button
+                            type="button"
+                            className="btn btn-danger-outline"
+                            style={{ flex: '1 1 120px', minHeight: 34, fontSize: 12, padding: '0 10px' }}
+                            onClick={() => {
+                              setBreakageItem({ ...item, stats })
+                              setBreakageQty('1')
+                              setBreakageReason('Broken')
+                              setBreakageNote('')
+                            }}
+                          >
+                            ⚠️ Log Breakage / Loss
+                          </button>
+                        )}
+                        {canEditInitial && (
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ minHeight: 34, fontSize: 12, padding: '0 10px' }}
+                            onClick={() => {
+                              setEditInitialItem({ ...item, stats })
+                              setEditInitialQty(String(stats.initialQty))
+                              setEditInitialDate(stats.addedDate)
+                            }}
+                            title="Edit Initial / Restock"
+                          >
+                            <Edit3 size={13} /> Edit
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Period Breakage & Spoilage Ledger */}
+          <div className="card" style={{ marginTop: 18 }}>
+            <div className="card-title">
+              <span>⚠️ {isAr ? 'سجل التوالف والمكسورات للفترة' : `Period Breakage, Spoilage & Loss Log · ${branchTitle}`}</span>
+              <span className={`pill ${branchBreakageLog.length > 0 ? 'pill-amber' : 'pill-gray'}`}>
+                {branchBreakageLog.length} records
+              </span>
+            </div>
+            {branchBreakageLog.length === 0 ? (
+              <div style={{ fontSize: 13, color: '#526359' }}>
+                No breakage, spoilage or loss recorded for this period yet. Use "Log Breakage / Loss" on any item above.
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date / Time</th>
+                      <th>Item</th>
+                      <th>Lost Qty</th>
+                      <th>Reason</th>
+                      <th>Note</th>
+                      <th>Reported By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {branchBreakageLog.map((l) => (
+                      <tr key={l.id}>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: 12.5 }}>{l.date} {l.time}</td>
+                        <td><strong>{l.itemName}</strong></td>
+                        <td><span className="pill pill-red">−{l.qtyLost} {l.unit}</span></td>
+                        <td><span className="pill pill-amber">{l.reason}</span></td>
+                        <td style={{ fontSize: 12.5, color: '#526359' }}>{l.note || '—'}</td>
+                        <td style={{ fontSize: 12.5 }}>{l.reportedBy}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Enlarged Photo & Accounting Modal */}
+      {zoomedItem && (
+        <div className="modal-backdrop" onClick={() => setZoomedItem(null)}>
+          <div className="modal-box" style={{ maxWidth: 480, padding: 0, overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ width: '100%', maxHeight: 320, background: '#f4f7f3', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {zoomedItem.imgSrc ? (
+                <img src={zoomedItem.imgSrc} alt={zoomedItem.name} style={{ width: '100%', maxHeight: 320, objectFit: 'contain' }} />
+              ) : (
+                <span style={{ fontSize: 72, padding: 30 }}>{zoomedItem.emoji || '📦'}</span>
+              )}
+            </div>
+            <div style={{ padding: 18 }}>
+              <strong style={{ fontSize: 18, color: '#0e3a2a', display: 'block' }}>{zoomedItem.name}</strong>
+              <div style={{ fontSize: 13, color: '#526359', marginTop: 4 }}>{zoomedItem.spec}</div>
+              <div style={{ fontSize: 12.5, color: '#3f5749', marginTop: 8, fontWeight: 600 }}>
+                📅 Added to Inventory: <b>{zoomedItem.stats.addedDate}</b>
+              </div>
+              <div className="inv-accounting-row" style={{ marginTop: 12 }}>
+                <div className="inv-acc-cell">
+                  <span>Initial</span>
+                  <strong>{zoomedItem.stats.initialQty}</strong>
+                </div>
+                <div className={`inv-acc-cell ${zoomedItem.stats.lostQty > 0 ? 'lost' : ''}`}>
+                  <span>Lost / Broken</span>
+                  <strong>{zoomedItem.stats.lostQty > 0 ? `−${zoomedItem.stats.lostQty}` : '0'}</strong>
+                </div>
+                <div className="inv-acc-cell avail">
+                  <span>Available Now</span>
+                  <strong>{zoomedItem.stats.availableQty} {zoomedItem.unit}</strong>
+                </div>
+              </div>
+              <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-outline" onClick={() => setZoomedItem(null)}>
+                  ✕ Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Log Breakage / Spoilage / Loss Modal */}
+      {breakageItem && (
+        <div className="modal-backdrop" onClick={() => setBreakageItem(null)}>
+          <div className="modal-box" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0, fontSize: 19, color: '#b42318' }}>
+              ⚠️ Log Breakage / Spoilage / Loss
+            </h2>
+            <p className="page-subtitle" style={{ marginBottom: 14 }}>
+              <strong>{breakageItem.name}</strong> · Initial: <b>{breakageItem.stats.initialQty}</b> · Already Lost: <b>{breakageItem.stats.lostQty}</b> · Available: <b>{breakageItem.stats.availableQty} {breakageItem.unit}</b>
+            </p>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                Quantity Broken / Spoiled / Lost ({breakageItem.unit}):
+              </label>
+              <div className="stepper-box" style={{ width: '100%', justifyContent: 'space-between' }}>
+                <button type="button" className="stepper-btn" onClick={() => setBreakageQty((v) => String(Math.max(1, Number(v || 1) - 1)))}>−</button>
+                <input
+                  type="number"
+                  min="0.1"
+                  step="any"
+                  className="stepper-val"
+                  value={breakageQty}
+                  onChange={(e) => setBreakageQty(e.target.value)}
+                />
+                <button type="button" className="stepper-btn plus" onClick={() => setBreakageQty((v) => String(Number(v || 0) + 1))}>+</button>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Reason:</label>
+              <div className="chip-row">
+                {['Broken', 'Spoiled', 'Damaged', 'Lost'].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`chip-btn ${breakageReason === r ? 'active' : ''}`}
+                    onClick={() => setBreakageReason(r)}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Note (optional):</label>
+              <input
+                className="input"
+                style={{ width: '100%' }}
+                placeholder="e.g. Dropped during dinner service / expired..."
+                value={breakageNote}
+                onChange={(e) => setBreakageNote(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setBreakageItem(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ background: '#b42318' }}
+                disabled={!Number(breakageQty) || Number(breakageQty) <= 0}
+                onClick={() => {
+                  onLogBreakage({
+                    branchId: activeBranch,
+                    item: breakageItem,
+                    qtyLost: Number(breakageQty),
+                    reason: breakageReason,
+                    note: breakageNote.trim(),
+                  })
+                  setBreakageItem(null)
+                }}
+              >
+                Save Loss (−{breakageQty} {breakageItem.unit})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Initial / Restock Modal */}
+      {editInitialItem && (
+        <div className="modal-backdrop" onClick={() => setEditInitialItem(null)}>
+          <div className="modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0, fontSize: 19, color: '#0e3a2a' }}>
+              ✏️ Update Initial Stock &amp; Added Date
+            </h2>
+            <p className="page-subtitle" style={{ marginBottom: 14 }}>
+              <strong>{editInitialItem.name}</strong> ({editInitialItem.unit}) · Current Lost: <b>{editInitialItem.stats.lostQty}</b>
+            </p>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                Initial / Opening Count ({editInitialItem.unit}):
+              </label>
+              <input
+                type="number"
+                className="input"
+                style={{ width: '100%', fontWeight: 700, fontSize: 15 }}
+                value={editInitialQty}
+                onChange={(e) => setEditInitialQty(e.target.value)}
+              />
+            </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                Added / Updated Date:
+              </label>
+              <input
+                type="text"
+                className="input"
+                style={{ width: '100%' }}
+                value={editInitialDate}
+                onChange={(e) => setEditInitialDate(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setEditInitialItem(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  onUpdateInitialStock({
+                    branchId: activeBranch,
+                    item: editInitialItem,
+                    initialQty: Math.max(0, Number(editInitialQty || 0)),
+                    addedDate: editInitialDate.trim() || CAIRO_ADDED_DATE,
+                  })
+                  setEditInitialItem(null)
+                }}
+              >
+                Save Initial Stock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -41,8 +41,8 @@ export function MyRequestsView({
   const [clarifyPrId, setClarifyPrId] = useState(null)
   const [clarifyNote, setClarifyNote] = useState('')
 
-  // ULTRA-SIMPLE TWO-PANE "MY ORDERS" FOR STAFF (Screenshot #1)
-  if (role.id === 'staff') {
+  // ULTRA-SIMPLE TWO-PANE "MY ORDERS" FOR RECIPIENTS (Chef / Bartender / Staff)
+  if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender') {
     const simpleCards = [
       ...prs.map((pr) => ({
         id: pr.id,
@@ -493,7 +493,7 @@ export function MyRequestsView({
                             >
                               <CheckCircle2 size={14} /> Approve need
                             </button>
-                          ) : role.id === 'purchasing' && l.needApproved ? (
+                          ) : (role.id === 'purchasing' || role.id === 'owner') && l.needApproved ? (
                             <button
                               className="btn btn-outline"
                               style={{ minHeight: 32, fontSize: 12 }}
@@ -888,8 +888,8 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
   const [staffItemId, setStaffItemId] = useState(CURATED_CATALOG[0].id)
   const [staffCount, setStaffCount] = useState('7')
 
-  // ULTRA-SIMPLE MONOBANK-STYLE "CHECK STOCK" FOR STAFF (Screenshot #3)
-  if (role.id === 'staff') {
+  // ULTRA-SIMPLE MONOBANK-STYLE "CHECK STOCK" FOR RECIPIENTS (Chef / Bartender / Staff)
+  if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender') {
     const item = CURATED_CATALOG.find((x) => x.id === staffItemId) || CURATED_CATALOG[0]
     const recorded = item.posterStock[activeBranch] ?? 0
     const target = item.targetCoverage[activeBranch] ?? 20

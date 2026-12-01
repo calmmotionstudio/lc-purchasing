@@ -30,8 +30,8 @@ export const ROLES = [
     canRequestReport: false,
     defaultTab: 'inventory',
     navTabs: ['inventory', 'new_request', 'my_requests', 'deliveries', 'stock_checks', 'transfers'],
-    scopeNoteEn: 'Logs breakage & loss (Initial / Lost / Available), validates food & packaging requests and branch stock.',
-    scopeNoteAr: 'يسجل الكسر والتوالف (الأصلي / المفقود / المتاح) ويعتمد طلبات الطعام والتغليف.',
+    scopeNoteEn: 'Orders packaging, cleaning & all non-food/operational supplies, logs breakage & loss, and validates branch stock.',
+    scopeNoteAr: 'يطلب التغليف ومواد التنظيف والمستلزمات غير الغذائية ويسجل الكسر والتوالف.',
   },
   {
     id: 'chef',
@@ -46,8 +46,8 @@ export const ROLES = [
     canRequestReport: false,
     defaultTab: 'new_request',
     navTabs: ['new_request', 'my_requests', 'deliveries', 'stock_checks', 'inventory'],
-    scopeNoteEn: 'Sends daily food/packaging requests to Mohamed Noman; verifies delivered quantity & condition and flags issues.',
-    scopeNoteAr: 'يرسل الطلبات اليومية لمحمد نعمان، ويستلم ويراجع الكميات والحالة ويرفع أي نقص أو تلف.',
+    scopeNoteEn: 'Orders Food items only from Poster & sends daily requests to Mohamed Noman; verifies delivered qty & condition.',
+    scopeNoteAr: 'يطلب أصناف الأكل فقط من بوستر ويرسل الطلب اليومي لمحمد نعمان ويستلم ويراجع الكميات والحالة.',
   },
   {
     id: 'bartender',
@@ -62,8 +62,8 @@ export const ROLES = [
     canRequestReport: false,
     defaultTab: 'new_request',
     navTabs: ['new_request', 'my_requests', 'deliveries', 'stock_checks', 'inventory'],
-    scopeNoteEn: 'Sends bar requests to Mohamed Noman; verifies delivered quantity & condition and flags issues.',
-    scopeNoteAr: 'يرسل طلبات البار لمحمد نعمان ويستلم ويراجع الكميات والحالة.',
+    scopeNoteEn: 'Orders Bar Drinks only from Poster & sends requests to Mohamed Noman; verifies delivered qty & condition.',
+    scopeNoteAr: 'يطلب مشروبات البار فقط من بوستر ويرسلها لمحمد نعمان ويستلم ويراجع الكميات والحالة.',
   },
   {
     id: 'receiving',

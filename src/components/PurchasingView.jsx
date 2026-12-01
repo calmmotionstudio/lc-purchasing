@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { FileText, CheckCircle2, Truck, AlertTriangle, Copy, Send, MessageSquare, Lock } from 'lucide-react'
+import { FileText, CheckCircle2, Truck, AlertTriangle, Copy, Send, MessageSquare, Lock, ExternalLink } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
 
 export default function PurchasingView({
@@ -10,7 +10,9 @@ export default function PurchasingView({
   t,
   onSendQuoteToCostControl,
   onCreatePO,
+  onApproveAndCreatePO,
   onUpdatePOStatus,
+  onResendClaimToSupplier,
   onNavigate,
 }) {
   const canSeePrices = role.canViewPrices
@@ -21,6 +23,8 @@ export default function PurchasingView({
   const [quotePrice, setQuotePrice] = useState('')
   const [whatsappPo, setWhatsappPo] = useState(null)
   const [copiedId, setCopiedId] = useState(null)
+  const [claimModalIss, setClaimModalIss] = useState(null)
+  const [claimCopiedId, setClaimCopiedId] = useState(null)
 
   const branchName = (id) => {
     const b = BRANCHES.find((x) => x.id === id)
@@ -65,6 +69,28 @@ export default function PurchasingView({
     ].join('\n')
   }
 
+  const openClaims = state.discrepancies.filter(
+    (d) => (branchFilter === 'all' || d.branchId === branchFilter) && d.status !== 'Closed'
+  )
+
+  const formatClaimWhatsapp = (iss) => {
+    const b = BRANCHES.find((x) => x.id === iss.branchId)
+    const missingQty = Math.max(0, Number(((iss.expectedQty || 0) - (iss.actualQty || 0)).toFixed(3)))
+    return [
+      `*${b?.entity || 'L&C Restaurant Group'} — DELIVERY CLAIM (${iss.refDoc})*`,
+      `Branch: ${b?.name || iss.branchId}`,
+      `Supplier: ${iss.supplier || 'Supplier'}`,
+      `Invoice / Delivery Note: ${iss.deliveryNoteNo || 'See attached invoice'}`,
+      `---`,
+      `• Item: ${iss.itemName}`,
+      `• Ordered: ${iss.expectedQty} ${iss.unit} | Accepted: ${iss.actualQty} ${iss.unit} | Missing/Rejected: ${missingQty} ${iss.unit}`,
+      `• Condition / Reason: ${iss.condition || iss.type}${iss.chefNote ? ` (${iss.chefNote})` : ''}`,
+      iss.invoicePhotoName ? `• Attached Invoice Photo: ${iss.invoicePhotoName}` : `• Please refer to attached supplier invoice ${iss.deliveryNoteNo || ''}`,
+      `---`,
+      `Please replace the missing/damaged items or issue credit note immediately. — Mohamed Noman`,
+    ].join('\n')
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -72,11 +98,62 @@ export default function PurchasingView({
           <h1 className="page-title">{t.purchasingWorkspace}</h1>
           <p className="page-subtitle">
             {lang === 'ar'
-              ? 'إدارة عروض الأسعار وأوامر الشراء ومتابعة الموردين'
-              : 'Combined branch requests, supplier quotes, POs & WhatsApp follow-up'}
+              ? 'اعتماد طلبات الشيف اليومية، الإرسال للمورد عبر واتساب، وإعادة إرسال شكاوى الفواتير'
+              : 'Mohamed Noman: Approve Chef daily requests, send POs via WhatsApp & resend Chef shortage/damage claims + invoices'}
           </p>
         </div>
       </div>
+
+      {/* Urgent Claims Reported by Chef / Bar (Shortages or Bad Condition + Invoice) */}
+      {openClaims.length > 0 && (
+        <div className="card" style={{ marginBottom: 16, border: '1.5px solid #fecdd3', background: '#fff8f8' }}>
+          <div className="card-title" style={{ color: '#be123c' }}>
+            <span>🚨 Shortage / Bad Condition Claims from Chef — Resend with Invoice to Supplier</span>
+            <span className="pill pill-red">{openClaims.length} open</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {openClaims.map((iss) => (
+              <div
+                key={iss.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: '#ffffff',
+                  border: '1px solid #fecdd3',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                    {iss.id} · {iss.refDoc} · {branchName(iss.branchId)} · {iss.itemName}
+                    {' '}
+                    <span className={`pill ${iss.status === 'Resent to Supplier (WhatsApp)' ? 'pill-blue' : 'pill-red'}`}>
+                      {iss.status}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                    Ordered: {iss.expectedQty} {iss.unit} → Accepted: {iss.actualQty} {iss.unit} · Condition: <strong>{iss.condition || iss.type}</strong> · Invoice: <strong>{iss.deliveryNoteNo || 'N/A'}</strong>
+                  </div>
+                  {iss.chefNote && (
+                    <div style={{ fontSize: 12.5, marginTop: 2 }}>Chef note: "{iss.chefNote}"</div>
+                  )}
+                </div>
+                <button
+                  className="btn btn-primary"
+                  style={{ minHeight: 34, fontSize: 12.5 }}
+                  onClick={() => setClaimModalIss(iss)}
+                >
+                  <MessageSquare size={14} /> Resend Claim + Invoice via WhatsApp
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="kpi-grid">
@@ -191,7 +268,24 @@ export default function PurchasingView({
                     <span className={`pill ${line.overdue ? 'pill-red' : 'pill-amber'}`}>{line.due}</span>
                   </td>
                   <td>
-                    {line.stage === 'Approved' ? (
+                    {!line.needApproved ? (
+                      <button
+                        className="btn btn-primary"
+                        style={{ minHeight: 32, fontSize: 12 }}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (onApproveAndCreatePO) {
+                            const po = onApproveAndCreatePO(line, {
+                              supplier: line.selectedSupplier,
+                              price: line.proposedPrice || line.lastPaid || 0,
+                            })
+                            if (po) setWhatsappPo(po)
+                          }
+                        }}
+                      >
+                        <MessageSquare size={13} /> Approve & WhatsApp PO
+                      </button>
+                    ) : line.stage === 'Approved' || line.stage === 'Need approved' ? (
                       <button
                         className="btn btn-primary"
                         style={{ minHeight: 32, fontSize: 12 }}
@@ -201,7 +295,7 @@ export default function PurchasingView({
                           if (po) setWhatsappPo(po)
                         }}
                       >
-                        {t.createPo}
+                        {t.createPo} & WhatsApp
                       </button>
                     ) : line.stage === 'Price review' ? (
                       <button
@@ -215,7 +309,7 @@ export default function PurchasingView({
                         Price review
                       </button>
                     ) : (
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Quote</span>
+                      <span className="pill pill-green" style={{ fontSize: 11.5 }}>{line.stage}</span>
                     )}
                   </td>
                 </tr>
@@ -289,23 +383,35 @@ export default function PurchasingView({
                   Delivery: <strong>Included</strong> · Tax basis: <strong>Excluding tax</strong>
                 </div>
 
-                <button
-                  className="btn btn-primary btn-lg"
-                  style={{ marginTop: 6 }}
-                  disabled={!selectedLine.needApproved}
-                  onClick={() => {
-                    onSendQuoteToCostControl(selectedLine.prId, selectedLine.lineId, {
-                      supplier: quoteSupplier || selectedLine.selectedSupplier,
-                      price: Number(quotePrice || selectedLine.proposedPrice),
-                    })
-                  }}
-                >
-                  <Send size={16} /> {t.sendToCostControl}
-                </button>
-                {!selectedLine.needApproved && (
-                  <div style={{ fontSize: 12, color: 'var(--amber-text)' }}>
-                    Waiting for Manager / HR need approval before pricing can be finalized.
-                  </div>
+                {!selectedLine.needApproved ? (
+                  <button
+                    className="btn btn-primary btn-lg"
+                    style={{ marginTop: 6 }}
+                    onClick={() => {
+                      if (onApproveAndCreatePO) {
+                        const po = onApproveAndCreatePO(selectedLine, {
+                          supplier: quoteSupplier || selectedLine.selectedSupplier,
+                          price: Number(quotePrice || selectedLine.proposedPrice || selectedLine.lastPaid || 0),
+                        })
+                        if (po) setWhatsappPo(po)
+                      }
+                    }}
+                  >
+                    <MessageSquare size={16} /> Approve Chef Request & Send via WhatsApp
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-primary btn-lg"
+                    style={{ marginTop: 6 }}
+                    onClick={() => {
+                      onSendQuoteToCostControl(selectedLine.prId, selectedLine.lineId, {
+                        supplier: quoteSupplier || selectedLine.selectedSupplier,
+                        price: Number(quotePrice || selectedLine.proposedPrice),
+                      })
+                    }}
+                  >
+                    <Send size={16} /> {t.sendToCostControl}
+                  </button>
                 )}
               </div>
             )}
@@ -378,7 +484,7 @@ export default function PurchasingView({
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0 }}>WhatsApp Supplier Order — {whatsappPo.id}</h2>
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              SUP01–SUP02: Excludes internal price discussions & approval comments. Copying is not sending.
+              Mohamed Noman sends this order via WhatsApp to <strong>{whatsappPo.supplier}</strong>. Once marked Sent, the Chef receives & checks it under Deliveries.
             </p>
             <textarea
               className="textarea"
@@ -394,8 +500,17 @@ export default function PurchasingView({
                   setCopiedId(whatsappPo.id)
                 }}
               >
-                <Copy size={15} /> {copiedId === whatsappPo.id ? 'Copied!' : 'Copy to clipboard'}
+                <Copy size={15} /> {copiedId === whatsappPo.id ? 'Copied!' : 'Copy'}
               </button>
+              <a
+                className="btn btn-outline"
+                href={`https://wa.me/?text=${encodeURIComponent(formatWhatsappMessage(whatsappPo))}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onUpdatePOStatus(whatsappPo.id, 'Sent')}
+              >
+                <ExternalLink size={15} /> Open WhatsApp & Send
+              </a>
               <button
                 className="btn btn-primary"
                 onClick={() => {
@@ -403,7 +518,67 @@ export default function PurchasingView({
                   setWhatsappPo(null)
                 }}
               >
-                <CheckCircle2 size={15} /> Record as Sent to Supplier
+                <CheckCircle2 size={15} /> Mark Sent to Supplier (Route to Chef)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* WhatsApp Claim + Invoice Modal */}
+      {claimModalIss && (
+        <div className="modal-backdrop" onClick={() => setClaimModalIss(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0 }}>Resend Claim + Invoice via WhatsApp — {claimModalIss.refDoc}</h2>
+            <p className="page-subtitle" style={{ marginBottom: 12 }}>
+              Mohamed Noman resends the Chef's shortage / bad-condition claim with the invoice to{' '}
+              <strong>{claimModalIss.supplier || 'Supplier'}</strong>.
+            </p>
+            {claimModalIss.invoicePhotoDataUrl && (
+              <div style={{ marginBottom: 12, padding: 10, borderRadius: 10, background: '#f7f9f7', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+                  📷 Attached Invoice Photo: {claimModalIss.invoicePhotoName}
+                </div>
+                <img
+                  src={claimModalIss.invoicePhotoDataUrl}
+                  alt={claimModalIss.invoicePhotoName || 'Invoice'}
+                  style={{ maxHeight: 160, borderRadius: 8, border: '1px solid var(--border)' }}
+                />
+              </div>
+            )}
+            <textarea
+              className="textarea"
+              style={{ minHeight: 170, fontFamily: 'monospace', fontSize: 12.5 }}
+              readOnly
+              value={formatClaimWhatsapp(claimModalIss)}
+            />
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 14, flexWrap: 'wrap' }}>
+              <button
+                className="btn btn-outline"
+                onClick={() => {
+                  navigator.clipboard?.writeText(formatClaimWhatsapp(claimModalIss))
+                  setClaimCopiedId(claimModalIss.id)
+                }}
+              >
+                <Copy size={15} /> {claimCopiedId === claimModalIss.id ? 'Copied!' : 'Copy'}
+              </button>
+              <a
+                className="btn btn-outline"
+                href={`https://wa.me/?text=${encodeURIComponent(formatClaimWhatsapp(claimModalIss))}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onResendClaimToSupplier && onResendClaimToSupplier(claimModalIss.id)}
+              >
+                <ExternalLink size={15} /> Open WhatsApp & Resend
+              </a>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  if (onResendClaimToSupplier) onResendClaimToSupplier(claimModalIss.id)
+                  setClaimModalIss(null)
+                }}
+              >
+                <CheckCircle2 size={15} /> Mark Resent to Supplier
               </button>
             </div>
           </div>

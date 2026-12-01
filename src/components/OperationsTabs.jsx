@@ -493,7 +493,7 @@ export function MyRequestsView({
                             >
                               <CheckCircle2 size={14} /> Approve need
                             </button>
-                          ) : (role.id === 'purchasing' || role.id === 'owner') && l.needApproved ? (
+                          ) : (role.id === 'purchasing' || role.id === 'owner' || role.id === 'receiving') && l.needApproved ? (
                             <button
                               className="btn btn-outline"
                               style={{ minHeight: 32, fontSize: 12 }}

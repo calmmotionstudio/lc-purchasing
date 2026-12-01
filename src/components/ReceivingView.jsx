@@ -1,17 +1,17 @@
 import React, { useState } from 'react'
-import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, PhoneCall } from 'lucide-react'
+import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, MessageSquare, Copy, ExternalLink } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
 
-export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy }) {
+export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier }) {
   const canSeePrices = role.canViewPrices
-  const isPurchasing = role.id === 'purchasing'
+  const isPurchasing = role.id === 'purchasing' || role.id === 'receiving'
   const receivablePOs = state.pos.filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
   const [selectedPoId, setSelectedPoId] = useState(receivablePOs[0]?.id || state.pos[0]?.id)
   const po = state.pos.find((p) => p.id === selectedPoId) || receivablePOs[0]
 
   const [categoryTab, setCategoryTab] = useState(po?.category || 'Food')
   const [broughtInput, setBroughtInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
-  const [acceptedInput, setAcceptedInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty - 0.5)) : '0')
+  const [acceptedInput, setAcceptedInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
   const [problemReason, setProblemReason] = useState('Damaged packaging')
   const [tempC, setTempC] = useState('4')
   const [condition, setCondition] = useState('Accepted')
@@ -20,19 +20,42 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const [sizeVerified, setSizeVerified] = useState('Size M · Matches approved sample')
   const [serialNo, setSerialNo] = useState('EQ014-8821')
   const [deliveryNoteNo, setDeliveryNoteNo] = useState('DN-8841')
-  const [missingAction, setMissingAction] = useState('Keep remaining delivery open')
+  const [chefNote, setChefNote] = useState('')
+  const [invoicePhotoName, setInvoicePhotoName] = useState('')
+  const [invoicePhotoDataUrl, setInvoicePhotoDataUrl] = useState('')
+  const [missingAction, setMissingAction] = useState('Resend shortage / damaged claim + invoice to supplier')
   const [techAccepted, setTechAccepted] = useState(true)
   const [resolveModalIss, setResolveModalIss] = useState(null)
   const [resolveOutcome, setResolveOutcome] = useState('Supplier credit note')
   const [resolveDocRef, setResolveDocRef] = useState('')
   const [resolveNote, setResolveNote] = useState('')
+  const [claimWhatsappIss, setClaimWhatsappIss] = useState(null)
+  const [claimCopiedId, setClaimCopiedId] = useState(null)
 
   const branchName = (id) => {
     const b = BRANCHES.find((x) => x.id === id)
     return b ? (lang === 'ar' ? b.nameAr : b.name) : id
   }
 
-  // PURCHASING VIEW: Tracks what was sent, sees branch receiver's confirmation & resolves shortages
+  const formatClaimWhatsapp = (iss) => {
+    const b = BRANCHES.find((x) => x.id === iss.branchId)
+    const missingQty = Math.max(0, Number(((iss.expectedQty || 0) - (iss.actualQty || 0)).toFixed(3)))
+    return [
+      `*${b?.entity || 'L&C Restaurant Group'} — DELIVERY CLAIM (${iss.refDoc})*`,
+      `Branch: ${b?.name || iss.branchId}`,
+      `Supplier: ${iss.supplier || 'Supplier'}`,
+      `Invoice / Delivery Note: ${iss.deliveryNoteNo || 'See attached invoice photo'}`,
+      `---`,
+      `• Item: ${iss.itemName}`,
+      `• Ordered: ${iss.expectedQty} ${iss.unit} | Accepted: ${iss.actualQty} ${iss.unit} | Missing/Rejected: ${missingQty} ${iss.unit}`,
+      `• Condition / Reason: ${iss.condition || iss.type}${iss.chefNote ? ` (${iss.chefNote})` : ''}`,
+      iss.invoicePhotoName ? `• Attached Invoice Photo: ${iss.invoicePhotoName}` : `• Please refer to attached supplier invoice ${iss.deliveryNoteNo || ''}`,
+      `---`,
+      `Please replace the missing/damaged items or confirm credit note immediately. — Mohamed Noman`,
+    ].join('\n')
+  }
+
+  // MOHAMED NOMAN CLAIM & DELIVERY TRACKING VIEW
   if (isPurchasing) {
     const openIssues = state.discrepancies.filter(
       (d) => (branchFilter === 'all' || d.branchId === branchFilter) && d.status !== 'Closed'
@@ -41,23 +64,23 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
       <div>
         <div className="page-header">
           <div>
-            <h1 className="page-title">{lang === 'ar' ? 'متابعة التوريدات والعجز (المشتريات)' : 'Delivery Tracking & Supplier Shortages'}</h1>
+            <h1 className="page-title">{lang === 'ar' ? 'متابعة الاستلام والمخالفات مع المورد' : 'Chef Delivery Claims & Supplier Follow-Up'}</h1>
             <p className="page-subtitle">
-              Purchasing tracks supplier deliveries and resolves shortages reported by the branch Receiver. Physical arrival is confirmed only by Receiving / Restaurant Manager (OWN01).
+              Mohamed Noman reviews shortages & bad-condition items reported by the Chef and resends them with the attached invoice to the Supplier via WhatsApp.
             </p>
           </div>
         </div>
 
-        {/* Open Shortages / Issues from Receiver */}
+        {/* Open Shortages / Bad Condition Claims from Chef */}
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card-title">
-            <span>Reported by Branch Receiver — Action Required</span>
+            <span>Reported by Chef / Bar — Resend to Supplier with Invoice</span>
             <span className="pill pill-amber">{openIssues.length} open</span>
           </div>
           {openIssues.length === 0 ? (
             <div className="notice notice-green">
               <CheckCircle2 size={18} />
-              <span>All reported shortages and delivery issues are resolved.</span>
+              <span>All reported shortages and delivery condition issues are resolved.</span>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -76,28 +99,57 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>
-                      {iss.id} · {iss.refDoc} · {branchName(iss.branchId)} · {iss.itemName}
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 14 }}>
+                        {iss.id} · {iss.refDoc} · {branchName(iss.branchId)} · {iss.itemName}
+                      </strong>
+                      <span className={`pill ${iss.status === 'Resent to Supplier (WhatsApp)' ? 'pill-blue' : 'pill-red'}`}>
+                        {iss.status}
+                      </span>
                     </div>
-                    <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
+                    <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
                       {iss.expectedQty > 0
-                        ? `Ordered: ${iss.expectedQty} ${iss.unit} → Receiver accepted: ${iss.actualQty} ${iss.unit}`
+                        ? `Ordered: ${iss.expectedQty} ${iss.unit} → Chef accepted: ${iss.actualQty} ${iss.unit}`
                         : iss.nextAction}
+                      {iss.condition ? ` · Condition: ${iss.condition}` : ''}
+                      {iss.deliveryNoteNo ? ` · Invoice: ${iss.deliveryNoteNo}` : ''}
                       {canSeePrices && iss.unmatchedEgp > 0 ? ` · Unmatched: EGP ${iss.unmatchedEgp}` : ''}
                     </div>
+                    {iss.chefNote && (
+                      <div style={{ fontSize: 12.5, color: 'var(--text-main)', marginTop: 3 }}>
+                        Chef note: "{iss.chefNote}"
+                      </div>
+                    )}
                     <div style={{ fontSize: 12, color: 'var(--amber-text)', marginTop: 3 }}>
-                      Action: {iss.nextAction} · Due: {iss.due}
+                      Action: {iss.nextAction} · Reported by: {iss.reportedBy || 'Chef'}
                     </div>
+                    {iss.invoicePhotoDataUrl && (
+                      <div style={{ marginTop: 8 }}>
+                        <img
+                          src={iss.invoicePhotoDataUrl}
+                          alt={iss.invoicePhotoName || 'Invoice'}
+                          style={{ maxHeight: 72, borderRadius: 8, border: '1px solid var(--border)' }}
+                        />
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>📷 {iss.invoicePhotoName}</div>
+                      </div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button
                       className="btn btn-primary"
                       style={{ minHeight: 34, fontSize: 12 }}
+                      onClick={() => setClaimWhatsappIss(iss)}
+                    >
+                      <MessageSquare size={14} /> Resend + Invoice via WhatsApp
+                    </button>
+                    <button
+                      className="btn btn-outline"
+                      style={{ minHeight: 34, fontSize: 12 }}
                       onClick={() => {
                         setResolveModalIss(iss)
                         setResolveOutcome('Supplier credit note')
-                        setResolveDocRef('')
+                        setResolveDocRef(iss.deliveryNoteNo || '')
                         setResolveNote('')
                       }}
                     >
@@ -230,11 +282,68 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             </div>
           </div>
         )}
+        {claimWhatsappIss && (
+          <div className="modal-backdrop" onClick={() => setClaimWhatsappIss(null)}>
+            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+              <h2 style={{ marginTop: 0 }}>Resend Claim + Invoice via WhatsApp — {claimWhatsappIss.refDoc}</h2>
+              <p className="page-subtitle" style={{ marginBottom: 12 }}>
+                Mohamed Noman resends the Chef's shortage / damaged-condition claim together with the invoice to{' '}
+                <strong>{claimWhatsappIss.supplier || 'Supplier'}</strong>.
+              </p>
+              {claimWhatsappIss.invoicePhotoDataUrl && (
+                <div style={{ marginBottom: 12, padding: 10, borderRadius: 10, background: '#f7f9f7', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+                    📷 Attached Invoice Photo: {claimWhatsappIss.invoicePhotoName}
+                  </div>
+                  <img
+                    src={claimWhatsappIss.invoicePhotoDataUrl}
+                    alt={claimWhatsappIss.invoicePhotoName || 'Invoice'}
+                    style={{ maxHeight: 160, borderRadius: 8, border: '1px solid var(--border)' }}
+                  />
+                </div>
+              )}
+              <textarea
+                className="textarea"
+                style={{ minHeight: 175, fontFamily: 'monospace', fontSize: 12.5 }}
+                readOnly
+                value={formatClaimWhatsapp(claimWhatsappIss)}
+              />
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 14, flexWrap: 'wrap' }}>
+                <button
+                  className="btn btn-outline"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(formatClaimWhatsapp(claimWhatsappIss))
+                    setClaimCopiedId(claimWhatsappIss.id)
+                  }}
+                >
+                  <Copy size={15} /> {claimCopiedId === claimWhatsappIss.id ? 'Copied!' : 'Copy Message'}
+                </button>
+                <a
+                  className="btn btn-outline"
+                  href={`https://wa.me/?text=${encodeURIComponent(formatClaimWhatsapp(claimWhatsappIss))}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={15} /> Open in WhatsApp
+                </a>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    if (onResendClaimToSupplier) onResendClaimToSupplier(claimWhatsappIss.id)
+                    setClaimWhatsappIss(null)
+                  }}
+                >
+                  <CheckCircle2 size={15} /> Mark Resent to Supplier
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
 
-  // RECEIVING / RESTAURANT MANAGER VIEW: Confirms physical arrival, temp, quality & sends confirmation back to Purchasing
+  // CHEF / BARTENDER / MANAGER PHYSICAL VERIFICATION VIEW
   if (!po) return <div className="card">No purchase orders available.</div>
 
   const remainingBefore = Number((po.orderedQty - po.receivedQty).toFixed(3))
@@ -242,6 +351,8 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const stillDue = Number((remainingBefore - acceptedNum).toFixed(3))
   const acceptedValue = acceptedNum * po.approvedPrice
   const unmatchedEgp = Math.max(0, Number((po.invoiceAmount - (po.receivedQty + acceptedNum) * po.approvedPrice).toFixed(2)))
+  const hasConditionIssue = condition !== 'Accepted' && condition !== 'Chilled OK'
+  const hasIssue = stillDue > 0 || hasConditionIssue || Number(damagedCount || 0) > 0
 
   return (
     <div>
@@ -249,10 +360,10 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
         <div>
           <h1 className="page-title">
             <Truck size={22} style={{ verticalAlign: 'middle', marginInlineEnd: 8 }} />
-            Receive {po.id}
+            Check Arriving Order · {po.id}
           </h1>
           <p className="page-subtitle">
-            Sent by Purchasing · Supplier: <strong>{po.supplier}</strong> · Destination: <strong>{branchName(po.branchId)}</strong> · Expected: <strong>{po.expectedDate}</strong>
+            Sent by Mohamed Noman via WhatsApp · Supplier: <strong>{po.supplier}</strong> · Restaurant: <strong>{branchName(po.branchId)}</strong> · Expected: <strong>{po.expectedDate}</strong>
           </p>
         </div>
 
@@ -411,9 +522,12 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Condition *</label>
                 <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => setCondition(e.target.value)}>
-                  <option value="Accepted">Accepted</option>
+                  <option value="Accepted">Accepted (Good condition)</option>
                   <option value="Chilled OK">Chilled OK</option>
-                  <option value="Damaged / Hold">Damaged / Hold</option>
+                  <option value="Damaged / Bad condition">Damaged / Bad condition</option>
+                  <option value="Spoiled / Expired">Spoiled / Expired</option>
+                  <option value="Wrong temperature">Wrong temperature</option>
+                  <option value="Wrong item / spec">Wrong item / spec</option>
                 </select>
               </div>
               <div>
@@ -470,20 +584,74 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Supplier Delivery Note # *</label>
+          {categoryTab !== 'Food' && (
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Delivery Condition *</label>
+              <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => setCondition(e.target.value)}>
+                <option value="Accepted">Accepted (Good condition)</option>
+                <option value="Damaged / Bad condition">Damaged / Bad condition</option>
+                <option value="Spoiled / Expired">Spoiled / Expired</option>
+                <option value="Wrong item / spec">Wrong item / spec</option>
+              </select>
+            </div>
+          )}
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+              Chef / Receiver Check Note (quantity or condition details)
+            </label>
+            <input
+              className="input"
+              style={{ width: '100%' }}
+              placeholder="e.g. 2 kg arrived bruised / torn bag — attach invoice for Mohamed Noman"
+              value={chefNote}
+              onChange={(e) => setChefNote(e.target.value)}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 160 }}>
+              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Supplier Invoice / Delivery Note # *</label>
               <input className="input" style={{ width: '100%' }} value={deliveryNoteNo} onChange={(e) => setDeliveryNoteNo(e.target.value)} />
             </div>
-            <div style={{ flex: 1, paddingTop: 18 }}>
-              <span className="btn btn-outline" style={{ width: '100%' }}>
-                <Camera size={16} /> Attach delivery note / photo
-              </span>
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <label
+                className="btn btn-outline"
+                style={{ width: '100%', cursor: 'pointer', justifyContent: 'center' }}
+              >
+                <Camera size={16} /> {invoicePhotoName ? `📷 ${invoicePhotoName}` : 'Attach Invoice / Note Photo'}
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    setInvoicePhotoName(file.name)
+                    if (file.type.startsWith('image/')) {
+                      const reader = new FileReader()
+                      reader.onload = () => setInvoicePhotoDataUrl(String(reader.result || ''))
+                      reader.readAsDataURL(file)
+                    } else {
+                      setInvoicePhotoDataUrl('')
+                    }
+                  }}
+                />
+              </label>
             </div>
           </div>
+          {invoicePhotoDataUrl && (
+            <div style={{ marginTop: 10 }}>
+              <img
+                src={invoicePhotoDataUrl}
+                alt={invoicePhotoName}
+                style={{ maxHeight: 110, borderRadius: 8, border: '1px solid var(--border)' }}
+              />
+            </div>
+          )}
         </div>
 
-        {/* Right: Invoice Match & Discrepancy Auto-Tracking */}
+        {/* Right: Invoice Match & Claim Routing to Mohamed Noman */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card">
             <div className="card-title">Invoice & Match Status (INV01)</div>
@@ -506,28 +674,28 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               </>
             ) : (
               <div className="notice notice-gray">
-                <span>Monetary totals hidden for Receiver role (ACC02). Your confirmation sends accepted quantities to Purchasing & Accounting.</span>
+                <span>Monetary totals hidden for Kitchen / Bar (ACC02). Any shortage or bad condition goes straight to Mohamed Noman with the invoice.</span>
               </div>
             )}
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-              Not a final deduction or supplier debt until Cost Control / Accounting resolution.
-            </div>
           </div>
 
-          {stillDue > 0 && (
-            <div className="card" style={{ background: '#fff9ee', borderColor: 'var(--amber-border)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: 'var(--amber-text)', marginBottom: 8 }}>
-                <AlertTriangle size={18} /> Issue: Missing {stillDue} {po.unit}
+          {hasIssue && (
+            <div className="card" style={{ background: '#fff5f5', borderColor: '#fecdd3' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: '#be123c', marginBottom: 8 }}>
+                <AlertTriangle size={18} />
+                {stillDue > 0
+                  ? `Shortage: ${stillDue} ${po.unit} (${condition})`
+                  : `Bad Condition Reported: ${condition}`}
               </div>
               <div style={{ fontSize: 13, marginBottom: 10 }}>
-                <div>Follow-up sent to: <strong>Mona · Purchasing</strong></div>
-                <div>Due: <strong>Tomorrow 10:00</strong></div>
+                <div>Sent to: <strong>Mohamed Noman</strong></div>
+                <div>Next step: <strong>Resend claim + Invoice {deliveryNoteNo} to Supplier ({po.supplier})</strong></div>
               </div>
-              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Missing quantity action *</label>
+              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Requested action for Mohamed Noman *</label>
               <select className="input" style={{ width: '100%' }} value={missingAction} onChange={(e) => setMissingAction(e.target.value)}>
-                <option value="Keep remaining delivery open">Keep remaining delivery open</option>
+                <option value="Resend shortage / damaged claim + invoice to supplier">Resend shortage / damaged claim + invoice to supplier</option>
                 <option value="Request supplier credit note">Request supplier credit note</option>
-                <option value="Close remainder with manager reason">Close remainder with manager reason</option>
+                <option value="Demand immediate replacement from supplier">Demand immediate replacement from supplier</option>
               </select>
             </div>
           )}
@@ -538,8 +706,8 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               Poster posting: <strong>{po.postingStatus}</strong>
             </div>
             <button
-              className="btn btn-primary btn-lg"
-              disabled={remainingBefore <= 0 || acceptedNum <= 0}
+              className={`btn ${hasIssue ? 'btn-danger-outline' : 'btn-primary'} btn-lg`}
+              disabled={remainingBefore <= 0}
               onClick={() => {
                 onConfirmReceipt(po.id, {
                   acceptedQty: acceptedNum,
@@ -547,12 +715,23 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                   unmatchedEgp,
                   deliveryNoteNo,
                   missingAction,
+                  hasConditionIssue,
+                  condition,
+                  problemReason,
+                  chefNote,
+                  invoicePhotoName,
+                  invoicePhotoDataUrl,
                   techAccepted: categoryTab === 'Equipment' ? techAccepted : true,
                   receiptSummary: `DN ${deliveryNoteNo} · ${condition} (${tempC}°C) · Accepted ${acceptedNum} ${po.unit}`,
                 })
               }}
             >
-              <CheckCircle2 size={18} /> {remainingBefore <= 0 ? 'Fully received' : `Confirm & Send ${acceptedNum} ${po.unit} Receipt`}
+              <CheckCircle2 size={18} />{' '}
+              {remainingBefore <= 0
+                ? 'Fully received'
+                : hasIssue
+                ? `Send Claim + Invoice to Mohamed Noman (${acceptedNum}/${remainingBefore} ${po.unit} OK)`
+                : `Confirm & Accept All ${acceptedNum} ${po.unit}`}
             </button>
           </div>
         </div>

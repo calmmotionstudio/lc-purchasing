@@ -416,7 +416,7 @@ export default function App() {
         lastPaid: l.lastPaid || 0,
         ceiling: l.ceiling || l.lastPaid || 0,
         stage: role.canApproveNeed ? 'Need approved' : 'Need review',
-        owner: role.canApproveNeed ? 'Mohamed Noman' : 'Restaurant manager',
+        owner: 'Mohamed Noman',
         due: 'Today 17:00',
         selectedSupplier: l.defaultSupplier || 'Approved Supplier',
         proposedPrice: l.lastPaid || 0,
@@ -610,6 +610,66 @@ export default function App() {
     return newPo
   }
 
+  const handleApproveAndCreatePO = (line, { supplier, price }) => {
+    const poId = `PO-${2062 + state.pos.length}`
+    const resolvedPrice = Number(price ?? line.proposedPrice ?? line.lastPaid ?? 0)
+    const resolvedSupplier = supplier || line.selectedSupplier || 'Approved Supplier'
+    const newPo = {
+      id: poId,
+      prId: line.prId,
+      branchId: line.branchId,
+      supplier: resolvedSupplier,
+      category: line.category || 'Food',
+      itemId: line.itemId,
+      itemName: line.itemName,
+      itemNameAr: line.itemNameAr,
+      spec: `Unit: ${line.unit}`,
+      emoji: line.emoji,
+      orderedQty: line.qty,
+      receivedQty: 0,
+      unit: line.unit,
+      approvedPrice: resolvedPrice,
+      invoiceAmount: line.qty * resolvedPrice,
+      expectedDate: line.neededBy || '2026-11-22',
+      revision: 1,
+      status: 'Sent',
+      sentVia: 'WhatsApp',
+      sentAt: nowStr(),
+      postingStatus: 'Pending validation',
+    }
+    setState((prev) => ({
+      ...prev,
+      pos: [newPo, ...prev.pos],
+      prs: prev.prs.map((pr) =>
+        pr.id !== line.prId
+          ? pr
+          : {
+              ...pr,
+              lines: pr.lines.map((l) =>
+                l.lineId === line.lineId
+                  ? {
+                      ...l,
+                      needApproved: true,
+                      priceApproved: true,
+                      selectedSupplier: resolvedSupplier,
+                      proposedPrice: resolvedPrice,
+                      stage: 'PO Sent (WhatsApp)',
+                      owner: 'Mohamed Noman',
+                    }
+                  : l
+              ),
+            }
+      ),
+      auditLog: appendAudit(
+        prev,
+        line.branchId,
+        `Mohamed Noman approved ${line.prId} (${line.itemName}) and created ${poId} for WhatsApp to ${resolvedSupplier}`
+      ),
+    }))
+    notify(`Approved & ready to send ${poId} via WhatsApp`)
+    return newPo
+  }
+
   const handleUpdatePOStatus = (poId, status) => {
     setState((prev) => ({
       ...prev,
@@ -619,32 +679,62 @@ export default function App() {
     notify(`${poId} marked ${status}`)
   }
 
-  const handleConfirmReceipt = (poId, { acceptedQty, stillDue, unmatchedEgp, deliveryNoteNo, missingAction, techAccepted, receiptSummary }) => {
+  const handleConfirmReceipt = (
+    poId,
+    {
+      acceptedQty,
+      stillDue,
+      unmatchedEgp,
+      deliveryNoteNo,
+      missingAction,
+      hasConditionIssue,
+      condition,
+      problemReason,
+      chefNote,
+      invoicePhotoName,
+      invoicePhotoDataUrl,
+      techAccepted,
+      receiptSummary,
+    }
+  ) => {
+    const flaggedIssue = stillDue > 0 || Boolean(hasConditionIssue)
     setState((prev) => {
       const targetPo = prev.pos.find((p) => p.id === poId)
       const newReceived = Number(((targetPo?.receivedQty || 0) + acceptedQty).toFixed(3))
-      const fully = newReceived >= (targetPo?.orderedQty || 0)
-      const nextDiscrepancies =
-        stillDue > 0
-          ? [
-              {
-                id: `ISS-${402 + prev.discrepancies.length}`,
-                branchId: targetPo.branchId,
-                type: 'Shortage',
-                refDoc: poId,
-                itemName: targetPo.itemName,
-                expectedQty: targetPo.orderedQty,
-                actualQty: newReceived,
-                unit: targetPo.unit,
-                unmatchedEgp,
-                owner: 'Mohamed Noman · Receiver',
-                due: 'Tomorrow 10:00',
-                nextAction: missingAction,
-                status: 'Open',
-              },
-              ...prev.discrepancies,
-            ]
-          : prev.discrepancies
+      const fully = newReceived >= (targetPo?.orderedQty || 0) && !hasConditionIssue
+      const issueLabel =
+        stillDue > 0 && hasConditionIssue
+          ? `Shortage & ${condition}`
+          : hasConditionIssue
+          ? `Bad Condition (${condition})`
+          : 'Shortage'
+      const nextDiscrepancies = flaggedIssue
+        ? [
+            {
+              id: `ISS-${402 + prev.discrepancies.length}`,
+              branchId: targetPo.branchId,
+              type: issueLabel,
+              refDoc: poId,
+              supplier: targetPo.supplier,
+              deliveryNoteNo,
+              condition: condition || problemReason,
+              chefNote: chefNote || problemReason || '',
+              invoicePhotoName: invoicePhotoName || '',
+              invoicePhotoDataUrl: invoicePhotoDataUrl || '',
+              itemName: targetPo.itemName,
+              expectedQty: targetPo.orderedQty,
+              actualQty: newReceived,
+              unit: targetPo.unit,
+              unmatchedEgp,
+              owner: 'Mohamed Noman',
+              reportedBy: role.actorName,
+              due: 'Immediate',
+              nextAction: missingAction,
+              status: 'Open',
+            },
+            ...prev.discrepancies,
+          ]
+        : prev.discrepancies
 
       return {
         ...prev,
@@ -654,7 +744,7 @@ export default function App() {
             : {
                 ...p,
                 receivedQty: newReceived,
-                status: !techAccepted ? 'On hold (Tech)' : fully ? 'Received' : 'Part received',
+                status: !techAccepted ? 'On hold (Tech)' : flaggedIssue ? 'Claim Sent to Mohamed Noman' : fully ? 'Received' : 'Part received',
                 postingStatus: 'Pending authorized review',
                 lastReceiptNote: receiptSummary || `DN ${deliveryNoteNo} · Accepted ${acceptedQty} ${targetPo.unit}`,
               }
@@ -663,11 +753,41 @@ export default function App() {
         auditLog: appendAudit(
           prev,
           targetPo.branchId,
-          `Receipt on ${poId}: accepted ${acceptedQty} ${targetPo.unit} (DN: ${deliveryNoteNo}). Still due: ${stillDue} ${targetPo.unit}`
+          flaggedIssue
+            ? `Chef flagged ${issueLabel} on ${poId} (Accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}, Invoice: ${deliveryNoteNo}) -> routed to Mohamed Noman`
+            : `Receipt confirmed on ${poId}: accepted ${acceptedQty} ${targetPo.unit} (DN: ${deliveryNoteNo}) in good condition`
         ),
       }
     })
-    notify(`Receipt saved for ${poId}`)
+    notify(
+      flaggedIssue
+        ? `Shortage / Bad Condition claim + Invoice sent to Mohamed Noman for ${poId}`
+        : `All ${acceptedQty} confirmed received on ${poId}`
+    )
+  }
+
+  const handleResendClaimToSupplier = (issueId) => {
+    setState((prev) => {
+      const target = prev.discrepancies.find((d) => d.id === issueId)
+      return {
+        ...prev,
+        discrepancies: prev.discrepancies.map((d) =>
+          d.id === issueId
+            ? {
+                ...d,
+                status: 'Resent to Supplier (WhatsApp)',
+                nextAction: `Claim & Invoice ${d.deliveryNoteNo || ''} resent via WhatsApp to ${d.supplier || 'Supplier'} by Mohamed Noman`,
+              }
+            : d
+        ),
+        auditLog: appendAudit(
+          prev,
+          target?.branchId || 'all',
+          `Mohamed Noman resent ${issueId} (${target?.refDoc} · Invoice ${target?.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
+        ),
+      }
+    })
+    notify(`Claim + Invoice resent to supplier via WhatsApp`)
   }
 
   const handleResolveDiscrepancy = (issueId, { outcome, docRef, note }) => {
@@ -1206,7 +1326,9 @@ export default function App() {
               t={t}
               onSendQuoteToCostControl={handleSendQuoteToCostControl}
               onCreatePO={handleCreatePO}
+              onApproveAndCreatePO={handleApproveAndCreatePO}
               onUpdatePOStatus={handleUpdatePOStatus}
+              onResendClaimToSupplier={handleResendClaimToSupplier}
               onNavigate={handleNavigate}
             />
           )}
@@ -1234,6 +1356,7 @@ export default function App() {
               t={t}
               onConfirmReceipt={handleConfirmReceipt}
               onResolveDiscrepancy={handleResolveDiscrepancy}
+              onResendClaimToSupplier={handleResendClaimToSupplier}
             />
           )}
 

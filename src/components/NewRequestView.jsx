@@ -587,12 +587,18 @@ export default function NewRequestView({
 
             <div className="notice notice-amber" style={{ marginBottom: 14 }}>
               <AlertTriangle size={16} />
-              <span>Purchasing will split food & non-food lines into separate supplier orders if needed (WF02).</span>
+              <span>
+                {lang === 'ar'
+                  ? 'يُرسل الطلب اليومي مباشرة إلى محمد نعمان للموافقة والإرسال للمورد عبر واتساب.'
+                  : 'Daily request is sent to Mohamed Noman for approval and WhatsApp dispatch to the supplier.'}
+              </span>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button className="btn btn-outline" onClick={() => setShowBasket(false)}>Save draft</button>
-              <button className="btn btn-primary" onClick={handleSubmitBasket}>{t.submitForReview}</button>
+              <button className="btn btn-primary" onClick={handleSubmitBasket}>
+                {lang === 'ar' ? 'إرسال الطلب إلى محمد نعمان' : 'Send Request to Mohamed Noman'}
+              </button>
             </div>
           </div>
         </div>

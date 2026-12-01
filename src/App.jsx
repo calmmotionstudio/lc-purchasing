@@ -205,21 +205,24 @@ export default function App() {
     setSidebarOpen(false)
   }
 
+  const completeLogin = (targetRole, chosenBranchId) => {
+    const session = { roleId: targetRole.id, inspectedRoleId: null, branchId: chosenBranchId }
+    setAuthSession(session)
+    setBranchFilter(chosenBranchId)
+    setPendingRoleId(null)
+    setPendingBranchId('')
+    setPinInput('')
+    setPinError('')
+    setNavHistory([])
+    setActiveTab(targetRole.defaultTab)
+    window.history.replaceState({ tab: targetRole.defaultTab, lineId: null }, '', `#${targetRole.defaultTab}`)
+    const bName = BRANCHES.find((b) => b.id === chosenBranchId)?.name || chosenBranchId
+    notify(`Signed in · ${targetRole.labelEn} (${bName})`)
+  }
+
   const handleSelectEntryRole = (r) => {
     setPinError('')
     setPinInput('')
-    if (!r.pin) {
-      // Owner signs straight in without PIN
-      const session = { roleId: r.id, inspectedRoleId: null, branchId: branchFilter || 'boho' }
-      setAuthSession(session)
-      setPendingRoleId(null)
-      setPendingBranchId('')
-      setNavHistory([])
-      setActiveTab(r.defaultTab)
-      window.history.replaceState({ tab: r.defaultTab, lineId: null }, '', `#${r.defaultTab}`)
-      notify(`Signed in as ${r.labelEn}`)
-      return
-    }
     setPendingRoleId(r.id)
     setPendingBranchId('')
   }
@@ -232,21 +235,11 @@ export default function App() {
       setPinError('Please choose your restaurant first')
       return
     }
-    if (pinInput.trim() !== targetRole.pin) {
+    if (targetRole.pin && pinInput.trim() !== targetRole.pin) {
       setPinError(`Wrong PIN. Demo PIN for ${targetRole.labelEn}: ${targetRole.pin}`)
       return
     }
-    const session = { roleId: targetRole.id, inspectedRoleId: null, branchId: pendingBranchId }
-    setAuthSession(session)
-    setBranchFilter(pendingBranchId)
-    setPendingRoleId(null)
-    setPendingBranchId('')
-    setPinInput('')
-    setPinError('')
-    setNavHistory([])
-    setActiveTab(targetRole.defaultTab)
-    window.history.replaceState({ tab: targetRole.defaultTab, lineId: null }, '', `#${targetRole.defaultTab}`)
-    notify(`Signed in · ${targetRole.labelEn}`)
+    completeLogin(targetRole, pendingBranchId)
   }
 
   const handleOwnerSwitchRole = (newRoleId) => {
@@ -1057,7 +1050,9 @@ export default function App() {
                   {lang === 'ar' ? selectedPendingRole.labelAr : selectedPendingRole.labelEn}
                 </h2>
                 <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-                  Step 1: Choose restaurant branch · Step 2: Enter PIN (Demo: <strong>{selectedPendingRole.pin}</strong>)
+                  {selectedPendingRole.pin
+                    ? <>Step 2: Choose restaurant branch · Step 3: Enter PIN (Demo: <strong>{selectedPendingRole.pin}</strong>)</>
+                    : 'Step 2: Choose starting restaurant — no PIN required. Owner / Admin can switch restaurants anytime inside the app.'}
                 </p>
 
                 <div className="branch-pick-grid">
@@ -1068,6 +1063,10 @@ export default function App() {
                         key={b.id}
                         type="button"
                         onClick={() => {
+                          if (!selectedPendingRole.pin) {
+                            completeLogin(selectedPendingRole, b.id)
+                            return
+                          }
                           setPendingBranchId(b.id)
                           setPinError('')
                         }}
@@ -1089,40 +1088,47 @@ export default function App() {
                             Added: {CAIRO_ADDED_DATE}
                           </div>
                         )}
+                        {!selectedPendingRole.pin && (
+                          <div style={{ fontSize: 11.5, color: 'var(--green-text)', fontWeight: 700, marginTop: 6 }}>
+                            Enter without PIN →
+                          </div>
+                        )}
                       </button>
                     )
                   })}
                 </div>
 
-                <form onSubmit={handleVerifyPinAndEnter} className="auth-pin-box">
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-                    {lang === 'ar' ? 'أدخل الرقم السري (4 أرقام):' : `Enter 4-digit PIN for ${selectedPendingRole.labelEn}:`}
-                  </label>
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      className="input"
-                      style={{ width: 160, fontSize: 18, letterSpacing: 6, textAlign: 'center', fontWeight: 800 }}
-                      placeholder="••••"
-                      value={pinInput}
-                      onChange={(e) => {
-                        setPinInput(e.target.value)
-                        setPinError('')
-                      }}
-                      autoFocus
-                    />
-                    <button type="submit" className="btn btn-primary">
-                      {lang === 'ar' ? 'دخول' : 'Sign in →'}
-                    </button>
-                  </div>
-                  {pinError && (
-                    <div style={{ marginTop: 8, color: 'var(--red-text)', fontSize: 13, fontWeight: 600 }}>
-                      {pinError}
+                {selectedPendingRole.pin && (
+                  <form onSubmit={handleVerifyPinAndEnter} className="auth-pin-box">
+                    <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+                      {lang === 'ar' ? 'أدخل الرقم السري (4 أرقام):' : `Enter 4-digit PIN for ${selectedPendingRole.labelEn}:`}
+                    </label>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        className="input"
+                        style={{ width: 160, fontSize: 18, letterSpacing: 6, textAlign: 'center', fontWeight: 800 }}
+                        placeholder="••••"
+                        value={pinInput}
+                        onChange={(e) => {
+                          setPinInput(e.target.value)
+                          setPinError('')
+                        }}
+                        autoFocus
+                      />
+                      <button type="submit" className="btn btn-primary">
+                        {lang === 'ar' ? 'دخول' : 'Sign in →'}
+                      </button>
                     </div>
-                  )}
-                </form>
+                    {pinError && (
+                      <div style={{ marginTop: 8, color: 'var(--red-text)', fontSize: 13, fontWeight: 600 }}>
+                        {pinError}
+                      </div>
+                    )}
+                  </form>
+                )}
               </div>
             )}
           </div>
@@ -1201,22 +1207,30 @@ export default function App() {
             <button className="mobile-menu-btn" onClick={() => setSidebarOpen((v) => !v)}>
               <Menu size={20} />
             </button>
-            <div className="select-pill">
-              <Store size={15} color="var(--primary)" />
-              <span>{t.restaurant}:</span>
-              <select
-                value={branchFilter}
-                disabled={!isOwnerSession}
-                onChange={(e) => setBranchFilter(e.target.value)}
-                title={!isOwnerSession ? 'Sign in as Owner or switch role to change restaurant' : 'Filter restaurant'}
-              >
-                {BRANCHES.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {lang === 'ar' ? b.nameAr : b.name} {b.pilot ? '★' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isOwnerSession ? (
+              <div className="select-pill" title="Owner / Admin can switch restaurants anytime">
+                <Store size={15} color="var(--primary)" />
+                <span>{t.restaurant}:</span>
+                <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+                  {BRANCHES.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {lang === 'ar' ? b.nameAr : b.name} {b.pilot ? '★' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="select-pill" style={{ background: '#f5f7f5' }} title="Locked to signed-in restaurant (only Owner / Admin can switch)">
+                <Lock size={13} color="var(--text-muted)" />
+                <span>{t.restaurant}:</span>
+                <strong>
+                  {(() => {
+                    const b = BRANCHES.find((x) => x.id === branchFilter) || BRANCHES[0]
+                    return lang === 'ar' ? b.nameAr : b.name
+                  })()}
+                </strong>
+              </div>
+            )}
           </div>
 
           <div className="topbar-right">

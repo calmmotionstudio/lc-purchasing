@@ -739,7 +739,7 @@ tr.selected td {
 /* Photo Catalogue Grid */
 .photo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
   gap: 14px;
 }
 
@@ -751,6 +751,8 @@ tr.selected td {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Monobank-grade steppers, quick chips & feed rows */
@@ -1347,4 +1349,37 @@ tr.selected td {
 
 .inv-acc-cell.has-loss strong {
   color: #be123c;
+}
+
+/* Search-First Order Hero */
+.order-search-hero {
+  background: linear-gradient(135deg, #f3faf5 0%, #ffffff 100%);
+  border: 2px solid var(--primary);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 20px rgba(13, 83, 55, 0.08);
+}
+
+.order-search-box {
+  position: relative;
+  width: 100%;
+}
+
+.order-search-input {
+  width: 100%;
+  min-height: 48px;
+  border: 1.5px solid #9ab5a3;
+  border-radius: 12px;
+  padding: 10px 44px 10px 44px;
+  font-size: 15.5px;
+  font-weight: 500;
+  background: #ffffff;
+  color: var(--text-main);
+}
+
+.order-search-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(13, 83, 55, 0.14);
 }

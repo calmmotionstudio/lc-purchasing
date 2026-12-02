@@ -134,7 +134,9 @@ export default function InventoryView({
     return item.subType === catId || item.category === catId
   }
 
-  const allCombinedItems = [...customBranchItems, ...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems].map(applyItemOverride)
+  const allCombinedItems = [...customBranchItems, ...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems]
+    .filter((c) => !c.onlyBranches || c.onlyBranches.includes(activeBranch))
+    .map(applyItemOverride)
   const sq = invSearch.trim().toLowerCase()
   const unnamedItems = allCombinedItems.filter((c) => c.pendingName && (getItemStats(c).initialQty > 0 || getItemStats(c).lostQty > 0))
 

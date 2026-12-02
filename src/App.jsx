@@ -58,14 +58,20 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
+      const mergedRecords = { ...defaults.inventoryRecords }
+      if (parsed.inventoryRecords && typeof parsed.inventoryRecords === 'object') {
+        for (const b of BRANCHES) {
+          mergedRecords[b.id] = {
+            ...(defaults.inventoryRecords[b.id] || {}),
+            ...(parsed.inventoryRecords[b.id] || {}),
+          }
+        }
+      }
       return {
         ...defaults,
         ...parsed,
         posterSnapshot: INITIAL_STATE.posterSnapshot,
-        inventoryRecords: {
-          ...defaults.inventoryRecords,
-          ...(parsed.inventoryRecords || {}),
-        },
+        inventoryRecords: mergedRecords,
         breakageLog: Array.isArray(parsed.breakageLog) ? parsed.breakageLog : [],
         itemOverrides: parsed.itemOverrides && typeof parsed.itemOverrides === 'object' ? parsed.itemOverrides : {},
         customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],

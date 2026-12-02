@@ -120,7 +120,9 @@ export default function NewRequestView({
   const fullPosterCatalog = useMemo(() => {
     const rawItems = posterBranchData?.items || []
     const defaultSup = posterBranchData?.suppliers?.[0]?.name || 'Approved Supplier'
-    const nonFoodSupplies = CURATED_CATALOG.filter((c) => c.category === 'Non-food').map((c) => {
+    const nonFoodSupplies = CURATED_CATALOG.filter(
+      (c) => c.category === 'Non-food' && (!c.onlyBranches || c.onlyBranches.includes(activeBranch))
+    ).map((c) => {
       const ov = state.itemOverrides?.[c.id]
       return {
         id: c.id,

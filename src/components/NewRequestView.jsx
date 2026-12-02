@@ -8,6 +8,8 @@ import {
   Send,
   Trash2,
   Edit3,
+  Search,
+  ShoppingBag,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import { classifyPosterItem, getBranchItemPhoto } from '../data/inventoryUtils'
@@ -66,6 +68,8 @@ export default function NewRequestView({
   const [priority, setPriority] = useState('Normal')
   const [reason, setReason] = useState('Daily replenishment')
   const [zoomPhoto, setZoomPhoto] = useState(null)
+  const [browseSearch, setBrowseSearch] = useState('')
+  const [browseCat, setBrowseCat] = useState('All')
 
   // Modals for renaming / adding items
   const [renameTarget, setRenameTarget] = useState(null)
@@ -676,6 +680,197 @@ export default function NewRequestView({
         >
           <Send size={16} /> Send Request to Mohamed Noman ({validOrderLines.length})
         </button>
+      </div>
+
+      {/* VISUAL PHOTO CATALOG (ALL CATEGORIES & ITEMS OPEN SO STAFF CAN PICK BY PHOTO) */}
+      <div className="visual-catalog-section">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: 'var(--sidebar-bg)' }}>
+              {lang === 'ar' ? 'اختر الأصناف بالصور (جميع الفئات مفتوحة)' : 'Browse & Add by Photo — All Categories Open'}
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+              {lang === 'ar'
+                ? 'اضغط على أي صنف لإضافته إلى الطلب أعلاه بدون الحاجة لكتابة الاسم يدوياً.'
+                : 'Tap any item card to add it straight to your order above — no spelling guesswork needed.'}
+            </p>
+          </div>
+          <span className="pill pill-green" style={{ fontSize: 13, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ShoppingBag size={14} /> Basket · {validOrderLines.length}
+          </span>
+        </div>
+
+        <div style={{ position: 'relative', marginTop: 12 }}>
+          <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <input
+            className="input"
+            style={{ width: '100%', paddingLeft: 36, background: '#ffffff' }}
+            placeholder={lang === 'ar' ? 'ابحث بالاسم أو الكود...' : 'Search by name or item code...'}
+            value={browseSearch}
+            onChange={(e) => setBrowseSearch(e.target.value)}
+          />
+        </div>
+
+        <div className="seg-group" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+          {['All', ...allowedCategories.filter((cat) => catalogItems.some((c) => c.category === cat))].map((cat) => {
+            const count = cat === 'All' ? catalogItems.length : catalogItems.filter((c) => c.category === cat).length
+            return (
+              <button
+                key={cat}
+                type="button"
+                className={`seg-btn ${browseCat === cat ? 'active' : ''}`}
+                onClick={() => setBrowseCat(cat)}
+              >
+                {cat} ({count})
+              </button>
+            )
+          })}
+        </div>
+
+        {(() => {
+          const bq = browseSearch.trim().toLowerCase()
+          const visibleCards = catalogItems.filter((item) => {
+            if (browseCat !== 'All' && item.category !== browseCat) return false
+            if (!bq) return true
+            return (
+              item.name.toLowerCase().includes(bq) ||
+              (item.nameAr || '').includes(browseSearch.trim()) ||
+              String(item.posterId || item.id).toLowerCase().includes(bq) ||
+              (item.spec || '').toLowerCase().includes(bq)
+            )
+          })
+
+          const adjustFromCard = (item, delta) => {
+            setRows((prev) => {
+              const existingIdx = prev.findIndex((r) => r.itemId === item.id)
+              if (existingIdx >= 0) {
+                const cur = Number(prev[existingIdx].qty || 0)
+                const next = Number((cur + delta).toFixed(2))
+                if (next <= 0) {
+                  const filtered = prev.filter((_, i) => i !== existingIdx)
+                  return filtered.length > 0 ? filtered : [createEmptyRow()]
+                }
+                return prev.map((r, i) => (i === existingIdx ? { ...r, qty: String(next) } : r))
+              }
+              if (delta <= 0) return prev
+              const newRow = {
+                rowKey: `ROW-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                itemId: item.id,
+                name: item.name,
+                spec: item.spec || '',
+                category: item.category || '',
+                unit: item.unit || 'pcs',
+                emoji: item.emoji || '📦',
+                photo: item.photo || null,
+                inStock: item.stock,
+                unitPrice: item.lastPaid > 0 ? String(item.lastPaid) : '',
+                qty: String(delta),
+                defaultSupplier: item.defaultSupplier || 'Approved Supplier',
+              }
+              const emptyIdx = prev.findIndex((r) => !r.itemId && !r.name.trim())
+              if (emptyIdx >= 0) {
+                return prev.map((r, i) => (i === emptyIdx ? newRow : r))
+              }
+              return [...prev, newRow]
+            })
+          }
+
+          return (
+            <div className="visual-catalog-grid">
+              {visibleCards.map((item) => {
+                const inOrderRow = rows.find((r) => r.itemId === item.id)
+                const inOrderQty = Number(inOrderRow?.qty || 0)
+                const onOrderQty = state.pos
+                  .filter(
+                    (p) =>
+                      p.branchId === activeBranch &&
+                      p.status !== 'Closed' &&
+                      p.itemName?.toLowerCase() === item.name.toLowerCase()
+                  )
+                  .reduce((sum, p) => sum + Math.max(0, Number(p.orderedQty || 0) - Number(p.receivedQty || 0)), 0)
+
+                return (
+                  <div key={item.id} className={`visual-item-card ${inOrderQty > 0 ? 'in-basket' : ''}`}>
+                    <div className="visual-item-photo">
+                      {item.photo ? (
+                        <img
+                          src={item.photo}
+                          alt={item.name}
+                          loading="lazy"
+                          onClick={() => setZoomPhoto({ src: item.photo, name: item.name })}
+                        />
+                      ) : (
+                        <span style={{ fontSize: 44 }}>{item.emoji || '📦'}</span>
+                      )}
+                    </div>
+                    <div className="visual-item-body">
+                      <div className="visual-item-title-row">
+                        <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text-main)', lineHeight: 1.25 }}>
+                          {lang === 'ar' ? item.nameAr || item.name : item.name}
+                        </div>
+                        <span className="visual-unit-pill">{item.unit}</span>
+                      </div>
+
+                      <div className="visual-item-meta">
+                        <div>
+                          📦 In stock: <strong>{item.stock} {item.unit}</strong>
+                        </div>
+                        <div>
+                          🛒 On order: <strong>{onOrderQty} {item.unit}</strong>
+                        </div>
+                        {canSeePrices && item.lastPaid > 0 && (
+                          <div>
+                            💵 Last price: <strong>EGP {item.lastPaid.toFixed(2)}</strong>
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ marginTop: 'auto', paddingTop: 4 }}>
+                        {inOrderQty > 0 ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
+                              onClick={() => adjustFromCard(item, -1)}
+                            >
+                              −
+                            </button>
+                            <div style={{ flex: 1, textAlign: 'center', fontWeight: 800, fontSize: 13.5, color: 'var(--primary)' }}>
+                              In order: {inOrderQty} {item.unit}
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
+                              onClick={() => adjustFromCard(item, 1)}
+                            >
+                              +
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ width: '100%', justifyContent: 'center', minHeight: 38 }}
+                            onClick={() => adjustFromCard(item, 1)}
+                          >
+                            + Add to order
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+              {visibleCards.length === 0 && (
+                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+                  No items match "{browseSearch}".
+                </div>
+              )}
+            </div>
+          )
+        })()}
       </div>
 
       {/* Photo Zoom Modal */}

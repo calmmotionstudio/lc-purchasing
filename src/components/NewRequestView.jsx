@@ -721,34 +721,22 @@ export default function NewRequestView({
           />
         </div>
 
-        <div className="seg-group" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-          {(() => {
-            const subCats = Array.from(
-              new Set(catalogItems.map((c) => c.subCategory || c.category).filter(Boolean))
-            )
-            return ['All', ...subCats].map((cat) => {
-              const count =
-                cat === 'All'
-                  ? catalogItems.length
-                  : catalogItems.filter((c) => (c.subCategory || c.category) === cat).length
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`seg-btn ${browseCat === cat ? 'active' : ''}`}
-                  onClick={() => setBrowseCat(cat)}
-                >
-                  {cat} ({count})
-                </button>
-              )
-            })
-          })()}
-        </div>
-
         {(() => {
+          const getBrowseTab = (item) => {
+            if (role.id === 'chef' || role.id === 'bartender') {
+              return item.subCategory || item.category
+            }
+            if (item.category === 'Non-Food Supplies') {
+              if (item.subCategory === 'Tableware & Glassware') return 'Tableware & Glassware'
+              return 'Equipment & Tools'
+            }
+            return item.category
+          }
+
+          const tabList = Array.from(new Set(catalogItems.map(getBrowseTab).filter(Boolean)))
           const bq = browseSearch.trim().toLowerCase()
           const visibleCards = catalogItems.filter((item) => {
-            if (browseCat !== 'All' && (item.subCategory || item.category) !== browseCat) return false
+            if (browseCat !== 'All' && getBrowseTab(item) !== browseCat) return false
             if (!bq) return true
             return (
               item.name.toLowerCase().includes(bq) ||
@@ -794,99 +782,120 @@ export default function NewRequestView({
           }
 
           return (
-            <div className="visual-catalog-grid">
-              {visibleCards.map((item) => {
-                const inOrderRow = rows.find((r) => r.itemId === item.id)
-                const inOrderQty = Number(inOrderRow?.qty || 0)
-                const onOrderQty = state.pos
-                  .filter(
-                    (p) =>
-                      p.branchId === activeBranch &&
-                      p.status !== 'Closed' &&
-                      p.itemName?.toLowerCase() === item.name.toLowerCase()
+            <>
+              <div className="visual-cat-pills">
+                {['All', ...tabList].map((cat) => {
+                  const count =
+                    cat === 'All'
+                      ? catalogItems.length
+                      : catalogItems.filter((c) => getBrowseTab(c) === cat).length
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={`visual-cat-pill ${browseCat === cat ? 'active' : ''}`}
+                      onClick={() => setBrowseCat(cat)}
+                    >
+                      {cat} ({count})
+                    </button>
                   )
-                  .reduce((sum, p) => sum + Math.max(0, Number(p.orderedQty || 0) - Number(p.receivedQty || 0)), 0)
+                })}
+              </div>
 
-                return (
-                  <div key={item.id} className={`visual-item-card ${inOrderQty > 0 ? 'in-basket' : ''}`}>
-                    <div className="visual-item-photo">
-                      {item.photo ? (
-                        <img
-                          src={item.photo}
-                          alt={item.name}
-                          loading="lazy"
-                          onClick={() => setZoomPhoto({ src: item.photo, name: item.name })}
-                        />
-                      ) : (
-                        <span style={{ fontSize: 44 }}>{item.emoji || '📦'}</span>
-                      )}
-                    </div>
-                    <div className="visual-item-body">
-                      <div className="visual-item-title-row">
-                        <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text-main)', lineHeight: 1.25 }}>
-                          {lang === 'ar' ? item.nameAr || item.name : item.name}
-                        </div>
-                        <span className="visual-unit-pill">{item.unit}</span>
-                      </div>
+              <div className="visual-catalog-grid">
+                {visibleCards.map((item) => {
+                  const inOrderRow = rows.find((r) => r.itemId === item.id)
+                  const inOrderQty = Number(inOrderRow?.qty || 0)
+                  const onOrderQty = state.pos
+                    .filter(
+                      (p) =>
+                        p.branchId === activeBranch &&
+                        p.status !== 'Closed' &&
+                        p.itemName?.toLowerCase() === item.name.toLowerCase()
+                    )
+                    .reduce((sum, p) => sum + Math.max(0, Number(p.orderedQty || 0) - Number(p.receivedQty || 0)), 0)
 
-                      <div className="visual-item-meta">
-                        <div>
-                          📦 In stock: <strong>{item.stock} {item.unit}</strong>
-                        </div>
-                        <div>
-                          🛒 On order: <strong>{onOrderQty} {item.unit}</strong>
-                        </div>
-                        {canSeePrices && item.lastPaid > 0 && (
-                          <div>
-                            💵 Last price: <strong>EGP {item.lastPaid.toFixed(2)}</strong>
-                          </div>
+                  return (
+                    <div key={item.id} className={`visual-item-card ${inOrderQty > 0 ? 'in-basket' : ''}`}>
+                      <div className="visual-item-photo">
+                        {item.photo ? (
+                          <img
+                            src={item.photo}
+                            alt={item.name}
+                            loading="lazy"
+                            onClick={() => setZoomPhoto({ src: item.photo, name: item.name })}
+                          />
+                        ) : (
+                          <span style={{ fontSize: 44 }}>{item.emoji || '📦'}</span>
                         )}
                       </div>
+                      <div className="visual-item-body">
+                        <div className="visual-item-title-row">
+                          <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text-main)', lineHeight: 1.25 }}>
+                            {lang === 'ar' ? item.nameAr || item.name : item.name}
+                          </div>
+                          <span className="visual-unit-pill">{item.unit}</span>
+                        </div>
 
-                      <div style={{ marginTop: 'auto', paddingTop: 4 }}>
-                        {inOrderQty > 0 ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="btn btn-outline"
-                              style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
-                              onClick={() => adjustFromCard(item, -1)}
-                            >
-                              −
-                            </button>
-                            <div style={{ flex: 1, textAlign: 'center', fontWeight: 800, fontSize: 13.5, color: 'var(--primary)' }}>
-                              In order: {inOrderQty} {item.unit}
+                        <div className="visual-item-meta">
+                          <div>
+                            📦 In stock: <strong>{item.stock} {item.unit}</strong>
+                          </div>
+                          <div>
+                            🛒 On order: <strong>{onOrderQty} {item.unit}</strong>
+                          </div>
+                          {canSeePrices && item.lastPaid > 0 && (
+                            <div>
+                              💵 Last price: <strong>EGP {item.lastPaid.toFixed(2)}</strong>
                             </div>
+                          )}
+                        </div>
+
+                        <div style={{ marginTop: 'auto', paddingTop: 4 }}>
+                          {inOrderQty > 0 ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
+                                onClick={() => adjustFromCard(item, -1)}
+                              >
+                                −
+                              </button>
+                              <div style={{ flex: 1, textAlign: 'center', fontWeight: 800, fontSize: 13.5, color: 'var(--primary)' }}>
+                                In order: {inOrderQty} {item.unit}
+                              </div>
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
+                                onClick={() => adjustFromCard(item, 1)}
+                              >
+                                +
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               type="button"
                               className="btn btn-primary"
-                              style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
+                              style={{ width: '100%', justifyContent: 'center', minHeight: 38 }}
                               onClick={() => adjustFromCard(item, 1)}
                             >
-                              +
+                              + Add to order
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            style={{ width: '100%', justifyContent: 'center', minHeight: 38 }}
-                            onClick={() => adjustFromCard(item, 1)}
-                          >
-                            + Add to order
-                          </button>
-                        )}
+                          )}
+                        </div>
                       </div>
                     </div>
+                  )
+                })}
+                {visibleCards.length === 0 && (
+                  <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+                    No items match "{browseSearch}".
                   </div>
-                )
-              })}
-              {visibleCards.length === 0 && (
-                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
-                  No items match "{browseSearch}".
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            </>
           )
         })()}
       </div>

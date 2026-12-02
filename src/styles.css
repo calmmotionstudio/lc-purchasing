@@ -1679,6 +1679,36 @@ tr.selected td {
   border-radius: 14px;
 }
 
+.visual-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.visual-cat-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #cfd9cb;
+  background: #ffffff;
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.visual-cat-pill:hover {
+  border-color: var(--primary);
+  background: #f4f8f4;
+}
+
+.visual-cat-pill.active {
+  background: var(--sidebar-bg);
+  color: #ffffff;
+  border-color: var(--sidebar-bg);
+}
+
 .visual-catalog-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -639,38 +639,18 @@ export default function NewRequestView({
         })}
       </div>
 
-      {/* ADD ROW + PRIORITY + ORDER NOTE INLINE (NO CARD WRAPPER) */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 14, flexWrap: 'wrap', gap: 12 }}>
+      {/* ADD ROW + READY PILL */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, flexWrap: 'wrap', gap: 10 }}>
         <button
           type="button"
           className="btn btn-outline"
-          style={{ height: 38 }}
           onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
         >
           <PlusCircle size={16} /> + Add Another Item
         </button>
 
-        <div style={{ flex: '0 1 150px' }}>
-          <label style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Priority</label>
-          <select className="input" style={{ width: '100%' }} value={priority} onChange={(e) => setPriority(e.target.value)}>
-            <option value="Normal">Normal</option>
-            <option value="Urgent">Urgent</option>
-          </select>
-        </div>
-
-        <div style={{ flex: '1 1 240px' }}>
-          <label style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Order Note / Reason</label>
-          <input
-            className="input"
-            style={{ width: '100%' }}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Daily kitchen prep / weekend glassware replenishment"
-          />
-        </div>
-
         {validOrderLines.length > 0 && (
-          <span className="pill pill-green" style={{ fontSize: 13, height: 38, display: 'inline-flex', alignItems: 'center' }}>
+          <span className="pill pill-green" style={{ fontSize: 13 }}>
             Ready: {validOrderLines.length} item(s)
           </span>
         )}
@@ -689,7 +669,7 @@ export default function NewRequestView({
 
       <div
         style={{
-          marginTop: 16,
+          marginTop: 14,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-end',
@@ -741,6 +721,26 @@ export default function NewRequestView({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, marginLeft: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <select
+              className="input"
+              aria-label="Priority"
+              style={{ width: 96, height: 30, fontSize: 12, padding: '0 8px' }}
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+            >
+              <option value="Normal">Normal</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+            <input
+              className="input"
+              aria-label="Order Note / Reason"
+              style={{ width: 180, height: 30, fontSize: 12, padding: '0 8px' }}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Note (optional)"
+            />
+          </div>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {lang === 'ar'
               ? 'يُرسل الطلب مباشرة إلى محمد نعمان للموافقة والإرسال للمورد عبر واتساب.'

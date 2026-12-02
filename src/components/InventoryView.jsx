@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlertTriangle, CheckCircle2, Search, Package, Edit3, PlusCircle, Calendar, RotateCcw } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Search, Package, Edit3, PlusCircle, Calendar, RotateCcw, Camera, FileText, Trash2 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
   CAIRO_ADDED_DATE,
@@ -34,7 +34,7 @@ export default function InventoryView({
     return 'Tableware & Glassware'
   })
   const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
-  const [invDrinkSub, setInvDrinkSub] = useState('All')
+  const [invDrinkSub, setInvDrinkSub] = useState('Beverages')
   const [invSearch, setInvSearch] = useState('')
   const [onlyNeedsNaming, setOnlyNeedsNaming] = useState(false)
   const [zoomedItem, setZoomedItem] = useState(null)
@@ -66,6 +66,14 @@ export default function InventoryView({
   )
   const [newPhysicalChecked, setNewPhysicalChecked] = useState(false)
 
+  // Daily Handwritten List (Photo + Free-Text Stock Parser) Modal state
+  const [showDailyListModal, setShowDailyListModal] = useState(false)
+  const [dailyListPhotoName, setDailyListPhotoName] = useState('')
+  const [dailyListPhotoUrl, setDailyListPhotoUrl] = useState('')
+  const [dailyListText, setDailyListText] = useState('')
+  const [parsedListRows, setParsedListRows] = useState([])
+  const [dailyListPhysicalChecked, setDailyListPhysicalChecked] = useState(false)
+
   const allInvCategories = [
     { id: 'Tableware & Glassware', label: isAr ? 'أطباق وكاسات وأدوات مائدة' : 'Tableware & Glassware', icon: '🍽️' },
     { id: 'Kitchen & Bar Tools', label: isAr ? 'أدوات المطبخ والبار' : 'Kitchen & Bar Tools', icon: '🔪' },
@@ -76,8 +84,6 @@ export default function InventoryView({
     { id: 'Food', label: isAr ? 'مواد غذائية (بوستر)' : 'Food (Kitchen & Poster)', icon: '🥬' },
   ]
   const invCategories = allInvCategories.filter((cat) => {
-    if (role.id === 'bartender') return cat.id === 'Drinks'
-    if (role.id === 'chef') return cat.id === 'Food'
     if (role.id === 'manager') return cat.id !== 'Food' && cat.id !== 'Drinks'
     return true
   })
@@ -180,6 +186,81 @@ export default function InventoryView({
 
   const branchBreakageLog = (state.breakageLog || []).filter((l) => l.branchId === activeBranch)
 
+  const parseDailyListLines = (rawText) => {
+    const lines = String(rawText || '')
+      .split(/\r?\n|[;]+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+
+    const reasonRules = [
+      { re: /\b(broken|broke|crack|cracked|shattered|разбит|побил|сломан|كسر)\b/i, label: 'Broken' },
+      { re: /\b(spoil|spoiled|expired|rotten|bad|испорт|протух|тухл|تالف)\b/i, label: 'Spoiled' },
+      { re: /\b(missing|short|lack|не хват|недоста|ناقص)\b/i, label: 'Missing' },
+      { re: /\b(lost|утерян|пропал|потеря|مفقود)\b/i, label: 'Lost' },
+    ]
+
+    const activeStockItems = allCombinedItems.filter((it) => getItemStats(it).initialQty > 0 || it.isPoster)
+
+    return lines.map((rawLine, idx) => {
+      let reason = 'Broken'
+      for (const r of reasonRules) {
+        if (r.re.test(rawLine)) {
+          reason = r.label
+          break
+        }
+      }
+
+      const qtyMatch = rawLine.match(/(\d+(?:[.,]\d+)?)/)
+      const qtyLost = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
+
+      const cleaned = rawLine
+        .toLowerCase()
+        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
+        .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles|broken|broke|spoiled|spoil|expired|rotten|missing|lost|short|damaged|кг|гр|л|шт|уп|кор|побилось|разбито|испортилось|не хватает|утеряно)\b/gi, ' ')
+        .replace(/[-:–—•*.,/()]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      const tokens = cleaned.split(' ').filter((t) => t.length >= 2)
+      let bestItem = null
+      let bestScore = 0
+
+      for (const it of activeStockItems) {
+        const nameLow = (it.name || '').toLowerCase()
+        if (!cleaned) continue
+        if (nameLow === cleaned) {
+          bestItem = it
+          bestScore = 100
+          break
+        }
+        let score = 0
+        if (nameLow.includes(cleaned) || cleaned.includes(nameLow)) {
+          score += 50
+        }
+        for (const tok of tokens) {
+          if (nameLow.includes(tok)) score += 15
+        }
+        if (score > bestScore) {
+          bestScore = score
+          bestItem = it
+        }
+      }
+
+      if (!bestItem && activeStockItems.length > 0) {
+        bestItem = activeStockItems[0]
+      }
+
+      return {
+        rowId: `dl-${idx}-${Date.now()}`,
+        rawLine,
+        itemId: bestItem?.id || '',
+        qtyLost: qtyLost > 0 ? qtyLost : 1,
+        reason,
+        matchedConfidence: bestScore,
+      }
+    })
+  }
+
   // Period Totals across visible or non-food + all items for this restaurant
   const branchTotals = allCombinedItems.reduce(
     (acc, item) => {
@@ -223,23 +304,43 @@ export default function InventoryView({
               : `Inspect restaurant stock across all 4 locations · Initial vs Lost vs Available + Added Dates (Cairo additions: ${CAIRO_ADDED_DATE}).`}
           </p>
         </div>
-        {canEditInitial && !needsBranchPick && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              setNewName('')
-              setNewSpec('')
-              setNewCategory(invCategory)
-              setNewUnit('pcs')
-              setNewInitialQty('10')
-              setNewAddedDate(activeBranch === 'cairo' ? CAIRO_ADDED_DATE : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'))
-              setShowAddModal(true)
-            }}
-          >
-            <PlusCircle size={16} /> {isAr ? 'إضافة صنف جديد' : 'Add New Item'}
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {canLogBreakage && !needsBranchPick && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ borderColor: '#0e3a2a', color: '#0e3a2a', fontWeight: 700 }}
+              onClick={() => {
+                setDailyListPhotoName('')
+                setDailyListPhotoUrl('')
+                setDailyListText('')
+                setParsedListRows([])
+                setDailyListPhysicalChecked(false)
+                setShowDailyListModal(true)
+              }}
+            >
+              <FileText size={16} />{' '}
+              {isAr ? 'قائمة الهالك / الكسر اليومية (صورة أو نص)' : 'Daily Loss List (Photo / Text)'}
+            </button>
+          )}
+          {canEditInitial && !needsBranchPick && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setNewName('')
+                setNewSpec('')
+                setNewCategory(invCategory)
+                setNewUnit('pcs')
+                setNewInitialQty('10')
+                setNewAddedDate(activeBranch === 'cairo' ? CAIRO_ADDED_DATE : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'))
+                setShowAddModal(true)
+              }}
+            >
+              <PlusCircle size={16} /> {isAr ? 'إضافة صنف جديد' : 'Add New Item'}
+            </button>
+          )}
+        </div>
       </div>
 
       {needsBranchPick ? (
@@ -429,14 +530,19 @@ export default function InventoryView({
             <div className="inv-subcat-bar">
               <div className="inv-subcat-label">Bar &amp; Drinks Subcategory:</div>
               <div className="inv-subcat-grid">
-                {['All', 'Alcohol', 'Beverages', 'Coffee & Tea', 'Syrups & Juices'].map((sub) => (
+                {[
+                  { id: 'Beverages', label: '🥤 Beverages & Water' },
+                  { id: 'Alcohol', label: '🍷 Alcohol & Beer' },
+                  { id: 'Coffee & Tea', label: '☕ Coffee & Tea' },
+                  { id: 'Syrups & Juices', label: '🍋 Syrups & Juices' },
+                ].map((sub) => (
                   <button
-                    key={sub}
+                    key={sub.id}
                     type="button"
-                    className={`inv-subcat-btn ${invDrinkSub === sub ? 'active' : ''}`}
-                    onClick={() => setInvDrinkSub(sub)}
+                    className={`inv-subcat-btn ${invDrinkSub === sub.id ? 'active' : ''}`}
+                    onClick={() => setInvDrinkSub(sub.id)}
                   >
-                    {sub}
+                    {sub.label}
                   </button>
                 ))}
               </div>
@@ -447,14 +553,19 @@ export default function InventoryView({
             <div className="inv-subcat-bar">
               <div className="inv-subcat-label">Food Subcategory:</div>
               <div className="inv-subcat-grid">
-                {['Meat & Seafood', 'Produce (Veg & Fruit)', 'Dairy & Eggs', 'Dry, Sauces & Bakery'].map((sub) => (
+                {[
+                  { id: 'Meat & Seafood', label: '🥩 Meat & Seafood' },
+                  { id: 'Produce (Veg & Fruit)', label: '🥬 Produce (Veg & Fruit)' },
+                  { id: 'Dairy & Eggs', label: '🧀 Dairy & Eggs' },
+                  { id: 'Dry, Sauces & Bakery', label: '🧂 Dry, Sauces & Bakery' },
+                ].map((sub) => (
                   <button
-                    key={sub}
+                    key={sub.id}
                     type="button"
-                    className={`inv-subcat-btn ${invFoodSub === sub ? 'active' : ''}`}
-                    onClick={() => setInvFoodSub(sub)}
+                    className={`inv-subcat-btn ${invFoodSub === sub.id ? 'active' : ''}`}
+                    onClick={() => setInvFoodSub(sub.id)}
                   >
-                    {sub}
+                    {sub.label}
                   </button>
                 ))}
               </div>
@@ -972,6 +1083,265 @@ export default function InventoryView({
                 }}
               >
                 <PlusCircle size={15} /> Add Item
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Daily Handwritten Loss / Breakage List (Photo + Free-Text Parser) Modal */}
+      {showDailyListModal && (
+        <div className="modal-backdrop" onClick={() => setShowDailyListModal(false)}>
+          <div
+            className="modal-box"
+            style={{ maxWidth: 760, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 19, color: '#0e3a2a' }}>
+                📋 {isAr ? 'قائمة الهالك / الكسر اليومية · ' : 'Daily Loss, Breakage & Missing List · '}
+                {branchTitle}
+              </h2>
+              <button type="button" className="btn btn-outline" style={{ minHeight: 32, padding: '4px 10px' }} onClick={() => setShowDailyListModal(false)}>
+                ✕
+              </button>
+            </div>
+            <p className="page-subtitle" style={{ marginBottom: 14 }}>
+              {isAr
+                ? 'ارفع صورة قائمتك المكتوبة أو اكتب الأصناف التالفة/المكسورة/الناقصة لتحديث المخزون الفعلي فوراً.'
+                : 'Upload a photo of your handwritten daily walk-around list and/or type items below — we parse your text and update actual stock.'}
+            </p>
+
+            {/* 1. Photo Upload */}
+            <div className="card" style={{ marginBottom: 12, padding: 12, background: 'var(--bg-subtle)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div>
+                  <strong style={{ fontSize: 13.5 }}>1. Handwritten List Photo (Optional)</strong>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Attach a photo of your paper notes from the shift.
+                  </div>
+                </div>
+                <label className="btn btn-outline" style={{ cursor: 'pointer', minHeight: 36 }}>
+                  <Camera size={16} /> {dailyListPhotoName ? `📷 ${dailyListPhotoName}` : 'Upload List Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setDailyListPhotoName(file.name)
+                      const reader = new FileReader()
+                      reader.onload = () => setDailyListPhotoUrl(String(reader.result || ''))
+                      reader.readAsDataURL(file)
+                    }}
+                  />
+                </label>
+              </div>
+              {dailyListPhotoUrl && (
+                <div style={{ marginTop: 10, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <img
+                    src={dailyListPhotoUrl}
+                    alt={dailyListPhotoName}
+                    style={{ maxHeight: 160, borderRadius: 8, border: '1px solid var(--border)' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ minHeight: 30, fontSize: 12 }}
+                    onClick={() => {
+                      setDailyListPhotoName('')
+                      setDailyListPhotoUrl('')
+                    }}
+                  >
+                    Remove photo
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Free-text Entry */}
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+                2. Write what broke, spoiled, or went missing (one item per line):
+              </label>
+              <textarea
+                className="input"
+                rows={4}
+                style={{ width: '100%', padding: 10, fontFamily: 'inherit', fontSize: 13.5 }}
+                placeholder={'Examples:\n2 kg chicken breast spoiled\n3 beer stella broken\n1.5 L milk missing\n4 highball glass broken'}
+                value={dailyListText}
+                onChange={(e) => setDailyListText(e.target.value)}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Supports any format: <code>2 kg chicken spoiled</code>, <code>coca-cola 4 broken</code>, <code>1 lamb shank lost</code>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={!dailyListText.trim()}
+                  onClick={() => setParsedListRows(parseDailyListLines(dailyListText))}
+                >
+                  🔍 Parse Text &amp; Preview Stock Update
+                </button>
+              </div>
+            </div>
+
+            {/* 3. Parsed Preview Table */}
+            {parsedListRows.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6, color: '#0e3a2a' }}>
+                  3. Matched Stock Updates ({parsedListRows.length} line{parsedListRows.length > 1 ? 's' : ''}):
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Your Note</th>
+                        <th>Matched Stock Item</th>
+                        <th>Qty Deduct</th>
+                        <th>Reason</th>
+                        <th>Stock After</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {parsedListRows.map((row, idx) => {
+                        const matchedObj = allCombinedItems.find((x) => x.id === row.itemId)
+                        const stats = matchedObj ? getItemStats(matchedObj) : { availableQty: 0 }
+                        const afterQty = Math.max(0, Number((stats.availableQty - Number(row.qtyLost || 0)).toFixed(3)))
+                        return (
+                          <tr key={row.rowId}>
+                            <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>{row.rawLine}</td>
+                            <td>
+                              <select
+                                className="input"
+                                style={{ width: '100%', minWidth: 160, fontSize: 12.5 }}
+                                value={row.itemId}
+                                onChange={(e) => {
+                                  const next = [...parsedListRows]
+                                  next[idx] = { ...row, itemId: e.target.value }
+                                  setParsedListRows(next)
+                                }}
+                              >
+                                {allCombinedItems
+                                  .filter((it) => getItemStats(it).initialQty > 0 || it.isPoster)
+                                  .map((it) => (
+                                    <option key={it.id} value={it.id}>
+                                      {it.name} ({getItemStats(it).availableQty} {it.unit})
+                                    </option>
+                                  ))}
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                min="0.01"
+                                step="any"
+                                className="input"
+                                style={{ width: 76, fontWeight: 700 }}
+                                value={row.qtyLost}
+                                onChange={(e) => {
+                                  const next = [...parsedListRows]
+                                  next[idx] = { ...row, qtyLost: e.target.value }
+                                  setParsedListRows(next)
+                                }}
+                              />
+                            </td>
+                            <td>
+                              <select
+                                className="input"
+                                style={{ fontSize: 12.5 }}
+                                value={row.reason}
+                                onChange={(e) => {
+                                  const next = [...parsedListRows]
+                                  next[idx] = { ...row, reason: e.target.value }
+                                  setParsedListRows(next)
+                                }}
+                              >
+                                <option value="Broken">Broken</option>
+                                <option value="Spoiled">Spoiled</option>
+                                <option value="Missing">Missing</option>
+                                <option value="Lost">Lost</option>
+                              </select>
+                            </td>
+                            <td style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>
+                              <span>{stats.availableQty}</span> → <strong style={{ color: '#b91c1c' }}>{afterQty}</strong> {matchedObj?.unit || ''}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                style={{ minHeight: 28, padding: '2px 6px' }}
+                                onClick={() => setParsedListRows(parsedListRows.filter((_, i) => i !== idx))}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                marginBottom: 14,
+                borderRadius: 10,
+                border: `1.5px solid ${dailyListPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+                background: dailyListPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
+                cursor: 'pointer',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: dailyListPhysicalChecked ? '#14532d' : 'var(--text-main)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={dailyListPhysicalChecked}
+                onChange={(e) => setDailyListPhysicalChecked(e.target.checked)}
+                style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
+              />
+              <span>
+                {isAr
+                  ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                  : 'I checked physically on stock'}
+              </span>
+            </label>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setShowDailyListModal(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={parsedListRows.length === 0 || !dailyListPhysicalChecked}
+                onClick={() => {
+                  for (const row of parsedListRows) {
+                    const matchedObj = allCombinedItems.find((x) => x.id === row.itemId)
+                    const qty = Number(row.qtyLost || 0)
+                    if (!matchedObj || qty <= 0) continue
+                    onLogBreakage({
+                      branchId: activeBranch,
+                      item: matchedObj,
+                      qtyLost: qty,
+                      reason: row.reason,
+                      note: `Daily List (${dailyListPhotoName ? `Photo: ${dailyListPhotoName} · ` : ''}"${row.rawLine}") · Physically checked on stock`,
+                    })
+                  }
+                  setShowDailyListModal(false)
+                }}
+              >
+                <CheckCircle2 size={16} /> Apply {parsedListRows.length} Update{parsedListRows.length === 1 ? '' : 's'} to Actual Stock
               </button>
             </div>
           </div>

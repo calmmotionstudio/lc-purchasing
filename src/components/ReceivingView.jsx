@@ -1,15 +1,37 @@
 import React, { useState } from 'react'
-import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, MessageSquare, Copy, ExternalLink } from 'lucide-react'
+import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, MessageSquare, Copy, ExternalLink, Coffee } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
+import { isCategoryAllowedForRole } from '../data/inventoryUtils'
 
 export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier }) {
   const canSeePrices = role.canViewPrices
   const isPurchasing = role.id === 'purchasing' || role.id === 'receiving'
-  const receivablePOs = state.pos.filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
-  const [selectedPoId, setSelectedPoId] = useState(receivablePOs[0]?.id || state.pos[0]?.id)
-  const po = state.pos.find((p) => p.id === selectedPoId) || receivablePOs[0]
+  const receivablePOs = state.pos.filter(
+    (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role.id)
+  )
+  const [selectedPoId, setSelectedPoId] = useState(receivablePOs[0]?.id || '')
+  const po = receivablePOs.find((p) => p.id === selectedPoId) || receivablePOs[0]
 
-  const [categoryTab, setCategoryTab] = useState(po?.category || 'Food')
+  const allowedReceivingTabs =
+    role.id === 'bartender'
+      ? [['Drinks', <Coffee size={14} key="d" />]]
+      : role.id === 'chef'
+      ? [['Food', <Utensils size={14} key="f" />]]
+      : role.id === 'manager'
+      ? [
+          ['Tableware', <Database size={14} key="t" />],
+          ['Equipment', <Wrench size={14} key="e" />],
+          ['Uniforms', <Shirt size={14} key="u" />],
+        ]
+      : [
+          ['Food', <Utensils size={14} key="f" />],
+          ['Drinks', <Coffee size={14} key="d" />],
+          ['Tableware', <Database size={14} key="t" />],
+          ['Uniforms', <Shirt size={14} key="u" />],
+          ['Equipment', <Wrench size={14} key="e" />],
+        ]
+
+  const [categoryTab, setCategoryTab] = useState(po?.category || allowedReceivingTabs[0]?.[0] || 'Food')
   const [broughtInput, setBroughtInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
   const [acceptedInput, setAcceptedInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
   const [problemReason, setProblemReason] = useState('Damaged packaging')
@@ -344,7 +366,34 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   }
 
   // CHEF / BARTENDER / MANAGER PHYSICAL VERIFICATION VIEW
-  if (!po) return <div className="card">No purchase orders available.</div>
+  if (!po) {
+    const scopeText =
+      role.id === 'bartender'
+        ? 'Bar & Drinks'
+        : role.id === 'chef'
+        ? 'Food'
+        : role.id === 'manager'
+        ? 'Tableware, Equipment & Non-Food'
+        : 'All Categories'
+    return (
+      <div className="card">
+        <div className="card-title">
+          <span>
+            <Truck size={18} style={{ verticalAlign: 'middle', marginInlineEnd: 8 }} />
+            Check Arriving Orders ({scopeText})
+          </span>
+        </div>
+        <div className="notice notice-blue">
+          <CheckCircle2 size={18} />
+          <span>
+            {lang === 'ar'
+              ? `لا توجد طلبات واردة حالياً لقسم (${scopeText}). الطلبات التي يرسلها محمد نعمان عبر واتساب ستظهر هنا.`
+              : `No arriving ${scopeText} deliveries right now. Once Mohamed Noman approves & sends an order via WhatsApp, it will appear here for physical check.`}
+          </span>
+        </div>
+      </div>
+    )
+  }
 
   const remainingBefore = Number((po.orderedQty - po.receivedQty).toFixed(3))
   const acceptedNum = Math.min(remainingBefore, Math.max(0, Number(acceptedInput || 0)))
@@ -390,15 +439,10 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
         </div>
       </div>
 
-      {/* Category Check Templates */}
+      {/* Category Check Templates (filtered by role responsibility) */}
       <div className="tabs-row" style={{ marginBottom: 16 }}>
         <div className="seg-group">
-          {[
-            ['Food', <Utensils size={14} key="f" />],
-            ['Tableware', <Database size={14} key="t" />],
-            ['Uniforms', <Shirt size={14} key="u" />],
-            ['Equipment', <Wrench size={14} key="e" />],
-          ].map(([cat, icon]) => (
+          {allowedReceivingTabs.map(([cat, icon]) => (
             <button
               key={cat}
               className={`seg-btn ${categoryTab === cat ? 'active' : ''}`}
@@ -406,8 +450,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 setCategoryTab(cat)
                 const matchingPo =
                   receivablePOs.find((p) => p.category === cat && p.orderedQty > p.receivedQty) ||
-                  receivablePOs.find((p) => p.category === cat) ||
-                  state.pos.find((p) => p.category === cat)
+                  receivablePOs.find((p) => p.category === cat)
                 if (matchingPo) {
                   setSelectedPoId(matchingPo.id)
                   const rem = Math.max(0, matchingPo.orderedQty - matchingPo.receivedQty)

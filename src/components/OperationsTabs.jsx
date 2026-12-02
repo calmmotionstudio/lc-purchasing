@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { CheckCircle2, ArrowRightLeft, Database, ShieldAlert, Lock, History, Plus, AlertTriangle, ClipboardCheck } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
+import { isCategoryAllowedForRole } from '../data/inventoryUtils'
 
 const branchName = (id, lang) => {
   const b = BRANCHES.find((x) => x.id === id)
@@ -21,8 +22,16 @@ export function MyRequestsView({
   onNavigate,
 }) {
   const canSeePrices = role.canViewPrices
-  const prs = state.prs.filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
-  const branchPOs = state.pos.filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
+  const prs = state.prs
+    .filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
+    .map((p) => ({
+      ...p,
+      lines: (p.lines || []).filter((l) => isCategoryAllowedForRole(l.category, role.id)),
+    }))
+    .filter((p) => p.lines.length > 0)
+  const branchPOs = state.pos.filter(
+    (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role.id)
+  )
   const [reportModalPr, setReportModalPr] = useState(null)
   const [reportNote, setReportNote] = useState('')
   const [selectedOrderId, setSelectedOrderId] = useState(branchPOs[1]?.id || branchPOs[0]?.id || prs[0]?.id)

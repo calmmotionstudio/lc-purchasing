@@ -107,6 +107,20 @@ export function isItemPendingName(item, override) {
   return Boolean(item?.needsNaming) || /^(unnamed|boho item #)/i.test((item?.name || '').trim())
 }
 
+export function isCategoryAllowedForRole(category, roleId) {
+  const c = (category || '').toLowerCase()
+  if (roleId === 'bartender') {
+    return ['drinks', 'beverages', 'alcohol', 'coffee & tea', 'syrups & juices', 'bar'].includes(c)
+  }
+  if (roleId === 'chef') {
+    return ['food', 'meat & seafood', 'produce (veg & fruit)', 'dairy & eggs', 'dry, sauces & bakery'].includes(c)
+  }
+  if (roleId === 'manager') {
+    return !['food', 'drinks', 'beverages', 'alcohol', 'coffee & tea', 'syrups & juices'].includes(c)
+  }
+  return true
+}
+
 export function buildInitialInventoryRecords(branches, catalog) {
   const records = {}
   for (const b of branches) {

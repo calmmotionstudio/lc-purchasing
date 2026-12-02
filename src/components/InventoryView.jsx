@@ -29,8 +29,8 @@ export default function InventoryView({
   const [ownerBranchPicked, setOwnerBranchPicked] = useState(() => !isOwner || Boolean(branchFilter && branchFilter !== 'all'))
   const [invCatOpen, setInvCatOpen] = useState(false)
   const [invCategory, setInvCategory] = useState(() => {
-    if (role.id === 'bartender') return 'Tableware & Glassware'
-    if (role.id === 'chef') return 'Kitchen & Bar Tools'
+    if (role.id === 'bartender') return 'Drinks'
+    if (role.id === 'chef') return 'Food'
     return 'Tableware & Glassware'
   })
   const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
@@ -64,7 +64,7 @@ export default function InventoryView({
     new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1')
   )
 
-  const invCategories = [
+  const allInvCategories = [
     { id: 'Tableware & Glassware', label: isAr ? 'أطباق وكاسات وأدوات مائدة' : 'Tableware & Glassware', icon: '🍽️' },
     { id: 'Kitchen & Bar Tools', label: isAr ? 'أدوات المطبخ والبار' : 'Kitchen & Bar Tools', icon: '🔪' },
     { id: 'Small Equipment', label: isAr ? 'معدات وأجهزة' : 'Equipment & Tools', icon: '⚙️' },
@@ -73,6 +73,12 @@ export default function InventoryView({
     { id: 'Drinks', label: isAr ? 'مشروبات وبار' : 'Bar & Beverages', icon: '🍸' },
     { id: 'Food', label: isAr ? 'مواد غذائية (بوستر)' : 'Food (Kitchen & Poster)', icon: '🥬' },
   ]
+  const invCategories = allInvCategories.filter((cat) => {
+    if (role.id === 'bartender') return cat.id === 'Drinks'
+    if (role.id === 'chef') return cat.id === 'Food'
+    if (role.id === 'manager') return cat.id !== 'Food' && cat.id !== 'Drinks'
+    return true
+  })
 
   const getBranchRecords = (bId = activeBranch) => state.inventoryRecords?.[bId] || {}
 

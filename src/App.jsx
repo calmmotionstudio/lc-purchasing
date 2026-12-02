@@ -47,6 +47,8 @@ function createDefaultState() {
     ...INITIAL_STATE,
     inventoryRecords: buildInitialInventoryRecords(BRANCHES, CURATED_CATALOG),
     breakageLog: [],
+    itemOverrides: {},
+    customItems: [],
   }
 }
 
@@ -65,6 +67,8 @@ function loadState() {
           ...(parsed.inventoryRecords || {}),
         },
         breakageLog: Array.isArray(parsed.breakageLog) ? parsed.breakageLog : [],
+        itemOverrides: parsed.itemOverrides && typeof parsed.itemOverrides === 'object' ? parsed.itemOverrides : {},
+        customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
       }
     }
   } catch (e) {
@@ -100,7 +104,7 @@ export default function App() {
   const [state, setState] = useState(loadState)
   const [authSession, setAuthSession] = useState(loadSession)
   const [pendingRoleId, setPendingRoleId] = useState(null)
-  const [pendingBranchId, setPendingBranchId] = useState('')
+  const [pinVerified, setPinVerified] = useState(false)
   const [pinInput, setPinInput] = useState('')
   const [pinError, setPinError] = useState('')
 
@@ -210,7 +214,7 @@ export default function App() {
     setAuthSession(session)
     setBranchFilter(chosenBranchId)
     setPendingRoleId(null)
-    setPendingBranchId('')
+    setPinVerified(false)
     setPinInput('')
     setPinError('')
     setNavHistory([])
@@ -224,22 +228,20 @@ export default function App() {
     setPinError('')
     setPinInput('')
     setPendingRoleId(r.id)
-    setPendingBranchId('')
+    // Owner has no PIN -> proceeds straight to Restaurant Picker screen; others verify PIN first
+    setPinVerified(!r.pin)
   }
 
-  const handleVerifyPinAndEnter = (e) => {
+  const handleVerifyPinOnly = (e) => {
     e.preventDefault()
     const targetRole = ROLES.find((r) => r.id === pendingRoleId)
     if (!targetRole) return
-    if (!pendingBranchId) {
-      setPinError('Please choose your restaurant first')
-      return
-    }
     if (targetRole.pin && pinInput.trim() !== targetRole.pin) {
       setPinError(`Wrong PIN. Demo PIN for ${targetRole.labelEn}: ${targetRole.pin}`)
       return
     }
-    completeLogin(targetRole, pendingBranchId)
+    setPinError('')
+    setPinVerified(true)
   }
 
   const handleOwnerSwitchRole = (newRoleId) => {
@@ -258,7 +260,7 @@ export default function App() {
   const handleLockSession = () => {
     setAuthSession(null)
     setPendingRoleId(null)
-    setPendingBranchId('')
+    setPinVerified(false)
     setPinInput('')
     setPinError('')
     setNavHistory([])
@@ -270,24 +272,27 @@ export default function App() {
     setState(createDefaultState())
     setAuthSession(null)
     setPendingRoleId(null)
-    setPendingBranchId('')
+    setPinVerified(false)
     setPinInput('')
     setPinError('')
     setNavHistory([])
     notify('Demo state reset — choose role to enter')
   }
 
-  // Inventory & Breakage Handlers
-  const handleLogBreakage = ({ branchId, itemId, itemName, qtyLost, unit, reason, note }) => {
+  // Inventory, Rename, Custom Item & Breakage Handlers
+  const handleLogBreakage = ({ branchId, item, itemId, itemName, qtyLost, unit, reason, note }) => {
+    const resolvedId = item?.id || itemId
+    const resolvedName = item?.name || itemName || 'Item'
+    const resolvedUnit = item?.unit || unit || 'pcs'
     const qty = Number(qtyLost || 0)
-    if (qty <= 0) return
+    if (qty <= 0 || !resolvedId) return
     const now = new Date()
     const formattedDate = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
     const timeStr = now.toTimeString().slice(0, 5)
     setState((prev) => {
       const branchRecs = prev.inventoryRecords?.[branchId] || {}
-      const existing = branchRecs[itemId] || {
-        initialQty: 0,
+      const existing = branchRecs[resolvedId] || {
+        initialQty: Number(item?.posterStock?.[branchId] ?? item?.stockFallback ?? 0),
         lostQty: 0,
         addedDate: branchId === 'cairo' ? CAIRO_ADDED_DATE : '15 Nov, 2026',
       }
@@ -298,7 +303,7 @@ export default function App() {
           ...prev.inventoryRecords,
           [branchId]: {
             ...branchRecs,
-            [itemId]: {
+            [resolvedId]: {
               ...existing,
               lostQty: nextLost,
             },
@@ -308,10 +313,10 @@ export default function App() {
           {
             id: `BRK-${Date.now().toString().slice(-4)}`,
             branchId,
-            itemId,
-            itemName,
+            itemId: resolvedId,
+            itemName: resolvedName,
             qtyLost: qty,
-            unit,
+            unit: resolvedUnit,
             reason,
             note,
             reportedBy: role.actorName,
@@ -323,24 +328,27 @@ export default function App() {
         auditLog: appendAudit(
           prev,
           branchId,
-          `Logged ${qty} ${unit} lost/broken on ${itemName} (${reason}${note ? `: ${note}` : ''})`
+          `Logged ${qty} ${resolvedUnit} lost/broken on ${resolvedName} (${reason}${note ? `: ${note}` : ''})`
         ),
       }
     })
-    notify(`Logged -${qty} ${unit} (${reason}) for ${itemName}`)
+    notify(`Logged -${qty} ${resolvedUnit} (${reason}) for ${resolvedName}`)
   }
 
-  const handleUpdateInitialStock = ({ branchId, itemId, itemName, initialQty, addedDate }) => {
+  const handleUpdateInitialStock = ({ branchId, item, itemId, itemName, initialQty, addedDate }) => {
+    const resolvedId = item?.id || itemId
+    const resolvedName = item?.name || itemName || 'Item'
+    if (!resolvedId) return
     setState((prev) => {
       const branchRecs = prev.inventoryRecords?.[branchId] || {}
-      const existing = branchRecs[itemId] || { initialQty: 0, lostQty: 0, addedDate: CAIRO_ADDED_DATE }
+      const existing = branchRecs[resolvedId] || { initialQty: 0, lostQty: 0, addedDate: CAIRO_ADDED_DATE }
       return {
         ...prev,
         inventoryRecords: {
           ...prev.inventoryRecords,
           [branchId]: {
             ...branchRecs,
-            [itemId]: {
+            [resolvedId]: {
               ...existing,
               initialQty: Math.max(0, Number(initialQty || 0)),
               addedDate: (addedDate || '').trim() || existing.addedDate,
@@ -350,11 +358,64 @@ export default function App() {
         auditLog: appendAudit(
           prev,
           branchId,
-          `Updated inventory baseline for ${itemName}: Initial=${initialQty}, Added=${addedDate}`
+          `Updated inventory baseline for ${resolvedName}: Initial=${initialQty}, Added=${addedDate}`
         ),
       }
     })
-    notify(`Updated initial stock & date for ${itemName}`)
+    notify(`Updated baseline for ${resolvedName}`)
+  }
+
+  const handleRenameItem = ({ itemId, newName, newSpec }) => {
+    if (!itemId || !newName) return
+    setState((prev) => ({
+      ...prev,
+      itemOverrides: {
+        ...(prev.itemOverrides || {}),
+        [itemId]: { name: newName, spec: newSpec },
+      },
+      customItems: (prev.customItems || []).map((c) =>
+        c.id === itemId ? { ...c, name: newName, spec: newSpec ?? c.spec } : c
+      ),
+      auditLog: appendAudit(prev, branchFilter, `Renamed item ${itemId} -> "${newName}"`),
+    }))
+    notify(`Item renamed to "${newName}"`)
+  }
+
+  const handleAddCustomItem = ({ branchId, name, spec, category, subType, unit, initialQty, addedDate }) => {
+    if (!name) return
+    const newId = `CUST-${Date.now().toString().slice(-5)}`
+    const resolvedDate = (addedDate || '').trim() || (branchId === 'cairo' ? CAIRO_ADDED_DATE : '02 Dec, 2026')
+    const newItem = {
+      id: newId,
+      branchId,
+      name,
+      nameAr: name,
+      spec: spec || `${subType || category} · Added manually`,
+      category: category || 'Non-food',
+      subType: subType || 'Tableware & Glassware',
+      unit: unit || 'pcs',
+      emoji: category === 'Food' ? '🍽️' : category === 'Drinks' ? '🥤' : '📦',
+      initialQty: Math.max(0, Number(initialQty || 0)),
+      posterStock: { [branchId]: Math.max(0, Number(initialQty || 0)) },
+      addedDate: resolvedDate,
+    }
+    setState((prev) => ({
+      ...prev,
+      customItems: [newItem, ...(prev.customItems || [])],
+      inventoryRecords: {
+        ...prev.inventoryRecords,
+        [branchId]: {
+          ...(prev.inventoryRecords?.[branchId] || {}),
+          [newId]: {
+            initialQty: Math.max(0, Number(initialQty || 0)),
+            lostQty: 0,
+            addedDate: resolvedDate,
+          },
+        },
+      },
+      auditLog: appendAudit(prev, branchId, `Added new item "${name}" (${initialQty} ${unit}, Added ${resolvedDate})`),
+    }))
+    notify(`Added "${name}" to ${branchId}`)
   }
 
   // Purchasing & Operational Workflow Handlers
@@ -1038,78 +1099,49 @@ export default function App() {
                   className="btn btn-outline"
                   style={{ minHeight: 34, fontSize: 12.5, marginBottom: 14 }}
                   onClick={() => {
+                    if (pinVerified && selectedPendingRole.pin) {
+                      setPinVerified(false)
+                      setPinInput('')
+                      setPinError('')
+                      return
+                    }
                     setPendingRoleId(null)
-                    setPendingBranchId('')
+                    setPinVerified(false)
+                    setPinInput('')
                     setPinError('')
                   }}
                 >
-                  <ArrowLeft size={14} /> {lang === 'ar' ? 'رجوع لاختيار الدور' : 'Back to role list'}
+                  <ArrowLeft size={14} />{' '}
+                  {pinVerified && selectedPendingRole.pin
+                    ? lang === 'ar'
+                      ? 'رجوع لإدخال الرقم السري'
+                      : 'Back to PIN entry'
+                    : lang === 'ar'
+                    ? 'رجوع لاختيار الدور'
+                    : 'Back to role list'}
                 </button>
 
-                <h2 style={{ fontSize: 18, fontWeight: 800 }}>
-                  {lang === 'ar' ? selectedPendingRole.labelAr : selectedPendingRole.labelEn}
-                </h2>
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {selectedPendingRole.pin
-                    ? <>Step 2: Choose restaurant branch · Step 3: Enter PIN (Demo: <strong>{selectedPendingRole.pin}</strong>)</>
-                    : 'Step 2: Choose starting restaurant — no PIN required. Owner / Admin can switch restaurants anytime inside the app.'}
-                </p>
-
-                <div className="branch-pick-grid">
-                  {BRANCHES.map((b) => {
-                    const picked = pendingBranchId === b.id
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => {
-                          if (!selectedPendingRole.pin) {
-                            completeLogin(selectedPendingRole, b.id)
-                            return
-                          }
-                          setPendingBranchId(b.id)
-                          setPinError('')
-                        }}
-                        style={{
-                          border: picked ? '2px solid var(--sidebar-bg)' : '1.5px solid var(--border-strong)',
-                          background: picked ? '#eef6f0' : '#fff',
-                          borderRadius: 12,
-                          padding: '12px 14px',
-                          textAlign: 'start',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <div style={{ fontWeight: 800, fontSize: 14.5, color: 'var(--text-main)' }}>
-                          {lang === 'ar' ? b.nameAr : b.name} {b.pilot ? '★' : ''}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{b.entity}</div>
-                        {b.id === 'cairo' && (
-                          <div style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700, marginTop: 4 }}>
-                            Added: {CAIRO_ADDED_DATE}
-                          </div>
-                        )}
-                        {!selectedPendingRole.pin && (
-                          <div style={{ fontSize: 11.5, color: 'var(--green-text)', fontWeight: 700, marginTop: 6 }}>
-                            Enter without PIN →
-                          </div>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {selectedPendingRole.pin && (
-                  <form onSubmit={handleVerifyPinAndEnter} className="auth-pin-box">
-                    <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-                      {lang === 'ar' ? 'أدخل الرقم السري (4 أرقام):' : `Enter 4-digit PIN for ${selectedPendingRole.labelEn}:`}
-                    </label>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {!pinVerified && selectedPendingRole.pin ? (
+                  /* SCREEN 2: DEDICATED PASSWORD / PIN SCREEN ONLY */
+                  <form onSubmit={handleVerifyPinOnly} className="auth-pin-box" style={{ maxWidth: 460 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', marginBottom: 4 }}>
+                      Step 2 of 3 · Security Verification
+                    </div>
+                    <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 4 }}>
+                      {lang === 'ar' ? selectedPendingRole.labelAr : selectedPendingRole.labelEn}
+                    </h2>
+                    <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>
+                      {lang === 'ar'
+                        ? `أدخل رمز الدخول للتحقق ثم اختر المطعم (الديمو: ${selectedPendingRole.pin})`
+                        : <>Enter your 4-digit access PIN first. After verification you will choose which restaurant to open. (Demo PIN: <strong>{selectedPendingRole.pin}</strong>)</>}
+                    </p>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                       <input
                         type="password"
                         inputMode="numeric"
                         maxLength={4}
                         className="input"
-                        style={{ width: 160, fontSize: 18, letterSpacing: 6, textAlign: 'center', fontWeight: 800 }}
+                        style={{ width: 170, fontSize: 20, letterSpacing: 8, textAlign: 'center', fontWeight: 800 }}
                         placeholder="••••"
                         value={pinInput}
                         onChange={(e) => {
@@ -1119,15 +1151,56 @@ export default function App() {
                         autoFocus
                       />
                       <button type="submit" className="btn btn-primary">
-                        {lang === 'ar' ? 'دخول' : 'Sign in →'}
+                        {lang === 'ar' ? 'تحقق ومتابعة →' : 'Verify & Choose Restaurant →'}
                       </button>
                     </div>
                     {pinError && (
-                      <div style={{ marginTop: 8, color: 'var(--red-text)', fontSize: 13, fontWeight: 600 }}>
+                      <div style={{ marginTop: 10, color: 'var(--red-text)', fontSize: 13, fontWeight: 600 }}>
                         {pinError}
                       </div>
                     )}
                   </form>
+                ) : (
+                  /* SCREEN 3: DEDICATED ACCESSIBLE RESTAURANTS SCREEN AFTER PIN */
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--green-text)', textTransform: 'uppercase', marginBottom: 4 }}>
+                      {selectedPendingRole.pin ? 'Step 3 of 3 · Access Verified' : 'Step 2 of 2 · Owner / Admin Access'}
+                    </div>
+                    <h2 style={{ fontSize: 19, fontWeight: 800 }}>
+                      {lang === 'ar'
+                        ? `اختر المطعم للعمل عليه (${selectedPendingRole.labelAr})`
+                        : `Choose Restaurant · ${selectedPendingRole.labelEn}`}
+                    </h2>
+                    <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                      {lang === 'ar'
+                        ? 'هذه هي المطاعم المتاحة لصلاحيتك — اختر المطعم الذي تريد تنفيذ العمليات فيه الآن:'
+                        : 'Select which restaurant you want to work in now from the locations linked to your access:'}
+                    </p>
+
+                    <div className="branch-pick-grid">
+                      {BRANCHES.map((b) => (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => completeLogin(selectedPendingRole, b.id)}
+                          className="inv-branch-card"
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 15, color: 'var(--text-main)' }}>
+                              🏪 {lang === 'ar' ? b.nameAr : b.name} {b.pilot ? '★' : ''}
+                            </strong>
+                            <span style={{ fontWeight: 800, color: 'var(--primary)' }}>Open →</span>
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{b.entity} · {b.city}</div>
+                          {b.id === 'cairo' && (
+                            <div style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700, marginTop: 5 }}>
+                              Inventory Added: {CAIRO_ADDED_DATE}
+                            </div>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -1297,6 +1370,8 @@ export default function App() {
               onBranchChange={setBranchFilter}
               onLogBreakage={handleLogBreakage}
               onUpdateInitialStock={handleUpdateInitialStock}
+              onRenameItem={handleRenameItem}
+              onAddCustomItem={handleAddCustomItem}
             />
           )}
 
@@ -1312,6 +1387,8 @@ export default function App() {
               onSaveStockCheck={handleSaveStockCheck}
               onSubmitPR={handleSubmitPR}
               onNavigate={handleNavigate}
+              onRenameItem={handleRenameItem}
+              onAddCustomItem={handleAddCustomItem}
             />
           )}
 

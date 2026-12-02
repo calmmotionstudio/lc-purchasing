@@ -9,6 +9,8 @@ import {
   ShoppingCart,
   ChevronDown,
   ChevronUp,
+  Edit3,
+  PlusCircle,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import { classifyPosterItem, getBranchCairoPhoto } from '../data/inventoryUtils'
@@ -37,10 +39,21 @@ export default function NewRequestView({
   onSaveStockCheck,
   onSubmitPR,
   onNavigate,
+  onRenameItem,
+  onAddCustomItem,
 }) {
   const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
   const branchObj = BRANCHES.find((b) => b.id === activeBranch) || BRANCHES[0]
   const canSeePrices = role.canViewPrices
+  const canEditCatalog = role.id === 'owner' || role.id === 'manager'
+
+  const [renameTarget, setRenameTarget] = useState(null)
+  const [renameName, setRenameName] = useState('')
+  const [renameSpec, setRenameSpec] = useState('')
+  const [showAddOrderItem, setShowAddOrderItem] = useState(false)
+  const [newOrderItemName, setNewOrderItemName] = useState('')
+  const [newOrderItemUnit, setNewOrderItemUnit] = useState('pcs')
+  const [newOrderItemCat, setNewOrderItemCat] = useState('Packaging & Cleaning')
 
   const [viewMode, setViewMode] = useState('quick') // quick | photo
   // Collapsed by default so Chef/Bartender focuses straight on Search!
@@ -121,12 +134,14 @@ export default function NewRequestView({
         const curatedMatch = CURATED_CATALOG.find(
           (c) => (c.posterId && c.posterId === it.poster_id) || c.name.toLowerCase() === it.name.toLowerCase()
         )
+        const itemId = `POS-${activeBranch}-${it.poster_id}`
+        const ov = state.itemOverrides?.[itemId] || state.itemOverrides?.[`POSTER-${it.poster_id}`]
         return {
-          id: `POS-${activeBranch}-${it.poster_id}`,
+          id: itemId,
           posterId: it.poster_id,
-          name: it.name,
-          nameAr: curatedMatch?.nameAr || it.name,
-          spec: [
+          name: ov?.name || it.name,
+          nameAr: ov?.name || curatedMatch?.nameAr || it.name,
+          spec: ov?.spec || [
             it.poster_category ? it.poster_category : classified.foodSub,
             `Poster #${it.poster_id}`,
             it.was_ordered ? `Ordered ${it.last_supply_date || 'previously'}` : 'In Poster catalog',
@@ -151,8 +166,36 @@ export default function NewRequestView({
           defaultSupplier: it.last_supplier || defaultSup,
         }
       })
+      .concat(
+        (state.customItems || [])
+          .filter((c) => c.branchId === activeBranch || c.branchId === 'all')
+          .map((c) => {
+            const ov = state.itemOverrides?.[c.id]
+            const mappedCat = c.category === 'Food' ? 'Food' : c.category === 'Drinks' ? 'Drinks' : 'Packaging & Cleaning'
+            return {
+              id: c.id,
+              posterId: c.id,
+              name: ov?.name || c.name,
+              nameAr: ov?.name || c.name,
+              spec: ov?.spec || c.spec || 'Added item',
+              category: mappedCat,
+              posterCategory: c.subType || mappedCat,
+              unit: c.unit || 'pcs',
+              emoji: c.emoji || '📦',
+              stock: Number(state.inventoryRecords?.[activeBranch]?.[c.id]?.initialQty ?? c.initialQty ?? 0),
+              target: 10,
+              incoming: incomingByItemName[(ov?.name || c.name).toLowerCase()] || 0,
+              wasOrdered: false,
+              lastSupplyDate: '',
+              lastPaid: null,
+              ceiling: null,
+              checkPolicy: 'Optional',
+              defaultSupplier: defaultSup,
+            }
+          })
+      )
       .filter((it) => allowedCategories.includes(it.category))
-  }, [posterBranchData, activeBranch, incomingByItemName, allowedCategories])
+  }, [posterBranchData, activeBranch, incomingByItemName, allowedCategories, state.itemOverrides, state.customItems, state.inventoryRecords])
 
   const counts = useMemo(() => {
     return {
@@ -285,6 +328,21 @@ export default function NewRequestView({
             <button className="btn btn-outline" style={{ minHeight: 36, fontSize: 12.5 }} onClick={handleRepeatPrev}>
               <RotateCcw size={14} /> {t.repeatPrev}
             </button>
+            {canEditCatalog && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ minHeight: 36, fontSize: 12.5 }}
+                onClick={() => {
+                  setNewOrderItemName('')
+                  setNewOrderItemUnit('pcs')
+                  setNewOrderItemCat('Packaging & Cleaning')
+                  setShowAddOrderItem(true)
+                }}
+              >
+                <PlusCircle size={14} /> Add Item
+              </button>
+            )}
           </div>
         </div>
 
@@ -501,13 +559,28 @@ export default function NewRequestView({
                             <div className="item-thumb">{item.emoji}</div>
                           )}
                           <div>
-                            <div style={{ fontWeight: 600 }}>
-                              {lang === 'ar' ? item.nameAr : item.name}{' '}
+                            <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <span>{lang === 'ar' ? item.nameAr : item.name}</span>
                               <span style={{ color: 'var(--text-light)', fontWeight: 400 }}>{item.unit}</span>
                               {item.wasOrdered && (
-                                <span className="pill pill-green" style={{ fontSize: 10.5, marginInlineStart: 6, padding: '2px 7px' }}>
+                                <span className="pill pill-green" style={{ fontSize: 10.5, padding: '2px 7px' }}>
                                   Ordered before
                                 </span>
+                              )}
+                              {canEditCatalog && (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{ minHeight: 22, padding: '0 6px', fontSize: 11 }}
+                                  title="Rename item"
+                                  onClick={() => {
+                                    setRenameTarget(item)
+                                    setRenameName(item.name)
+                                    setRenameSpec(item.spec || '')
+                                  }}
+                                >
+                                  <Edit3 size={11} />
+                                </button>
                               )}
                             </div>
                             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -833,6 +906,119 @@ export default function NewRequestView({
               <button className="btn btn-outline" onClick={() => setShowBasket(false)}>Back</button>
               <button className="btn btn-primary" onClick={handleSubmitBasket}>
                 {lang === 'ar' ? 'إرسال الطلب إلى محمد نعمان' : 'Send Request to Mohamed Noman'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Item Modal */}
+      {renameTarget && (
+        <div className="modal-backdrop" onClick={() => setRenameTarget(null)}>
+          <div className="modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0, fontSize: 18 }}>✏️ Rename Item</h2>
+            <p className="page-subtitle" style={{ marginBottom: 12 }}>
+              Current: <strong>{renameTarget.name}</strong>
+            </p>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>New Name *:</label>
+              <input
+                className="input"
+                style={{ width: '100%' }}
+                value={renameName}
+                onChange={(e) => setRenameName(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Description / Spec:</label>
+              <input
+                className="input"
+                style={{ width: '100%' }}
+                value={renameSpec}
+                onChange={(e) => setRenameSpec(e.target.value)}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setRenameTarget(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!renameName.trim()}
+                onClick={() => {
+                  if (onRenameItem) {
+                    onRenameItem({ itemId: renameTarget.id, newName: renameName.trim(), newSpec: renameSpec.trim() })
+                  }
+                  setRenameTarget(null)
+                }}
+              >
+                Save Name
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add New Orderable Item Modal */}
+      {showAddOrderItem && (
+        <div className="modal-backdrop" onClick={() => setShowAddOrderItem(false)}>
+          <div className="modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0, fontSize: 18 }}>➕ Add New Item ({branchObj.name})</h2>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Item Name *:</label>
+              <input
+                className="input"
+                style={{ width: '100%' }}
+                placeholder="e.g. Kraft Takeaway Box 1000ml"
+                value={newOrderItemName}
+                onChange={(e) => setNewOrderItemName(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Category:</label>
+                <select className="input" style={{ width: '100%' }} value={newOrderItemCat} onChange={(e) => setNewOrderItemCat(e.target.value)}>
+                  <option value="Packaging & Cleaning">Packaging & Cleaning</option>
+                  <option value="Food">Food</option>
+                  <option value="Drinks">Drinks</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Unit:</label>
+                <select className="input" style={{ width: '100%' }} value={newOrderItemUnit} onChange={(e) => setNewOrderItemUnit(e.target.value)}>
+                  <option value="pcs">pcs</option>
+                  <option value="kg">kg</option>
+                  <option value="L">L</option>
+                  <option value="packs">packs</option>
+                  <option value="box">box</option>
+                </select>
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setShowAddOrderItem(false)}>Cancel</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!newOrderItemName.trim()}
+                onClick={() => {
+                  if (onAddCustomItem) {
+                    onAddCustomItem({
+                      branchId: activeBranch,
+                      name: newOrderItemName.trim(),
+                      spec: `${newOrderItemCat} · Added manually`,
+                      category: newOrderItemCat === 'Packaging & Cleaning' ? 'Consumables' : newOrderItemCat,
+                      subType: newOrderItemCat,
+                      unit: newOrderItemUnit,
+                      initialQty: 0,
+                      addedDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'),
+                    })
+                  }
+                  setSearch(newOrderItemName.trim())
+                  setShowAddOrderItem(false)
+                }}
+              >
+                <PlusCircle size={15} /> Add Item
               </button>
             </div>
           </div>

@@ -16,14 +16,16 @@ export default function InventoryView({
   onBranchChange,
   onLogBreakage,
   onUpdateInitialStock,
+  onRenameItem,
+  onAddCustomItem,
 }) {
   const isAr = lang === 'ar'
   const isOwner = role.id === 'owner'
   const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender'
-  const canEditInitial = role.id === 'manager'
+  const canEditInitial = role.id === 'manager' || role.id === 'owner'
 
   const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
-  const [ownerBranchPicked, setOwnerBranchPicked] = useState(false)
+  const [ownerBranchPicked, setOwnerBranchPicked] = useState(() => !isOwner || Boolean(branchFilter && branchFilter !== 'all'))
   const [invCatOpen, setInvCatOpen] = useState(false)
   const [invCategory, setInvCategory] = useState(() => {
     if (role.id === 'bartender') return 'Tableware & Glassware'
@@ -40,10 +42,23 @@ export default function InventoryView({
   const [breakageReason, setBreakageReason] = useState('Broken')
   const [breakageNote, setBreakageNote] = useState('')
 
-  // Initial / Restock Edit Modal state
+  // Item Name / Initial / Restock Edit Modal state
   const [editInitialItem, setEditInitialItem] = useState(null)
+  const [editItemName, setEditItemName] = useState('')
+  const [editItemSpec, setEditItemSpec] = useState('')
   const [editInitialQty, setEditInitialQty] = useState('')
   const [editInitialDate, setEditInitialDate] = useState(() =>
+    new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1')
+  )
+
+  // Add New Inventory Item Modal state
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newSpec, setNewSpec] = useState('')
+  const [newCategory, setNewCategory] = useState('Tableware & Glassware')
+  const [newUnit, setNewUnit] = useState('pcs')
+  const [newInitialQty, setNewInitialQty] = useState('10')
+  const [newAddedDate, setNewAddedDate] = useState(() =>
     new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1')
   )
 
@@ -91,24 +106,30 @@ export default function InventoryView({
   const nonFoodCatalog = CURATED_CATALOG.filter((c) => c.category === 'Non-food')
   const curatedFoodDrinks = CURATED_CATALOG.filter((c) => c.category === 'Food' || c.category === 'Drinks' || c.category === 'Cleaning')
   const posterBranchItems = getPosterBranchItems(activeBranch)
+  const customBranchItems = (state.customItems || []).filter((c) => c.branchId === activeBranch || c.branchId === 'all')
+
+  const applyItemOverride = (item) => {
+    const ov = state.itemOverrides?.[item.id]
+    return ov ? { ...item, name: ov.name || item.name, spec: ov.spec ?? item.spec } : item
+  }
 
   const matchesCategory = (item, catId) => {
     if (catId === 'Small Equipment') return item.subType === 'Small Equipment' || item.subType === 'Equipment'
     if (catId === 'Linen & Textiles') return item.subType === 'Linen & Textiles' || item.subType === 'Uniforms'
     if (catId === 'Consumables') {
-      return (item.category === 'Non-food' && item.subType === 'Consumables') || item.category === 'Cleaning' || (item.isPoster && item.category === 'Consumables')
+      return (item.category === 'Non-food' && item.subType === 'Consumables') || item.category === 'Cleaning' || (item.isPoster && item.category === 'Consumables') || item.subType === 'Consumables'
     }
     if (catId === 'Drinks') {
-      return item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks')
+      return item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks') || item.subType === 'Drinks'
     }
     if (catId === 'Food') {
       if (item.isPoster) return item.category === 'Food' && item.foodSub === invFoodSub
-      return item.category === 'Food' && invFoodSub === 'All'
+      return item.category === 'Food' && (invFoodSub === 'All' || !item.foodSub || item.foodSub === invFoodSub)
     }
-    return item.subType === catId
+    return item.subType === catId || item.category === catId
   }
 
-  const allCombinedItems = [...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems]
+  const allCombinedItems = [...customBranchItems, ...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems].map(applyItemOverride)
   const sq = invSearch.trim().toLowerCase()
 
   const visibleItems = (sq
@@ -171,6 +192,23 @@ export default function InventoryView({
               : `Inspect restaurant stock across all 4 locations · Initial vs Lost vs Available + Added Dates (Cairo additions: ${CAIRO_ADDED_DATE}).`}
           </p>
         </div>
+        {canEditInitial && !needsBranchPick && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setNewName('')
+              setNewSpec('')
+              setNewCategory(invCategory)
+              setNewUnit('pcs')
+              setNewInitialQty('10')
+              setNewAddedDate(activeBranch === 'cairo' ? CAIRO_ADDED_DATE : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'))
+              setShowAddModal(true)
+            }}
+          >
+            <PlusCircle size={16} /> {isAr ? 'إضافة صنف جديد' : 'Add New Item'}
+          </button>
+        )}
       </div>
 
       {needsBranchPick ? (
@@ -427,10 +465,12 @@ export default function InventoryView({
                             style={{ minHeight: 34, fontSize: 12, padding: '0 10px' }}
                             onClick={() => {
                               setEditInitialItem({ ...item, stats })
+                              setEditItemName(item.name || '')
+                              setEditItemSpec(item.spec || '')
                               setEditInitialQty(String(stats.initialQty))
                               setEditInitialDate(stats.addedDate)
                             }}
-                            title="Edit Initial / Restock"
+                            title="Edit Item Name, Stock & Date"
                           >
                             <Edit3 size={13} /> Edit
                           </button>
@@ -609,12 +649,12 @@ export default function InventoryView({
         </div>
       )}
 
-      {/* Edit Initial / Restock Modal */}
+      {/* Edit Item Name, Initial Stock & Added Date Modal */}
       {editInitialItem && (
         <div className="modal-backdrop" onClick={() => setEditInitialItem(null)}>
-          <div className="modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-box" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0, fontSize: 19, color: '#0e3a2a' }}>
-              ✏️ Update Initial Stock &amp; Added Date
+              ✏️ Edit Item Name, Stock &amp; Added Date
             </h2>
             <p className="page-subtitle" style={{ marginBottom: 14 }}>
               <strong>{editInitialItem.name}</strong> ({editInitialItem.unit}) · Current Lost: <b>{editInitialItem.stats.lostQty}</b>
@@ -622,28 +662,55 @@ export default function InventoryView({
 
             <div style={{ marginBottom: 12 }}>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
-                Initial / Opening Count ({editInitialItem.unit}):
+                Item Name *:
               </label>
               <input
-                type="number"
+                type="text"
                 className="input"
-                style={{ width: '100%', fontWeight: 700, fontSize: 15 }}
-                value={editInitialQty}
-                onChange={(e) => setEditInitialQty(e.target.value)}
+                style={{ width: '100%', fontWeight: 600 }}
+                value={editItemName}
+                onChange={(e) => setEditItemName(e.target.value)}
               />
             </div>
 
-            <div style={{ marginBottom: 14 }}>
+            <div style={{ marginBottom: 12 }}>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
-                Added / Updated Date:
+                Specification / Details:
               </label>
               <input
                 type="text"
                 className="input"
                 style={{ width: '100%' }}
-                value={editInitialDate}
-                onChange={(e) => setEditInitialDate(e.target.value)}
+                value={editItemSpec}
+                onChange={(e) => setEditItemSpec(e.target.value)}
               />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                  Initial Count ({editInitialItem.unit}):
+                </label>
+                <input
+                  type="number"
+                  className="input"
+                  style={{ width: '100%', fontWeight: 700, fontSize: 15 }}
+                  value={editInitialQty}
+                  onChange={(e) => setEditInitialQty(e.target.value)}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                  Added Date:
+                </label>
+                <input
+                  type="text"
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={editInitialDate}
+                  onChange={(e) => setEditInitialDate(e.target.value)}
+                />
+              </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -651,7 +718,15 @@ export default function InventoryView({
               <button
                 type="button"
                 className="btn btn-primary"
+                disabled={!editItemName.trim()}
                 onClick={() => {
+                  if (onRenameItem && (editItemName.trim() !== editInitialItem.name || editItemSpec.trim() !== (editInitialItem.spec || ''))) {
+                    onRenameItem({
+                      itemId: editInitialItem.id,
+                      newName: editItemName.trim(),
+                      newSpec: editItemSpec.trim(),
+                    })
+                  }
                   onUpdateInitialStock({
                     branchId: activeBranch,
                     item: editInitialItem,
@@ -661,7 +736,119 @@ export default function InventoryView({
                   setEditInitialItem(null)
                 }}
               >
-                Save Initial Stock
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add New Inventory Item Modal */}
+      {showAddModal && (
+        <div className="modal-backdrop" onClick={() => setShowAddModal(false)}>
+          <div className="modal-box" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0, fontSize: 19, color: '#0e3a2a' }}>
+              ➕ Add New Inventory Item · {branchTitle}
+            </h2>
+            <p className="page-subtitle" style={{ marginBottom: 14 }}>
+              Create a new item in {branchTitle} inventory with opening count and added date.
+            </p>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Item Name *:</label>
+              <input
+                type="text"
+                className="input"
+                style={{ width: '100%' }}
+                placeholder="e.g. Ceramic Burger Plate 28cm"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                autoFocus
+              />
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Specification / Notes:</label>
+              <input
+                type="text"
+                className="input"
+                style={{ width: '100%' }}
+                placeholder="e.g. Matte white · Set of 12"
+                value={newSpec}
+                onChange={(e) => setNewSpec(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Category:</label>
+                <select className="input" style={{ width: '100%' }} value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+                  {invCategories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.icon} {c.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Unit:</label>
+                <select className="input" style={{ width: '100%' }} value={newUnit} onChange={(e) => setNewUnit(e.target.value)}>
+                  <option value="pcs">pcs</option>
+                  <option value="kg">kg</option>
+                  <option value="L">L</option>
+                  <option value="packs">packs</option>
+                  <option value="box">box</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Initial Stock ({newUnit}):</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className="input"
+                  style={{ width: '100%', fontWeight: 700 }}
+                  value={newInitialQty}
+                  onChange={(e) => setNewInitialQty(e.target.value)}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Added Date:</label>
+                <input
+                  type="text"
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={newAddedDate}
+                  onChange={(e) => setNewAddedDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setShowAddModal(false)}>Cancel</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!newName.trim()}
+                onClick={() => {
+                  if (onAddCustomItem) {
+                    onAddCustomItem({
+                      branchId: activeBranch,
+                      name: newName.trim(),
+                      spec: newSpec.trim() || `${newCategory} · Added manually`,
+                      category: newCategory === 'Food' || newCategory === 'Drinks' || newCategory === 'Consumables' ? newCategory : 'Non-food',
+                      subType: newCategory,
+                      unit: newUnit,
+                      initialQty: Math.max(0, Number(newInitialQty || 0)),
+                      addedDate: newAddedDate.trim() || CAIRO_ADDED_DATE,
+                    })
+                  }
+                  setInvCategory(newCategory)
+                  setShowAddModal(false)
+                }}
+              >
+                <PlusCircle size={15} /> Add Item
               </button>
             </div>
           </div>

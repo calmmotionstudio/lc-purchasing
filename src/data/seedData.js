@@ -14,8 +14,8 @@ export const ROLES = [
     canRequestReport: true,
     defaultTab: 'overview',
     navTabs: ['overview', 'price_review', 'purchasing', 'my_requests', 'inventory', 'deliveries', 'history'],
-    scopeNoteEn: 'Full executive access across all 4 restaurants: Inventory, Approvals, Purchasing, Receiving & History.',
-    scopeNoteAr: 'صلاحية كاملة عبر المطاعم الأربعة: المخزون، الموافقات، المشتريات، الاستلام والسجل.',
+    scopeNoteEn: 'Full executive access across all restaurants: Inventory, Budget Approvals, Purchasing & Audit.',
+    scopeNoteAr: 'صلاحية تنفيذية كاملة عبر جميع المطاعم: المخزون، اعتماد الميزانية، المشتريات والسجل.',
   },
   {
     id: 'manager',

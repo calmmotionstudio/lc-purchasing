@@ -1062,14 +1062,19 @@ export default function App() {
                     <button
                       key={r.id}
                       type="button"
-                      className={`auth-role-card auth-role-card--clean ${r.id === 'owner' ? 'owner-card' : ''}`}
+                      className={`auth-role-card ${r.id === 'owner' ? 'owner-card' : ''}`}
                       onClick={() => handleSelectEntryRole(r)}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-main)' }}>
-                          {lang === 'ar' ? r.labelAr : r.labelEn}
-                        </span>
-                        <Lock size={15} color={r.id === 'owner' ? '#16a34a' : 'var(--text-muted)'} />
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+                          <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-main)' }}>
+                            {lang === 'ar' ? r.labelAr : r.labelEn}
+                          </span>
+                          <Lock size={15} color={r.id === 'owner' ? '#16a34a' : 'var(--text-muted)'} />
+                        </div>
+                        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                          {lang === 'ar' ? r.scopeNoteAr : r.scopeNoteEn}
+                        </div>
                       </div>
                       {r.pin && (
                         <div style={{ fontSize: 11.5, color: r.id === 'owner' ? '#15803d' : 'var(--primary)', fontWeight: 700, marginTop: 12 }}>

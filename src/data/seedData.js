@@ -3,9 +3,9 @@ import posterSnapshot from '../../poster_snapshot.json'
 export const ROLES = [
   {
     id: 'owner',
-    labelEn: 'Admin / Owner · Lyudmyla',
-    labelAr: 'الأدمن / المالكة · ليودميلا',
-    actorName: 'Lyudmyla Chevzhyk',
+    labelEn: 'Admin / Owner',
+    labelAr: 'الأدمن / المالكة',
+    actorName: 'Admin / Owner',
     pin: '0000',
     canViewPrices: true,
     canApproveBudget: true,
@@ -1939,7 +1939,7 @@ export const INITIAL_STATE = {
           lastPaid: 15000,
           ceiling: 15000,
           stage: 'Budget review',
-          owner: 'Owner · Lyudmyla',
+          owner: 'Admin / Owner',
           due: 'Tomorrow 10:00',
           selectedSupplier: 'Marina Equipment',
           proposedPrice: 15000,

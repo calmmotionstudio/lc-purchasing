@@ -536,7 +536,7 @@ export default function App() {
                   ],
                   priceApproved: withinCeiling,
                   stage: withinCeiling ? 'Approved' : 'Price review',
-                  owner: withinCeiling ? 'Mohamed Noman' : 'Owner (Lyudmyla)',
+                  owner: withinCeiling ? 'Mohamed Noman' : 'Admin / Owner',
                 }
               }),
             }
@@ -1059,36 +1059,26 @@ export default function App() {
           <div className="auth-body">
             {!selectedPendingRole ? (
               <div key="step-role" className="auth-step-panel">
-                <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4 }}>
-                  {lang === 'ar' ? 'اختر دورك للدخول' : 'Select your role to sign in'}
+                <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 6 }}>
+                  {lang === 'ar' ? 'اختر دورك' : 'Select your role'}
                 </h2>
-                <p style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
-                  {lang === 'ar'
-                    ? 'الخطوة ١: اختر الدور ← الخطوة ٢: أدخل الرمز السري ← الخطوة ٣: اختر المطعم'
-                    : 'Step 1: Choose your role → Step 2: Enter access PIN → Step 3: Pick your restaurant'}
-                </p>
 
                 <div className="auth-grid">
                   {ROLES.map((r) => (
                     <button
                       key={r.id}
                       type="button"
-                      className={`auth-role-card ${r.id === 'owner' ? 'owner-card' : ''}`}
+                      className={`auth-role-card auth-role-card--clean ${r.id === 'owner' ? 'owner-card' : ''}`}
                       onClick={() => handleSelectEntryRole(r)}
                     >
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6 }}>
-                          <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text-main)' }}>
-                            {lang === 'ar' ? r.labelAr : r.labelEn}
-                          </span>
-                          <Lock size={15} color={r.id === 'owner' ? '#16a34a' : 'var(--text-muted)'} />
-                        </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                          {lang === 'ar' ? r.scopeNoteAr : r.scopeNoteEn}
-                        </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-main)' }}>
+                          {lang === 'ar' ? r.labelAr : r.labelEn}
+                        </span>
+                        <Lock size={15} color={r.id === 'owner' ? '#16a34a' : 'var(--text-muted)'} />
                       </div>
                       {r.pin && (
-                        <div style={{ fontSize: 11.5, color: r.id === 'owner' ? '#15803d' : 'var(--primary)', fontWeight: 700, marginTop: 10 }}>
+                        <div style={{ fontSize: 11.5, color: r.id === 'owner' ? '#15803d' : 'var(--primary)', fontWeight: 700, marginTop: 12 }}>
                           PIN: {r.pin}
                         </div>
                       )}
@@ -1126,26 +1116,28 @@ export default function App() {
                 </button>
 
                 {!pinVerified && selectedPendingRole.pin ? (
-                  /* SCREEN 2: DEDICATED PASSWORD / PIN SCREEN ONLY */
-                  <form onSubmit={handleVerifyPinOnly} className="auth-pin-box" style={{ maxWidth: 460 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', marginBottom: 4 }}>
-                      Step 2 of 3 · Security Verification
+                  /* SCREEN 2: CENTERED DEDICATED PASSWORD / PIN SCREEN */
+                  <form onSubmit={handleVerifyPinOnly} className="auth-pin-box">
+                    <div className="auth-pin-icon">
+                      <Lock size={22} />
                     </div>
-                    <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 4 }}>
+                    <div className="auth-pin-badge">
+                      {lang === 'ar' ? 'الخطوة ٢ من ٣ · التحقق الأمني' : 'Step 2 of 3 · Security Verification'}
+                    </div>
+                    <h2 style={{ fontSize: 21, fontWeight: 800, marginBottom: 6, color: 'var(--text-main)' }}>
                       {lang === 'ar' ? selectedPendingRole.labelAr : selectedPendingRole.labelEn}
                     </h2>
-                    <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>
+                    <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginBottom: 20 }}>
                       {lang === 'ar'
-                        ? `أدخل رمز الدخول للتحقق ثم اختر المطعم (الديمو: ${selectedPendingRole.pin})`
-                        : <>Enter your 4-digit access PIN first. After verification you will choose which restaurant to open. (Demo PIN: <strong>{selectedPendingRole.pin}</strong>)</>}
+                        ? `أدخل الرمز السري المكون من ٤ أرقام (الديمو: ${selectedPendingRole.pin})`
+                        : <>Enter 4-digit PIN (Demo: <strong>{selectedPendingRole.pin}</strong>)</>}
                     </p>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div className="auth-pin-controls">
                       <input
                         type="password"
                         inputMode="numeric"
                         maxLength={4}
-                        className="input"
-                        style={{ width: 170, fontSize: 20, letterSpacing: 8, textAlign: 'center', fontWeight: 800 }}
+                        className="input auth-pin-input"
                         placeholder="••••"
                         value={pinInput}
                         onChange={(e) => {
@@ -1154,12 +1146,12 @@ export default function App() {
                         }}
                         autoFocus
                       />
-                      <button type="submit" className="btn btn-primary">
-                        {lang === 'ar' ? 'تحقق ومتابعة →' : 'Verify & Choose Restaurant →'}
+                      <button type="submit" className="btn btn-primary auth-pin-submit">
+                        {lang === 'ar' ? 'تحقق ومتابعة ←' : 'Verify & Choose Restaurant →'}
                       </button>
                     </div>
                     {pinError && (
-                      <div style={{ marginTop: 10, color: 'var(--red-text)', fontSize: 13, fontWeight: 600 }}>
+                      <div style={{ marginTop: 12, color: 'var(--red-text)', fontSize: 13, fontWeight: 600 }}>
                         {pinError}
                       </div>
                     )}

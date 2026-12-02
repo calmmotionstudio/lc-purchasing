@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Calendar,
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Edit3,
   Search,
   ShoppingBag,
+  ArrowUp,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import { classifyPosterItem, getBranchItemPhoto } from '../data/inventoryUtils'
@@ -85,6 +86,16 @@ export default function NewRequestView({
   const [newOrderItemCat, setNewOrderItemCat] = useState('Packaging & Cleaning')
   const [orderPhysicalChecked, setOrderPhysicalChecked] = useState(false)
   const [newOrderPhysicalChecked, setNewOrderPhysicalChecked] = useState(false)
+  const [showScrollTop, setShowScrollTop] = useState(false)
+  const topOrderRef = useRef(null)
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 220)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   const posterBranchData = state.posterSnapshot?.branches?.[activeBranch]
 
@@ -307,7 +318,7 @@ export default function NewRequestView({
   }
 
   return (
-    <div>
+    <div ref={topOrderRef}>
       <div className="page-header">
         <div>
           <h1 className="page-title">{t.newRequest}</h1>
@@ -688,33 +699,48 @@ export default function NewRequestView({
           gap: 12,
         }}
       >
-        <label
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '6px 10px',
-            borderRadius: 8,
-            border: `1px solid ${orderPhysicalChecked ? '#14532d' : 'var(--border)'}`,
-            background: orderPhysicalChecked ? '#f0fdf4' : '#ffffff',
-            cursor: 'pointer',
-            fontSize: 13,
-            fontWeight: 600,
-            color: orderPhysicalChecked ? '#14532d' : 'var(--text-main)',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={orderPhysicalChecked}
-            onChange={(e) => setOrderPhysicalChecked(e.target.checked)}
-            style={{ width: 15, height: 15, accentColor: '#14532d', cursor: 'pointer' }}
-          />
-          <span>
-            {lang === 'ar'
-              ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
-              : 'I checked physically on stock'}
-          </span>
-        </label>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '6px 10px',
+              borderRadius: 8,
+              border: `1.5px solid ${
+                orderPhysicalChecked
+                  ? '#14532d'
+                  : validOrderLines.length > 0
+                  ? '#d97706'
+                  : 'var(--border)'
+              }`,
+              background: orderPhysicalChecked ? '#f0fdf4' : '#ffffff',
+              cursor: 'pointer',
+              fontSize: 13,
+              fontWeight: 600,
+              color: orderPhysicalChecked ? '#14532d' : 'var(--text-main)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={orderPhysicalChecked}
+              onChange={(e) => setOrderPhysicalChecked(e.target.checked)}
+              style={{ width: 15, height: 15, accentColor: '#14532d', cursor: 'pointer' }}
+            />
+            <span>
+              {lang === 'ar'
+                ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                : 'I checked physically on stock'}
+            </span>
+          </label>
+          {validOrderLines.length > 0 && !orderPhysicalChecked && (
+            <span style={{ fontSize: 11.5, color: '#b45309', fontWeight: 600 }}>
+              {lang === 'ar'
+                ? '↑ ضع علامة هنا لتفعيل زر الإرسال'
+                : '↑ Tick this box to enable Send Request'}
+            </span>
+          )}
+        </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, marginLeft: 'auto' }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -1069,6 +1095,49 @@ export default function NewRequestView({
             </div>
           </div>
         </div>
+      )}
+
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => {
+            if (topOrderRef.current) {
+              topOrderRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
+          }}
+          style={{
+            position: 'fixed',
+            right: 20,
+            bottom: 78,
+            zIndex: 60,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '10px 16px',
+            borderRadius: 999,
+            border: '1px solid #0e3a2a',
+            background: '#0e3a2a',
+            color: '#ffffff',
+            fontWeight: 700,
+            fontSize: 13.5,
+            boxShadow: '0 6px 20px rgba(14, 58, 42, 0.28)',
+            cursor: 'pointer',
+          }}
+          aria-label="Scroll to order summary"
+        >
+          <ArrowUp size={16} />
+          <span>
+            {validOrderLines.length > 0
+              ? lang === 'ar'
+                ? `العودة للطلب (${validOrderLines.length})`
+                : `Back to Order (${validOrderLines.length})`
+              : lang === 'ar'
+              ? 'أعلى'
+              : 'Top'}
+          </span>
+        </button>
       )}
     </div>
   )

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   Home,
   ShoppingCart,
@@ -45,6 +45,7 @@ import {
 
 const STORAGE_KEY = 'lc_purchasing_v2_5_clean_roles'
 const SESSION_KEY = 'lc_purchasing_v2_3_session_r1'
+const API_BASE = (import.meta.env.VITE_API_URL || 'https://centralwarehouse.duckdns.org/lc-api').replace(/\/+$/, '')
 
 function createDefaultState() {
   return {
@@ -53,6 +54,29 @@ function createDefaultState() {
     breakageLog: [],
     itemOverrides: {},
     customItems: [],
+  }
+}
+
+function mergeRemoteState(parsed) {
+  const defaults = createDefaultState()
+  if (!parsed || typeof parsed !== 'object') return defaults
+  const mergedRecords = { ...defaults.inventoryRecords }
+  if (parsed.inventoryRecords && typeof parsed.inventoryRecords === 'object') {
+    for (const b of BRANCHES) {
+      mergedRecords[b.id] = {
+        ...(defaults.inventoryRecords[b.id] || {}),
+        ...(parsed.inventoryRecords[b.id] || {}),
+      }
+    }
+  }
+  return {
+    ...defaults,
+    ...parsed,
+    posterSnapshot: INITIAL_STATE.posterSnapshot,
+    inventoryRecords: mergedRecords,
+    breakageLog: Array.isArray(parsed.breakageLog) ? parsed.breakageLog : [],
+    itemOverrides: parsed.itemOverrides && typeof parsed.itemOverrides === 'object' ? parsed.itemOverrides : {},
+    customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
   }
 }
 
@@ -130,6 +154,10 @@ export default function App() {
   const [prefillOrderQty, setPrefillOrderQty] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [toast, setToast] = useState(null)
+  const serverVersionRef = useRef(0)
+  const hydratedFromServerRef = useRef(false)
+  const skipNextPushRef = useRef(false)
+  const saveTimerRef = useRef(null)
 
   const effectiveRoleId =
     authSession?.roleId === 'owner' && authSession?.inspectedRoleId
@@ -144,13 +172,87 @@ export default function App() {
     document.documentElement.lang = lang
   }, [lang])
 
+  // Initial hydration + 4s background polling from Hetzner backend
   useEffect(() => {
+    let active = true
+
+    const syncFromServer = async (isInitial = false) => {
+      if (!isInitial && saveTimerRef.current) return
+      try {
+        const res = await fetch(`${API_BASE}/api/state`, { cache: 'no-store' })
+        if (!res.ok) return
+        const data = await res.json()
+        if (!active || !data?.ok) return
+        if (data.state && typeof data.state === 'object') {
+          const remoteVer = Number(data.version || 0)
+          if (isInitial || remoteVer > serverVersionRef.current) {
+            serverVersionRef.current = remoteVer
+            skipNextPushRef.current = true
+            setState(mergeRemoteState(data.state))
+          }
+        } else if (isInitial) {
+          const { posterSnapshot: _ps, ...rest } = state
+          const initRes = await fetch(`${API_BASE}/api/state`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ state: rest }),
+          })
+          if (initRes.ok) {
+            const initData = await initRes.json()
+            if (initData?.version) serverVersionRef.current = initData.version
+          }
+        }
+      } catch (e) {
+        // Fallback silently to localStorage when offline
+      } finally {
+        if (isInitial && active) {
+          hydratedFromServerRef.current = true
+        }
+      }
+    }
+
+    syncFromServer(true)
+    const interval = setInterval(() => syncFromServer(false), 4000)
+    return () => {
+      active = false
+      clearInterval(interval)
+    }
+  }, [])
+
+  useEffect(() => {
+    let rest
     try {
-      const { posterSnapshot, ...rest } = state
+      const { posterSnapshot, ...clean } = state
+      rest = clean
       localStorage.setItem(STORAGE_KEY, JSON.stringify(rest))
     } catch (e) {
-      // ignore quota errors
+      return
     }
+
+    if (!hydratedFromServerRef.current) return
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false
+      return
+    }
+
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+    saveTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/state`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: rest }),
+        })
+        if (res.ok) {
+          const data = await res.json()
+          if (data?.version) serverVersionRef.current = data.version
+        }
+      } catch (e) {
+        // Ignore network errors; localStorage retains state
+      } finally {
+        saveTimerRef.current = null
+      }
+    }, 250)
   }, [state])
 
   useEffect(() => {
@@ -278,16 +380,33 @@ export default function App() {
 
   const handleResetDemo = () => {
     localStorage.removeItem(SESSION_KEY)
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
     const freshDefaults = createDefaultState()
-    setState((prev) => ({
+    const nextResetState = {
       ...freshDefaults,
       // Preserve Manager-entered item names, custom items & nearby benchmarks;
       // reset test orders/POs/claims and restore initial loaded inventory counts.
-      itemOverrides: prev.itemOverrides || {},
-      customItems: prev.customItems || [],
-      nearbyPrices: prev.nearbyPrices || {},
+      itemOverrides: state.itemOverrides || {},
+      customItems: state.customItems || [],
+      nearbyPrices: state.nearbyPrices || {},
       inventoryRecords: buildInitialInventoryRecords(BRANCHES, CURATED_CATALOG),
-    }))
+    }
+    skipNextPushRef.current = true
+    setState(nextResetState)
+    const { posterSnapshot: _ps, ...cleanReset } = nextResetState
+    fetch(`${API_BASE}/api/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: cleanReset }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.version) serverVersionRef.current = data.version
+      })
+      .catch(() => {})
     setAuthSession(null)
     setPendingRoleId(null)
     setPinVerified(false)

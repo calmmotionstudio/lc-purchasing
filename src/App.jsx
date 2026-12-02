@@ -1173,7 +1173,7 @@ export default function App() {
           >
             <div>
               <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>
-                LNC Purchasing
+                L&amp;C Purchasing
               </div>
             </div>
             <div className="lang-toggle" style={{ background: 'rgba(255,255,255,0.12)' }}>

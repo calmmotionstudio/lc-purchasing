@@ -1672,9 +1672,11 @@ tr.selected td {
 
 /* Visual Photo Catalog Grid inside Order page */
 .visual-catalog-section {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1.5px solid #dce6dd;
+  margin-top: 18px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1.5px solid #d7e2d9;
+  border-radius: 14px;
 }
 
 .visual-catalog-grid {

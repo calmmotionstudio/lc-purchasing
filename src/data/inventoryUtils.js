@@ -45,12 +45,21 @@ export const ITEM_IMAGES = {
   'CAT-SOUP-S': './items/soup-spoon.jpg',
 }
 
-export function classifyPosterItem(name) {
-  const n = ` ${(name || '').toLowerCase()} `
-  if (/(foam|silver plate|plate 420|microwave|cover|lid\b|straw|napkin|towel|tissue|sponge|soap|detergent|chlorine|sanitizer|foil|cling|film|\bbag\b|takeaway|container|glove|trash|garbage|clean|bleach|disposable|toothpick|skewer|paper|degreaser|dishwasher|polish|charcoal|candle)/.test(n)) {
-    return { cat: 'Consumables', foodSub: 'Packaging & Hygiene' }
+export function classifyPosterItem(name, posterCategory = '') {
+  const n = ` ${(name || '').toLowerCase()} ${(posterCategory || '').toLowerCase()} `
+  if (/(foam|silver plate|plate 420|microwave|cover|lid\b|straw|napkin|towel|tissue|sponge|soap|detergent|chlorine|sanitizer|foil|cling|film|\bbag\b|takeaway|container|glove|trash|garbage|clean|bleach|disposable|toothpick|skewer|paper|degreaser|dishwasher|polish|charcoal|candle|hygiene|supplies)/.test(n)) {
+    return { cat: 'Consumables', foodSub: 'Packaging & Cleaning' }
   }
-  if (/(beer|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|stella|sakara|heineken|desperados|corona|syrup|monin|puree|juice|soda|cola|pepsi|sprite|fanta|schweppes|tonic|red bull|water|dasani|aquafina|coffee|espresso|beans|\btea\b|matcha|kombucha|bitters|triple sec|amaretto|baileys|kahlua|jagermeister|ouzo|arak|sake|soju|alcohol|mojito|daiquiri)/.test(n)) {
+  if (/(beer|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|stella|sakara|heineken|desperados|corona|alcohol|ouzo|arak|sake|soju|jagermeister|baileys|kahlua|amaretto|triple sec|bitters|sangria)/.test(n)) {
+    return { cat: 'Drinks', foodSub: 'Alcohol' }
+  }
+  if (/(coffee|espresso|beans|nescafe|\btea\b|matcha|chai|cocoa|hot chocolate)/.test(n)) {
+    return { cat: 'Drinks', foodSub: 'Coffee & Tea' }
+  }
+  if (/(syrup|monin|puree|juice|cordial|nectar|grenadine|mix\b|mojito|daiquiri)/.test(n)) {
+    return { cat: 'Drinks', foodSub: 'Syrups & Juices' }
+  }
+  if (/(soda|cola|pepsi|sprite|fanta|schweppes|tonic|red bull|water|dasani|aquafina|kombucha|beverage|drink|soft|ginger ale|7up|mirinda|sparkling)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Beverages' }
   }
   if (/(beef|chicken|steak|burger|patty|meat|lamb|duck|turkey|fish|salmon|shrimp|prawn|calamari|tuna|crab|bacon|sausage|pepperoni|bresaola|prosciutto|veal|filet|ribeye|striploin|tenderloin)/.test(n)) {

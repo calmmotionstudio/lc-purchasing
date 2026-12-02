@@ -71,6 +71,10 @@ export default function NewRequestView({
   const [browseSearch, setBrowseSearch] = useState('')
   const [browseCat, setBrowseCat] = useState('All')
 
+  useEffect(() => {
+    setBrowseCat('All')
+  }, [activeBranch, role.id])
+
   // Modals for renaming / adding items
   const [renameTarget, setRenameTarget] = useState(null)
   const [renameName, setRenameName] = useState('')
@@ -111,6 +115,7 @@ export default function NewRequestView({
         nameAr: ov?.name || c.nameAr || c.name,
         spec: ov?.spec || `${c.subType || 'Non-Food'} · ${c.spec}`,
         category: 'Non-Food Supplies',
+        subCategory: c.subType || 'Non-Food Supplies',
         unit: c.unit || 'pcs',
         emoji: c.emoji || '🧰',
         photo: getBranchItemPhoto(c, activeBranch),
@@ -123,7 +128,7 @@ export default function NewRequestView({
     })
 
     const posterMapped = rawItems.map((it) => {
-      const classified = classifyPosterItem(it.name)
+      const classified = classifyPosterItem(it.name, it.poster_category)
       const pCatLow = (it.poster_category || '').toLowerCase()
       let uiCat =
         classified.cat === 'Consumables'
@@ -131,11 +136,14 @@ export default function NewRequestView({
           : classified.cat === 'Drinks'
           ? 'Drinks'
           : 'Food'
+      let subCat = classified.foodSub
       if (uiCat === 'Food') {
         if (/(clean|pack|dispos|hygiene|takeaway|paper|detergent|supplies)/.test(pCatLow)) {
           uiCat = 'Packaging & Cleaning'
+          subCat = 'Packaging & Cleaning'
         } else if (/(alcohol|beer|wine|beverage|drink|soft|coffee|tea|juice|syrup)/.test(pCatLow)) {
           uiCat = 'Drinks'
+          subCat = classified.foodSub || 'Beverages'
         }
       }
       const itemId = `POS-${activeBranch}-${it.poster_id}`
@@ -148,8 +156,9 @@ export default function NewRequestView({
         posterId: it.poster_id,
         name: ov?.name || it.name,
         nameAr: ov?.name || curatedMatch?.nameAr || it.name,
-        spec: ov?.spec || [it.poster_category || classified.foodSub, `Poster #${it.poster_id}`].join(' · '),
+        spec: ov?.spec || [it.poster_category || subCat, `Poster #${it.poster_id}`].join(' · '),
         category: uiCat,
+        subCategory: subCat || uiCat,
         unit: it.unit || 'pcs',
         emoji: getPosterEmoji(
           uiCat === 'Packaging & Cleaning' ? 'Consumables' : uiCat,
@@ -185,6 +194,7 @@ export default function NewRequestView({
           nameAr: ov?.name || c.name,
           spec: ov?.spec || c.spec || 'Added item',
           category: mappedCat,
+          subCategory: c.subType || mappedCat,
           unit: c.unit || 'pcs',
           emoji: c.emoji || '📦',
           photo: null,
@@ -712,25 +722,33 @@ export default function NewRequestView({
         </div>
 
         <div className="seg-group" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-          {['All', ...allowedCategories.filter((cat) => catalogItems.some((c) => c.category === cat))].map((cat) => {
-            const count = cat === 'All' ? catalogItems.length : catalogItems.filter((c) => c.category === cat).length
-            return (
-              <button
-                key={cat}
-                type="button"
-                className={`seg-btn ${browseCat === cat ? 'active' : ''}`}
-                onClick={() => setBrowseCat(cat)}
-              >
-                {cat} ({count})
-              </button>
+          {(() => {
+            const subCats = Array.from(
+              new Set(catalogItems.map((c) => c.subCategory || c.category).filter(Boolean))
             )
-          })}
+            return ['All', ...subCats].map((cat) => {
+              const count =
+                cat === 'All'
+                  ? catalogItems.length
+                  : catalogItems.filter((c) => (c.subCategory || c.category) === cat).length
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`seg-btn ${browseCat === cat ? 'active' : ''}`}
+                  onClick={() => setBrowseCat(cat)}
+                >
+                  {cat} ({count})
+                </button>
+              )
+            })
+          })()}
         </div>
 
         {(() => {
           const bq = browseSearch.trim().toLowerCase()
           const visibleCards = catalogItems.filter((item) => {
-            if (browseCat !== 'All' && item.category !== browseCat) return false
+            if (browseCat !== 'All' && (item.subCategory || item.category) !== browseCat) return false
             if (!bq) return true
             return (
               item.name.toLowerCase().includes(bq) ||

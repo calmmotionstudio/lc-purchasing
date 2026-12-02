@@ -1,19 +1,16 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import {
-  Search,
-  RotateCcw,
   Calendar,
   AlertTriangle,
   CheckCircle2,
   X,
-  ShoppingCart,
-  ChevronDown,
-  ChevronUp,
-  Edit3,
   PlusCircle,
+  Send,
+  Trash2,
+  Edit3,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
-import { classifyPosterItem, getBranchCairoPhoto } from '../data/inventoryUtils'
+import { classifyPosterItem, getBranchItemPhoto } from '../data/inventoryUtils'
 
 function getPosterEmoji(cat, foodSub, posterId, name) {
   const curated = CURATED_CATALOG.find(
@@ -28,6 +25,23 @@ function getPosterEmoji(cat, foodSub, posterId, name) {
   return '🍽️'
 }
 
+function createEmptyRow() {
+  return {
+    rowKey: `ROW-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    itemId: null,
+    name: '',
+    spec: '',
+    category: '',
+    unit: 'pcs',
+    emoji: '📦',
+    photo: null,
+    inStock: null,
+    unitPrice: '',
+    qty: '',
+    defaultSupplier: 'Approved Supplier',
+  }
+}
+
 export default function NewRequestView({
   state,
   branchFilter,
@@ -36,7 +50,6 @@ export default function NewRequestView({
   t,
   prefillOrderQty,
   onClearPrefill,
-  onSaveStockCheck,
   onSubmitPR,
   onNavigate,
   onRenameItem,
@@ -47,6 +60,14 @@ export default function NewRequestView({
   const canSeePrices = role.canViewPrices
   const canEditCatalog = role.id === 'owner' || role.id === 'manager'
 
+  const [rows, setRows] = useState(() => [createEmptyRow()])
+  const [openComboIdx, setOpenComboIdx] = useState(null)
+  const [neededBy, setNeededBy] = useState('2026-11-21')
+  const [priority, setPriority] = useState('Normal')
+  const [reason, setReason] = useState('Daily replenishment')
+  const [zoomPhoto, setZoomPhoto] = useState(null)
+
+  // Modals for renaming / adding items
   const [renameTarget, setRenameTarget] = useState(null)
   const [renameName, setRenameName] = useState('')
   const [renameSpec, setRenameSpec] = useState('')
@@ -55,75 +76,30 @@ export default function NewRequestView({
   const [newOrderItemUnit, setNewOrderItemUnit] = useState('pcs')
   const [newOrderItemCat, setNewOrderItemCat] = useState('Packaging & Cleaning')
 
-  const [viewMode, setViewMode] = useState('quick') // quick | photo
-  // Collapsed by default so Chef/Bartender/Manager focuses straight on Search!
-  const [browseFilter, setBrowseFilter] = useState(null) // null | 'ordered' | 'Food' | 'Drinks' | 'Packaging & Cleaning' | 'Non-Food Supplies' | 'all'
-  const [includeManagerFood, setIncludeManagerFood] = useState(false)
-  const [search, setSearch] = useState('')
-  const [showMoreCount, setShowMoreCount] = useState(80)
-  const [neededBy, setNeededBy] = useState('2026-11-21')
-  const [quantities, setQuantities] = useState({})
-  const [checkItem, setCheckItem] = useState(null)
-  const [countedInput, setCountedInput] = useState('')
-  const [showBasket, setShowBasket] = useState(false)
-  const [priority, setPriority] = useState('Normal')
-  const [reason, setReason] = useState('Daily replenishment')
-
-  useEffect(() => {
-    setBrowseFilter(null)
-    setIncludeManagerFood(false)
-    setSearch('')
-    setShowMoreCount(80)
-  }, [role.id, activeBranch])
-
-  useEffect(() => {
-    if (prefillOrderQty && prefillOrderQty.itemId) {
-      setQuantities((prev) => ({ ...prev, [prefillOrderQty.itemId]: String(prefillOrderQty.qty) }))
-      if (onClearPrefill) onClearPrefill()
-    }
-  }, [prefillOrderQty, onClearPrefill])
-
   const posterBranchData = state.posterSnapshot?.branches?.[activeBranch]
 
-  // Open incoming qty from active POs for this branch
-  const incomingByItemName = useMemo(() => {
-    const map = {}
-    state.pos
-      .filter(
-        (p) =>
-          p.branchId === activeBranch &&
-          p.status !== 'Received' &&
-          p.status !== 'Closed' &&
-          p.orderedQty > p.receivedQty
-      )
-      .forEach((p) => {
-        const key = (p.itemName || '').toLowerCase()
-        map[key] = Number(((map[key] || 0) + (p.orderedQty - p.receivedQty)).toFixed(3))
-      })
-    return map
-  }, [state.pos, activeBranch])
-
   // Role-based category restriction:
-  // Chef -> Food only | Bartender -> Drinks only | Restaurant Manager -> Non-food / Packaging / Equipment / Drinks first (Food optional override) | Owner -> All (Non-food first)
+  // Chef -> Food only | Bartender -> Drinks only | Manager -> Non-food / Packaging / Equipment / Drinks first | Owner -> All
   const allowedCategories = useMemo(() => {
     if (role.id === 'chef') return ['Food']
     if (role.id === 'bartender') return ['Drinks']
-    if (role.id === 'manager') {
-      return includeManagerFood
-        ? ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
-        : ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks']
-    }
+    if (role.id === 'manager') return ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks']
     return ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
-  }, [role.id, includeManagerFood])
+  }, [role.id])
 
-  // FULL Poster POS catalog + Non-Food Supplies/Equipment for Manager/Owner
-  const fullPosterCatalog = useMemo(() => {
+  // Build unified catalog strictly from Poster POS + branch non-food inventory + custom items
+  const catalogItems = useMemo(() => {
     const rawItems = posterBranchData?.items || []
     const defaultSup = posterBranchData?.suppliers?.[0]?.name || 'Approved Supplier'
+
     const nonFoodSupplies = CURATED_CATALOG.filter(
       (c) => c.category === 'Non-food' && (!c.onlyBranches || c.onlyBranches.includes(activeBranch))
     ).map((c) => {
       const ov = state.itemOverrides?.[c.id]
+      const rec = state.inventoryRecords?.[activeBranch]?.[c.id]
+      const initQ = rec?.initialQty !== undefined ? Number(rec.initialQty) : Number(c.posterStock?.[activeBranch] ?? 0)
+      const lostQ = Number(rec?.lostQty || 0)
+      const availQ = Math.max(0, Number((initQ - lostQ).toFixed(2)))
       return {
         id: c.id,
         posterId: c.posterId || c.id,
@@ -131,17 +107,13 @@ export default function NewRequestView({
         nameAr: ov?.name || c.nameAr || c.name,
         spec: ov?.spec || `${c.subType || 'Non-Food'} · ${c.spec}`,
         category: 'Non-Food Supplies',
-        posterCategory: c.subType || 'Non-Food Supplies',
         unit: c.unit || 'pcs',
         emoji: c.emoji || '🧰',
-        stock: Number(state.inventoryRecords?.[activeBranch]?.[c.id]?.initialQty ?? c.posterStock?.[activeBranch] ?? 0),
-        target: c.targetCoverage?.[activeBranch] ?? 10,
-        incoming: incomingByItemName[(ov?.name || c.name).toLowerCase()] ?? (c.incomingQty?.[activeBranch] ?? 0),
+        photo: getBranchItemPhoto(c, activeBranch),
+        stock: availQ,
+        lastPaid: c.lastPaidPoster || 0,
+        ceiling: c.approvedCeiling || c.lastPaidPoster || 0,
         wasOrdered: true,
-        lastSupplyDate: c.lastPaidDate || '',
-        lastPaid: c.lastPaidPoster || null,
-        ceiling: c.approvedCeiling || null,
-        checkPolicy: c.checkPolicy || 'Optional',
         defaultSupplier: c.defaultSupplier || defaultSup,
       }
     })
@@ -162,25 +134,18 @@ export default function NewRequestView({
           uiCat = 'Drinks'
         }
       }
-      const parTarget = it.min_limit > 0 ? it.min_limit : Math.max(5, Math.ceil((it.poster_stock || 0) + 5))
-      const incoming = incomingByItemName[it.name.toLowerCase()] || 0
+      const itemId = `POS-${activeBranch}-${it.poster_id}`
+      const ov = state.itemOverrides?.[itemId] || state.itemOverrides?.[`POSTER-${it.poster_id}`]
       const curatedMatch = CURATED_CATALOG.find(
         (c) => (c.posterId && c.posterId === it.poster_id) || c.name.toLowerCase() === it.name.toLowerCase()
       )
-      const itemId = `POS-${activeBranch}-${it.poster_id}`
-      const ov = state.itemOverrides?.[itemId] || state.itemOverrides?.[`POSTER-${it.poster_id}`]
       return {
         id: itemId,
         posterId: it.poster_id,
         name: ov?.name || it.name,
         nameAr: ov?.name || curatedMatch?.nameAr || it.name,
-        spec: ov?.spec || [
-          it.poster_category ? it.poster_category : classified.foodSub,
-          `Poster #${it.poster_id}`,
-          it.was_ordered ? `Ordered ${it.last_supply_date || 'previously'}` : 'In Poster catalog',
-        ].join(' · '),
+        spec: ov?.spec || [it.poster_category || classified.foodSub, `Poster #${it.poster_id}`].join(' · '),
         category: uiCat,
-        posterCategory: it.poster_category || '',
         unit: it.unit || 'pcs',
         emoji: getPosterEmoji(
           uiCat === 'Packaging & Cleaning' ? 'Consumables' : uiCat,
@@ -188,14 +153,11 @@ export default function NewRequestView({
           it.poster_id,
           it.name
         ),
+        photo: getBranchItemPhoto({ id: itemId }, activeBranch),
         stock: Number(it.poster_stock || 0),
-        target: parTarget,
-        incoming,
+        lastPaid: it.prime_cost > 0 ? Number(it.prime_cost) : 0,
+        ceiling: it.prime_cost > 0 ? Math.round(it.prime_cost * 1.05) : 0,
         wasOrdered: Boolean(it.was_ordered),
-        lastSupplyDate: it.last_supply_date || '',
-        lastPaid: it.prime_cost > 0 ? it.prime_cost : null,
-        ceiling: it.prime_cost > 0 ? Math.round(it.prime_cost * 1.05) : null,
-        checkPolicy: it.min_limit > 0 && it.poster_stock <= it.min_limit ? 'Count due' : 'Optional',
         defaultSupplier: it.last_supplier || defaultSup,
       }
     })
@@ -219,17 +181,13 @@ export default function NewRequestView({
           nameAr: ov?.name || c.name,
           spec: ov?.spec || c.spec || 'Added item',
           category: mappedCat,
-          posterCategory: c.subType || mappedCat,
           unit: c.unit || 'pcs',
           emoji: c.emoji || '📦',
+          photo: null,
           stock: Number(state.inventoryRecords?.[activeBranch]?.[c.id]?.initialQty ?? c.initialQty ?? 0),
-          target: 10,
-          incoming: incomingByItemName[(ov?.name || c.name).toLowerCase()] || 0,
+          lastPaid: 0,
+          ceiling: 0,
           wasOrdered: false,
-          lastSupplyDate: '',
-          lastPaid: null,
-          ceiling: null,
-          checkPolicy: 'Optional',
           defaultSupplier: defaultSup,
         }
       })
@@ -238,90 +196,96 @@ export default function NewRequestView({
     return [...customMapped, ...nonFoodSupplies, ...posterMapped]
       .filter((it) => allowedCategories.includes(it.category))
       .sort((a, b) => (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9))
-  }, [posterBranchData, activeBranch, incomingByItemName, allowedCategories, state.itemOverrides, state.customItems, state.inventoryRecords])
+  }, [posterBranchData, activeBranch, allowedCategories, state.itemOverrides, state.customItems, state.inventoryRecords])
 
-  const counts = useMemo(() => {
-    return {
-      all: fullPosterCatalog.length,
-      ordered: fullPosterCatalog.filter((x) => x.wasOrdered).length,
-      Food: fullPosterCatalog.filter((x) => x.category === 'Food').length,
-      Drinks: fullPosterCatalog.filter((x) => x.category === 'Drinks').length,
-      'Packaging & Cleaning': fullPosterCatalog.filter((x) => x.category === 'Packaging & Cleaning').length,
-      'Non-Food Supplies': fullPosterCatalog.filter((x) => x.category === 'Non-Food Supplies').length,
-    }
-  }, [fullPosterCatalog])
+  // Reset empty row cleanly when switching role or restaurant
+  useEffect(() => {
+    setRows([createEmptyRow()])
+    setOpenComboIdx(null)
+  }, [role.id, activeBranch])
 
-  const shouldShowResults = search.trim().length > 0 || browseFilter !== null
-
-  const filteredItems = useMemo(() => {
-    if (!shouldShowResults) return []
-    const q = search.trim().toLowerCase()
-    return fullPosterCatalog.filter((it) => {
-      if (browseFilter === 'ordered' && !it.wasOrdered) return false
-      if (
-        browseFilter &&
-        browseFilter !== 'all' &&
-        browseFilter !== 'ordered' &&
-        it.category !== browseFilter
-      ) {
-        return false
+  // Apply prefill if routed from Stock Checks
+  useEffect(() => {
+    if (prefillOrderQty && prefillOrderQty.itemId) {
+      const match = catalogItems.find((x) => x.id === prefillOrderQty.itemId || x.posterId === prefillOrderQty.itemId)
+      if (match) {
+        setRows([
+          {
+            ...createEmptyRow(),
+            itemId: match.id,
+            name: match.name,
+            spec: match.spec,
+            category: match.category,
+            unit: match.unit,
+            emoji: match.emoji,
+            photo: match.photo,
+            inStock: match.stock,
+            unitPrice: match.lastPaid ? String(match.lastPaid) : '',
+            qty: String(prefillOrderQty.qty || ''),
+            defaultSupplier: match.defaultSupplier,
+          },
+        ])
       }
-      if (!q) return true
-      return (
-        it.name.toLowerCase().includes(q) ||
-        it.nameAr.includes(search.trim()) ||
-        it.posterId.includes(q) ||
-        it.posterCategory.toLowerCase().includes(q) ||
-        it.defaultSupplier.toLowerCase().includes(q)
+      if (onClearPrefill) onClearPrefill()
+    }
+  }, [prefillOrderQty, onClearPrefill, catalogItems])
+
+  const selectCatalogItemForRow = (idx, item) => {
+    setRows((prev) =>
+      prev.map((r, i) =>
+        i === idx
+          ? {
+              ...r,
+              itemId: item.id,
+              name: item.name,
+              spec: item.spec,
+              category: item.category,
+              unit: item.unit,
+              emoji: item.emoji,
+              photo: item.photo,
+              inStock: item.stock,
+              unitPrice: item.lastPaid > 0 ? String(item.lastPaid) : '',
+              defaultSupplier: item.defaultSupplier,
+            }
+          : r
       )
-    })
-  }, [fullPosterCatalog, search, browseFilter, shouldShowResults])
-
-  const visibleItems = filteredItems.slice(0, showMoreCount)
-
-  const selectedLines = useMemo(() => {
-    return Object.entries(quantities)
-      .filter(([, q]) => Number(q) > 0)
-      .map(([id, qty]) => {
-        const meta = fullPosterCatalog.find((x) => x.id === id)
-        return meta ? { ...meta, qty: Number(qty) } : null
-      })
-      .filter(Boolean)
-  }, [quantities, fullPosterCatalog])
-
-  const openCheckDrawer = (item) => {
-    setCheckItem(item)
-    setCountedInput(String(Math.max(0, item.stock - 1)))
+    )
+    setOpenComboIdx(null)
   }
 
-  const handleRepeatPrev = () => {
-    const recentDefaults = fullPosterCatalog.filter((x) => x.wasOrdered).slice(0, 3)
-    if (recentDefaults.length === 0) return
-    const nextQ = {}
-    recentDefaults.forEach((it) => {
-      nextQ[it.id] = String(Math.max(1, Math.min(10, Math.round(it.target - it.stock) || 5)))
+  const validOrderLines = rows
+    .filter((r) => (r.name || '').trim() && Number(r.qty) > 0)
+    .map((r) => {
+      const matched = catalogItems.find((x) => x.id === r.itemId || x.name.toLowerCase() === r.name.trim().toLowerCase())
+      const resolvedPrice = Number(r.unitPrice || matched?.lastPaid || 0)
+      return {
+        id: matched?.id || r.itemId || `CUSTOM-${Date.now()}`,
+        name: r.name.trim(),
+        nameAr: matched?.nameAr || r.name.trim(),
+        category: r.category || matched?.category || (role.id === 'bartender' ? 'Drinks' : role.id === 'chef' ? 'Food' : 'Non-food'),
+        emoji: r.emoji || matched?.emoji || '📦',
+        unit: r.unit || matched?.unit || 'pcs',
+        qty: Number(r.qty),
+        lastPaid: resolvedPrice,
+        ceiling: matched?.ceiling || resolvedPrice,
+        defaultSupplier: r.defaultSupplier || matched?.defaultSupplier || 'Approved Supplier',
+      }
     })
-    setQuantities((prev) => ({ ...prev, ...nextQ }))
-  }
 
-  const handleSubmitBasket = () => {
-    if (selectedLines.length === 0) return
+  const grandTotal = validOrderLines.reduce((sum, l) => sum + l.lastPaid * l.qty, 0)
+
+  const handleSubmitOrder = () => {
+    if (validOrderLines.length === 0) return
     onSubmitPR({
       branchId: activeBranch,
       neededBy,
       priority,
       reason,
-      lines: selectedLines,
+      lines: validOrderLines,
     })
-    setQuantities({})
-    setShowBasket(false)
+    setRows([createEmptyRow()])
     onNavigate('my_requests')
   }
-
-  const checkDiff = checkItem ? Number((Number(countedInput || 0) - checkItem.stock).toFixed(3)) : 0
-  const planningQty = checkItem
-    ? Math.max(0, Number((checkItem.target - Number(countedInput || 0) - checkItem.incoming).toFixed(3)))
-    : 0
 
   return (
     <div>
@@ -330,9 +294,11 @@ export default function NewRequestView({
           <h1 className="page-title">{t.newRequest}</h1>
           <p className="page-subtitle">
             {lang === 'ar' ? branchObj.nameAr : branchObj.name} ·{' '}
-            {lang === 'ar'
-              ? `كتالوج بوستر الكامل (${fullPosterCatalog.length} صنف)`
-              : `Poster POS Catalog & Past Supplies only (${fullPosterCatalog.length} items)`}
+            {role.id === 'chef'
+              ? 'Food items only from Poster POS — enter items row by row'
+              : role.id === 'bartender'
+              ? 'Bar & Drinks only from Poster POS — enter items row by row'
+              : 'Packaging, Cleaning, Equipment & Non-Food Supplies first — enter items row by row'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -346,630 +312,380 @@ export default function NewRequestView({
               style={{ border: 'none', outline: 'none', fontWeight: 600, background: 'transparent' }}
             />
           </div>
-          <span className="pill pill-green">
-            Poster Live · {fullPosterCatalog.length} items ({counts.ordered} ordered before)
-          </span>
-        </div>
-      </div>
-
-      {/* SEARCH-FIRST HERO BAR */}
-      <div className="order-search-hero">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--primary)' }}>
-            {lang === 'ar'
-              ? 'ابحث عن الصنف من بوستر لإضافته للطلب:'
-              : 'Search Poster catalog or previously ordered items to enter your order qty:'}
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div className="seg-group">
-              <button className={`seg-btn ${viewMode === 'quick' ? 'active' : ''}`} onClick={() => setViewMode('quick')}>
-                {t.quickList}
-              </button>
-              <button className={`seg-btn ${viewMode === 'photo' ? 'active' : ''}`} onClick={() => setViewMode('photo')}>
-                {t.photoCatalogue}
-              </button>
-            </div>
-            <button className="btn btn-outline" style={{ minHeight: 36, fontSize: 12.5 }} onClick={handleRepeatPrev}>
-              <RotateCcw size={14} /> {t.repeatPrev}
-            </button>
-            {canEditCatalog && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ minHeight: 36, fontSize: 12.5 }}
-                onClick={() => {
-                  setNewOrderItemName('')
-                  setNewOrderItemUnit('pcs')
-                  setNewOrderItemCat('Packaging & Cleaning')
-                  setShowAddOrderItem(true)
-                }}
-              >
-                <PlusCircle size={14} /> Add Item
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="order-search-box">
-          <Search
-            size={20}
-            style={{ position: 'absolute', top: 14, insetInlineStart: 14, color: 'var(--primary)' }}
-          />
-          <input
-            className="order-search-input"
-            placeholder={
-              lang === 'ar'
-                ? 'اكتب اسم الصنف أو كود بوستر...'
-                : role.id === 'chef'
-                ? `Search ${fullPosterCatalog.length} Food items from Poster (e.g. Chicken, Tomato, Beef, Sauce)...`
-                : role.id === 'bartender'
-                ? `Search ${fullPosterCatalog.length} Drinks & Bar items from Poster (e.g. Cola, Syrup, Espresso, Tonic)...`
-                : `Search ${fullPosterCatalog.length} Packaging, Cleaning, Tableware, Equipment & Drinks first...`
-            }
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setShowMoreCount(80)
-            }}
-            autoFocus
-          />
-          {search && (
+          {canEditCatalog && (
             <button
               type="button"
-              className="inv-search-clear"
-              onClick={() => setSearch('')}
-              aria-label="Clear search"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        {/* Filter / Expand Chips (List stays collapsed until Search or Chip click) */}
-        <div className="chip-row" style={{ marginTop: 12 }}>
-          {[
-            ...(allowedCategories.includes('Packaging & Cleaning')
-              ? [['Packaging & Cleaning', `Packaging & Cleaning (${counts['Packaging & Cleaning']})`]]
-              : []),
-            ...(allowedCategories.includes('Non-Food Supplies')
-              ? [['Non-Food Supplies', `Non-Food & Equipment (${counts['Non-Food Supplies']})`]]
-              : []),
-            ...(allowedCategories.includes('Drinks') ? [['Drinks', `Drinks (${counts.Drinks})`]] : []),
-            ...(allowedCategories.includes('Food') ? [['Food', `Food (${counts.Food})`]] : []),
-            ['ordered', `Recently Ordered (${counts.ordered})`],
-          ].map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              className={`chip-btn ${browseFilter === k ? 'active' : ''}`}
+              className="btn btn-outline"
               onClick={() => {
-                setBrowseFilter((prev) => (prev === k ? null : k))
-                setShowMoreCount(80)
+                setNewOrderItemName('')
+                setNewOrderItemUnit('pcs')
+                setNewOrderItemCat('Packaging & Cleaning')
+                setShowAddOrderItem(true)
               }}
             >
-              {label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className={`chip-btn ${browseFilter === 'all' ? 'active' : ''}`}
-            onClick={() => {
-              setBrowseFilter((prev) => (prev === 'all' ? null : 'all'))
-              setShowMoreCount(80)
-            }}
-          >
-            {browseFilter === 'all' ? (
-              <><ChevronUp size={14} style={{ verticalAlign: 'middle', marginInlineEnd: 4 }} /> Hide List</>
-            ) : (
-              <><ChevronDown size={14} style={{ verticalAlign: 'middle', marginInlineEnd: 4 }} /> Expand All ({counts.all})</>
-            )}
-          </button>
-          {role.id === 'manager' && (
-            <button
-              type="button"
-              className={`chip-btn ${includeManagerFood ? 'active' : ''}`}
-              onClick={() => setIncludeManagerFood((v) => !v)}
-              title="Food is normally ordered by Chef; enable only if Manager needs to place an urgent Food order"
-            >
-              {includeManagerFood ? '✓ Food Included (Chef Override)' : '+ Include Food (Emergency)'}
+              <PlusCircle size={15} /> New Catalog Item
             </button>
           )}
         </div>
-        {(role.id === 'chef' || role.id === 'bartender' || role.id === 'manager') && (
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10 }}>
-            {role.id === 'chef'
-              ? '🔒 Chef ordering scope: Food items only (Drinks → Bartender · Packaging, Cleaning & Non-Food → Restaurant Manager).'
-              : role.id === 'bartender'
-              ? '🔒 Bartender ordering scope: Drinks & Bar beverages only (Food → Chef · Packaging, Cleaning & Non-Food → Restaurant Manager).'
-              : '👔 Restaurant Manager scope: All non-food items first (Packaging, Cleaning, Tableware, Glassware, Equipment, Uniforms & Bar Supplies). Food stays with Chef.'}
-          </div>
-        )}
       </div>
 
-      {/* CURRENTLY SELECTED ITEMS IN ORDER (Always visible cleanly right below search!) */}
-      {selectedLines.length > 0 && (
-        <div className="card" style={{ marginBottom: 16, border: '1.5px solid var(--primary)', background: '#f6fbf7' }}>
-          <div className="card-title">
-            <span>🛒 Current Order Basket · {selectedLines.length} item(s)</span>
-            <button className="btn btn-primary" style={{ minHeight: 36 }} onClick={() => setShowBasket(true)}>
-              {t.reviewRequest} →
-            </button>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {selectedLines.map((line) => (
-              <div
-                key={line.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  padding: '8px 12px',
-                  background: '#ffffff',
-                  border: '1px solid var(--border)',
-                  borderRadius: 10,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 20 }}>{line.emoji}</span>
-                  <div>
-                    <strong style={{ fontSize: 14 }}>{line.name}</strong>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {line.defaultSupplier} · Stock: {line.stock} {line.unit}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div className="stepper-box">
-                    <button
-                      type="button"
-                      className="stepper-btn"
-                      onClick={() => {
-                        const next = Math.max(0, Number((line.qty - 1).toFixed(2)))
-                        setQuantities((prev) => ({ ...prev, [line.id]: next === 0 ? '' : String(next) }))
-                      }}
-                    >
-                      −
-                    </button>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="stepper-val"
-                      value={quantities[line.id] ?? ''}
-                      onChange={(e) => setQuantities((prev) => ({ ...prev, [line.id]: e.target.value }))}
-                    />
-                    <button
-                      type="button"
-                      className="stepper-btn plus"
-                      onClick={() => setQuantities((prev) => ({ ...prev, [line.id]: String(Number((line.qty + 1).toFixed(2))) }))}
-                    >
-                      +
-                    </button>
-                  </div>
-                  <span style={{ fontSize: 12.5, fontWeight: 700, minWidth: 32 }}>{line.unit}</span>
+      {/* ORDER METADATA BAR */}
+      <div className="card" style={{ marginBottom: 14, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ flex: '0 1 180px' }}>
+          <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Priority</label>
+          <select className="input" style={{ width: '100%' }} value={priority} onChange={(e) => setPriority(e.target.value)}>
+            <option value="Normal">Normal</option>
+            <option value="Urgent">Urgent</option>
+          </select>
+        </div>
+        <div style={{ flex: '1 1 260px' }}>
+          <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Order Note / Reason</label>
+          <input
+            className="input"
+            style={{ width: '100%' }}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. Daily kitchen prep / weekend glassware replenishment"
+          />
+        </div>
+      </div>
+
+      {/* CLEAN EMPTY-FIRST LINE-BY-LINE BUILDER */}
+      <div className="per-builder-wrap">
+        <div className={`per-row-head ${canSeePrices ? 'with-pricing' : ''}`}>
+          <div>#</div>
+          <div>Item Name (Search / Dropdown)</div>
+          <div>Photo</div>
+          <div>In Stock</div>
+          {canSeePrices && <div>Price / Unit</div>}
+          <div>Order Qty</div>
+          {canSeePrices && <div>Line Total</div>}
+          <div></div>
+        </div>
+
+        {rows.map((row, idx) => {
+          const q = (row.name || '').trim().toLowerCase()
+          const exactMatch = catalogItems.some((s) => s.name.toLowerCase() === q)
+          const dropdownMatches = !q || exactMatch
+            ? catalogItems.slice(0, 60)
+            : catalogItems
+                .filter(
+                  (s) =>
+                    s.name.toLowerCase().includes(q) ||
+                    (s.nameAr || '').includes(row.name.trim()) ||
+                    (s.posterId || '').includes(q)
+                )
+                .slice(0, 60)
+
+          const lineTotal = Number(row.unitPrice || 0) * Number(row.qty || 0)
+
+          return (
+            <div key={row.rowKey} className={`per-row-grid ${canSeePrices ? 'with-pricing' : ''}`}>
+              <div className="item-num-desktop">#{idx + 1}</div>
+              <div className="item-card-top-bar">
+                <strong style={{ color: 'var(--sidebar-bg)', fontSize: 13.5 }}>Item #{idx + 1}</strong>
+                {rows.length > 1 && (
                   <button
                     type="button"
                     className="btn btn-outline"
-                    style={{ minHeight: 32, padding: '0 8px' }}
-                    onClick={() => setQuantities((prev) => ({ ...prev, [line.id]: '' }))}
-                    title="Remove"
+                    style={{ minHeight: 30, fontSize: 12, padding: '0 10px' }}
+                    onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}
                   >
-                    <X size={14} />
+                    ✕ Remove
                   </button>
-                </div>
+                )}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
 
-      {/* COLLAPSED PROMPT VS SEARCH/BROWSE RESULTS */}
-      {!shouldShowResults ? (
-        <div className="card" style={{ textAlign: 'center', padding: '28px 20px', color: 'var(--text-muted)' }}>
-          <div style={{ fontSize: 32, marginBottom: 8 }}>🔎</div>
-          <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-main)', marginBottom: 4 }}>
-            Catalog is collapsed to keep ordering fast
-          </div>
-          <div style={{ fontSize: 13.5, maxWidth: 560, margin: '0 auto 14px' }}>
-            Type in the search box above to find any item from <strong>{branchObj.name}</strong>'s Poster POS catalog
-            ({fullPosterCatalog.length} items) or pick a category button above.
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-light)' }}>
-            Only items existing in Poster POS or previously supplied in Poster can be requested.
-          </div>
-        </div>
-      ) : visibleItems.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: 24 }}>
-          <strong>No matching items in {branchObj.name} Poster POS catalog</strong>
-          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
-            Try another keyword or clear your category filter. Only items registered in Poster POS can be ordered.
-          </div>
-        </div>
-      ) : viewMode !== 'photo' ? (
-        <div>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Poster Item</th>
-                  <th>Poster Stock</th>
-                  <th title="Par = target stock norm; On way = qty already ordered on open POs">
-                    Par / On the way
-                  </th>
-                  {canSeePrices && <th>Last supply price</th>}
-                  <th>Order qty</th>
-                  <th>Check</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleItems.map((item) => {
-                  const qty = quantities[item.id] ?? ''
-                  const cairoPhoto = getBranchCairoPhoto(item.id, activeBranch)
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <div className="item-cell">
-                          {cairoPhoto ? (
-                            <img
-                              src={cairoPhoto}
-                              alt={item.name}
-                              className="item-thumb"
-                              style={{ objectFit: 'cover', background: '#fff' }}
-                            />
-                          ) : (
-                            <div className="item-thumb">{item.emoji}</div>
-                          )}
-                          <div>
-                            <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                              <span>{lang === 'ar' ? item.nameAr : item.name}</span>
-                              <span style={{ color: 'var(--text-light)', fontWeight: 400 }}>{item.unit}</span>
-                              {item.wasOrdered && (
-                                <span className="pill pill-green" style={{ fontSize: 10.5, padding: '2px 7px' }}>
-                                  Ordered before
-                                </span>
-                              )}
-                              {canEditCatalog && (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline"
-                                  style={{ minHeight: 22, padding: '0 6px', fontSize: 11 }}
-                                  title="Rename item"
-                                  onClick={() => {
-                                    setRenameTarget(item)
-                                    setRenameName(item.name)
-                                    setRenameSpec(item.spec || '')
-                                  }}
-                                >
-                                  <Edit3 size={11} />
-                                </button>
-                              )}
-                            </div>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {item.spec} · {item.defaultSupplier}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td><strong>{item.stock} {item.unit}</strong></td>
-                      <td style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                        Par {item.target} · On way {item.incoming}
-                      </td>
-                      {canSeePrices && (
-                        <td>
-                          {item.lastPaid ? (
-                            <strong>EGP {item.lastPaid}</strong>
-                          ) : (
-                            <span className="pill pill-gray">N/A</span>
-                          )}
-                        </td>
-                      )}
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <div className="stepper-box">
-                            <button
-                              type="button"
-                              className="stepper-btn"
-                              onClick={() => {
-                                const cur = Number(qty || 0)
-                                const next = Math.max(0, Number((cur - 1).toFixed(2)))
-                                setQuantities((prev) => ({ ...prev, [item.id]: next === 0 ? '' : String(next) }))
-                              }}
-                            >
-                              −
-                            </button>
-                            <input
-                              type="number"
-                              min="0"
-                              step="any"
-                              className="stepper-val"
-                              placeholder="0"
-                              value={qty}
-                              onChange={(e) =>
-                                setQuantities((prev) => ({ ...prev, [item.id]: e.target.value }))
-                              }
-                            />
-                            <button
-                              type="button"
-                              className="stepper-btn plus"
-                              onClick={() => {
-                                const cur = Number(qty || 0)
-                                setQuantities((prev) => ({ ...prev, [item.id]: String(Number((cur + 1).toFixed(2))) }))
-                              }}
-                            >
-                              +
-                            </button>
-                          </div>
-                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{item.unit}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <button
-                          className="btn btn-outline"
-                          style={{
-                            minHeight: 32,
-                            fontSize: 12,
-                            background: item.checkPolicy === 'Count due' ? 'var(--amber-bg)' : undefined,
-                            color: item.checkPolicy === 'Count due' ? 'var(--amber-text)' : undefined,
-                            borderColor: item.checkPolicy === 'Count due' ? 'var(--amber-border)' : undefined,
-                          }}
-                          onClick={() => openCheckDrawer(item)}
-                        >
-                          Check
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <span>
-              <strong>Par / On the way:</strong> Par = target stock norm for the branch · On way = qty already ordered & in transit (PO).
-            </span>
-            {filteredItems.length > showMoreCount && (
-              <button className="btn btn-outline" style={{ minHeight: 34, fontSize: 12.5 }} onClick={() => setShowMoreCount((n) => n + 100)}>
-                Show more ({filteredItems.length - showMoreCount} remaining)
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div>
-          <div className="photo-grid">
-            {visibleItems.map((item) => {
-              const cairoPhoto = getBranchCairoPhoto(item.id, activeBranch)
-              return (
-                <div key={item.id} className="photo-card">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    {cairoPhoto ? (
-                      <img
-                        src={cairoPhoto}
-                        alt={item.name}
-                        style={{ width: 52, height: 52, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }}
-                      />
-                    ) : (
-                      <span style={{ fontSize: 32, lineHeight: 1 }}>{item.emoji}</span>
+              {/* Column 1: Empty Autocomplete Item Input + Dropdown */}
+              <div>
+                <div className="per-cell-label">Item Name</div>
+                <div className="combo-wrap">
+                  <div className="combo-input-row">
+                    <input
+                      type="text"
+                      placeholder={`Type or pick item #${idx + 1} from ${catalogItems.length} catalog items...`}
+                      value={row.name}
+                      onFocus={() => setOpenComboIdx(idx)}
+                      onBlur={() => setTimeout(() => setOpenComboIdx((cur) => (cur === idx ? null : cur)), 180)}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        const exact = catalogItems.find((s) => s.name.toLowerCase() === val.trim().toLowerCase())
+                        setRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx
+                              ? exact
+                                ? {
+                                    ...r,
+                                    itemId: exact.id,
+                                    name: val,
+                                    spec: exact.spec,
+                                    category: exact.category,
+                                    unit: exact.unit,
+                                    emoji: exact.emoji,
+                                    photo: exact.photo,
+                                    inStock: exact.stock,
+                                    unitPrice: exact.lastPaid > 0 ? String(exact.lastPaid) : r.unitPrice,
+                                    defaultSupplier: exact.defaultSupplier,
+                                  }
+                                : { ...r, itemId: null, name: val, inStock: null, photo: null }
+                              : r
+                          )
+                        )
+                        setOpenComboIdx(idx)
+                      }}
+                    />
+                    {canEditCatalog && row.itemId && (
+                      <button
+                        type="button"
+                        className="combo-toggle-btn"
+                        style={{ borderInlineStart: '1px solid #dfe6dc' }}
+                        title="Rename this item"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setRenameTarget({ id: row.itemId, name: row.name, spec: row.spec })
+                          setRenameName(row.name)
+                          setRenameSpec(row.spec || '')
+                        }}
+                      >
+                        <Edit3 size={13} />
+                      </button>
                     )}
-                    <span className={`pill ${item.wasOrdered ? 'pill-green' : 'pill-gray'}`} style={{ fontSize: 11 }}>
-                      {item.wasOrdered ? 'Ordered before' : 'In Poster'}
-                    </span>
+                    <button
+                      type="button"
+                      className="combo-toggle-btn"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setOpenComboIdx((cur) => (cur === idx ? null : idx))}
+                      aria-label="Open catalog dropdown"
+                    >
+                      ▾
+                    </button>
                   </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 14.5, wordBreak: 'break-word' }}>
-                      {lang === 'ar' ? item.nameAr : item.name}
+
+                  {openComboIdx === idx && (
+                    <div className="combo-menu">
+                      {dropdownMatches.length === 0 ? (
+                        <div className="combo-option" style={{ color: '#526359', cursor: 'default' }}>
+                          <span>No matching item in {branchObj.name} catalog for this role.</span>
+                        </div>
+                      ) : (
+                        dropdownMatches.map((item) => (
+                          <div
+                            key={item.id}
+                            className="combo-option"
+                            onMouseDown={(e) => {
+                              e.preventDefault()
+                              selectCatalogItemForRow(idx, item)
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                              {item.photo ? (
+                                <img
+                                  src={item.photo}
+                                  alt={item.name}
+                                  style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
+                                />
+                              ) : (
+                                <span style={{ fontSize: 18, flexShrink: 0 }}>{item.emoji}</span>
+                              )}
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {lang === 'ar' ? item.nameAr : item.name}
+                                </div>
+                                <div style={{ fontSize: 11, color: '#526359' }}>{item.category}</div>
+                              </div>
+                            </div>
+                            <div style={{ textAlign: 'end', flexShrink: 0, fontSize: 11.5, color: '#526359' }}>
+                              <div>
+                                Stock: <strong style={{ color: 'var(--sidebar-bg)' }}>{item.stock} {item.unit}</strong>
+                              </div>
+                              {canSeePrices && item.lastPaid > 0 && (
+                                <div>EGP {item.lastPaid}/{item.unit}</div>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{item.spec}</div>
-                  </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                    Stock: <strong>{item.stock} {item.unit}</strong> · Par {item.target} · On way {item.incoming}
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 'auto', width: '100%', minWidth: 0 }}>
+                  )}
+                </div>
+                {row.spec && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>{row.spec}</div>
+                )}
+              </div>
+
+              {/* Column 2: Photo Thumbnail */}
+              <div>
+                <div className="per-cell-label">Photo</div>
+                {row.photo ? (
+                  <img
+                    src={row.photo}
+                    alt={row.name}
+                    className="per-photo-thumb"
+                    onClick={() => setZoomPhoto({ name: row.name, src: row.photo })}
+                    title="Click to enlarge"
+                  />
+                ) : (
+                  <div className="per-photo-placeholder">{row.name ? row.emoji : '📷'}</div>
+                )}
+              </div>
+
+              {/* Column 3: In Stock */}
+              <div>
+                <div className="per-cell-label">In Stock Now</div>
+                <span className="per-stock-badge">
+                  {row.inStock !== null ? `${row.inStock} ${row.unit}` : '—'}
+                </span>
+              </div>
+
+              {/* Column 4 & 5: Price (if allowed) & Order Qty */}
+              <div className="per-pair-row">
+                {canSeePrices && (
+                  <div>
+                    <div className="per-cell-label">Price / {row.unit}</div>
                     <input
                       type="number"
                       min="0"
                       step="any"
-                      className="input"
-                      style={{ flex: 1, minWidth: 0, width: '100%' }}
-                      placeholder={`Qty (${item.unit})`}
-                      value={quantities[item.id] ?? ''}
-                      onChange={(e) => setQuantities((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                      className="per-price-input"
+                      placeholder="EGP 0.00"
+                      value={row.unitPrice}
+                      onChange={(e) =>
+                        setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))
+                      }
                     />
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      style={{ flexShrink: 0, padding: '0 12px', minHeight: 38 }}
-                      onClick={() => openCheckDrawer(item)}
-                    >
-                      Check
-                    </button>
+                  </div>
+                )}
+
+                <div>
+                  <div className="per-cell-label">Order Qty ({row.unit})</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <div className="stepper-box" style={{ flex: 1 }}>
+                      <button
+                        type="button"
+                        className="stepper-btn"
+                        onClick={() => {
+                          const cur = Number(row.qty || 0)
+                          const next = Math.max(0, Number((cur - 1).toFixed(2)))
+                          setRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, qty: next === 0 ? '' : String(next) } : r))
+                          )
+                        }}
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className="stepper-val"
+                        placeholder="0"
+                        value={row.qty}
+                        onChange={(e) =>
+                          setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="stepper-btn plus"
+                        onClick={() => {
+                          const cur = Number(row.qty || 0)
+                          setRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, qty: String(Number((cur + 1).toFixed(2))) } : r))
+                          )
+                        }}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{row.unit}</span>
                   </div>
                 </div>
-              )
-            })}
-          </div>
-          {filteredItems.length > showMoreCount && (
-            <div style={{ textAlign: 'center', marginTop: 14 }}>
-              <button className="btn btn-outline" onClick={() => setShowMoreCount((n) => n + 100)}>
-                Show more ({filteredItems.length - showMoreCount} remaining)
-              </button>
+              </div>
+
+              {/* Column 6: Line Total (if canSeePrices) */}
+              {canSeePrices && (
+                <div>
+                  <div className="per-cell-label">Line Total</div>
+                  <strong style={{ fontSize: 13.5, color: 'var(--sidebar-bg)', whiteSpace: 'nowrap' }}>
+                    {lineTotal > 0 ? `EGP ${lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                  </strong>
+                </div>
+              )}
+
+              {/* Column 7: Remove button */}
+              <div className="per-remove-desktop-cell">
+                {rows.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ minHeight: 34, padding: '0 8px' }}
+                    onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}
+                    title="Remove row"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </div>
             </div>
-          )}
+          )
+        })}
+      </div>
+
+      {/* ADD ROW + TOTAL SUMMARY + SUBMIT */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, flexWrap: 'wrap', gap: 10 }}>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
+        >
+          <PlusCircle size={16} /> + Add Another Item
+        </button>
+
+        {validOrderLines.length > 0 && (
+          <span className="pill pill-green" style={{ fontSize: 13 }}>
+            Ready: {validOrderLines.length} item(s)
+          </span>
+        )}
+      </div>
+
+      {canSeePrices && validOrderLines.length > 0 && (
+        <div className="per-total-bar">
+          <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--sidebar-bg)' }}>
+            Total Order Cost (Price × Qty):
+          </span>
+          <strong style={{ fontSize: 18, color: 'var(--sidebar-bg)' }}>
+            EGP {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </strong>
         </div>
       )}
 
-      {/* Sticky Bottom Bar */}
-      <div className="sticky-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <ShoppingCart size={20} />
-          <strong>{selectedLines.length} items selected</strong>
-          {canSeePrices && selectedLines.length > 0 && (
-            <span style={{ opacity: 0.85, fontSize: 13 }}>
-              · Est. EGP {selectedLines.reduce((acc, l) => acc + (l.lastPaid || 0) * l.qty, 0).toLocaleString()}
-            </span>
-          )}
+      <div className="notice notice-amber" style={{ marginTop: 14, justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <AlertTriangle size={16} />
+          <span>
+            {lang === 'ar'
+              ? 'يُرسل الطلب مباشرة إلى محمد نعمان للموافقة والإرسال للمورد عبر واتساب.'
+              : 'Request is sent directly to Mohamed Noman for approval and WhatsApp order to the supplier.'}
+          </span>
         </div>
         <button
-          className="btn btn-outline"
-          style={{ background: '#fff', color: 'var(--primary)', borderColor: '#fff' }}
-          disabled={selectedLines.length === 0}
-          onClick={() => setShowBasket(true)}
+          type="button"
+          className="btn btn-primary btn-lg"
+          disabled={validOrderLines.length === 0}
+          onClick={handleSubmitOrder}
         >
-          {t.reviewRequest} →
+          <Send size={16} /> Send Request to Mohamed Noman ({validOrderLines.length})
         </button>
       </div>
 
-      {/* Inline Targeted Stock Check Drawer */}
-      {checkItem && (
-        <div className="drawer-backdrop" onClick={() => setCheckItem(null)}>
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: 19 }}>Check {checkItem.name}</h2>
-              <button className="btn btn-outline" style={{ minHeight: 34, padding: '0 8px' }} onClick={() => setCheckItem(null)}>
-                <X size={18} />
-              </button>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div className="item-thumb" style={{ width: 52, height: 52, fontSize: 28 }}>{checkItem.emoji}</div>
-              <div>
-                <div style={{ fontWeight: 700 }}>{checkItem.name}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Per {checkItem.unit} · {branchObj.name}</div>
-              </div>
-            </div>
-
-            <div className="grid-equal-2">
-              <div className="card" style={{ background: 'var(--bg-subtle)' }}>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Poster stock</div>
-                <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>{checkItem.stock} {checkItem.unit}</div>
-              </div>
-              <div className="card">
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Counted physically</div>
-                <input
-                  type="number"
-                  step="any"
-                  className="input"
-                  style={{ width: '100%', fontWeight: 700, fontSize: 18 }}
-                  value={countedInput}
-                  onChange={(e) => setCountedInput(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {checkDiff !== 0 && (
-              <div className="notice notice-amber">
-                <AlertTriangle size={18} />
-                <div>
-                  <strong>Difference: {checkDiff > 0 ? `+${checkDiff}` : checkDiff} {checkItem.unit}</strong>
-                  <div style={{ fontSize: 12 }}>Creates discrepancy task assigned to Restaurant Manager.</div>
-                </div>
-              </div>
-            )}
-
-            <div className="card" style={{ background: 'var(--bg-subtle)' }}>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>Suggested Order Math</div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                <span>Par level (target stock through {neededBy}):</span>
-                <strong>{checkItem.target} {checkItem.unit}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 8 }}>
-                <span>On the way (incoming POs):</span>
-                <strong>{checkItem.incoming} {checkItem.unit}</strong>
-              </div>
-              <div className="notice notice-green" style={{ justifyContent: 'space-between', fontWeight: 700 }}>
-                <span>Suggested order qty:</span>
-                <span>{planningQty} {checkItem.unit}</span>
-              </div>
-            </div>
-
-            <button
-              className="btn btn-primary btn-lg"
-              onClick={() => {
-                onSaveStockCheck({
-                  branchId: activeBranch,
-                  item: checkItem,
-                  countedQty: Number(countedInput || 0),
-                  diff: checkDiff,
-                })
-                setQuantities((prev) => ({ ...prev, [checkItem.id]: String(planningQty) }))
-                setCheckItem(null)
-              }}
-            >
-              <CheckCircle2 size={18} /> Save count & apply {planningQty} {checkItem.unit}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Basket / Review PR Modal */}
-      {showBasket && (
-        <div className="modal-backdrop" onClick={() => setShowBasket(false)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <h2 style={{ margin: 0 }}>Review daily order for Mohamed Noman</h2>
-              <button className="btn btn-outline" style={{ minHeight: 34, padding: '0 8px' }} onClick={() => setShowBasket(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <div className="stepper">
-              <div className="step-node done"><div className="step-circle">✓</div><span>Request</span></div>
-              <div className="step-node"><div className="step-circle">2</div><span>Mohamed Noman</span></div>
-              <div className="step-node"><div className="step-circle">3</div><span>WhatsApp Supplier</span></div>
-              <div className="step-node"><div className="step-circle">4</div><span>Chef Check</span></div>
-            </div>
-
-            <div className="table-wrap" style={{ marginBottom: 14 }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Poster Item</th>
-                    <th>Qty</th>
-                    {canSeePrices && <th>Ref price</th>}
-                    {canSeePrices && <th>Est. total</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedLines.map((l) => (
-                    <tr key={l.id}>
-                      <td><strong>{l.emoji} {l.name}</strong></td>
-                      <td>{l.qty} {l.unit}</td>
-                      {canSeePrices && <td>{l.lastPaid ? `EGP ${l.lastPaid}` : 'N/A'}</td>}
-                      {canSeePrices && <td><strong>EGP {((l.lastPaid || 0) * l.qty).toLocaleString()}</strong></td>}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="grid-equal-2" style={{ marginBottom: 14 }}>
-              <div>
-                <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Priority</label>
-                <select className="input" style={{ width: '100%' }} value={priority} onChange={(e) => setPriority(e.target.value)}>
-                  <option value="Normal">Normal</option>
-                  <option value="Urgent">Urgent</option>
-                </select>
-              </div>
-              <div>
-                <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>Reason</label>
-                <input className="input" style={{ width: '100%' }} value={reason} onChange={(e) => setReason(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="notice notice-amber" style={{ marginBottom: 14 }}>
-              <AlertTriangle size={16} />
-              <span>
-                {lang === 'ar'
-                  ? 'يُرسل الطلب اليومي مباشرة إلى محمد نعمان للموافقة والإرسال للمورد عبر واتساب.'
-                  : 'Daily request is sent directly to Mohamed Noman for approval and WhatsApp dispatch to the supplier.'}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button className="btn btn-outline" onClick={() => setShowBasket(false)}>Back</button>
-              <button className="btn btn-primary" onClick={handleSubmitBasket}>
-                {lang === 'ar' ? 'إرسال الطلب إلى محمد نعمان' : 'Send Request to Mohamed Noman'}
-              </button>
+      {/* Photo Zoom Modal */}
+      {zoomPhoto && (
+        <div className="modal-backdrop" onClick={() => setZoomPhoto(null)}>
+          <div className="modal-box" style={{ maxWidth: 420, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ marginTop: 0 }}>{zoomPhoto.name}</h3>
+            <img src={zoomPhoto.src} alt={zoomPhoto.name} style={{ width: '100%', maxHeight: 340, objectFit: 'contain', borderRadius: 10 }} />
+            <div style={{ marginTop: 12 }}>
+              <button className="btn btn-outline" onClick={() => setZoomPhoto(null)}>Close</button>
             </div>
           </div>
         </div>
@@ -980,27 +696,13 @@ export default function NewRequestView({
         <div className="modal-backdrop" onClick={() => setRenameTarget(null)}>
           <div className="modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0, fontSize: 18 }}>✏️ Rename Item</h2>
-            <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Current: <strong>{renameTarget.name}</strong>
-            </p>
             <div style={{ marginBottom: 12 }}>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>New Name *:</label>
-              <input
-                className="input"
-                style={{ width: '100%' }}
-                value={renameName}
-                onChange={(e) => setRenameName(e.target.value)}
-                autoFocus
-              />
+              <input className="input" style={{ width: '100%' }} value={renameName} onChange={(e) => setRenameName(e.target.value)} autoFocus />
             </div>
             <div style={{ marginBottom: 14 }}>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Description / Spec:</label>
-              <input
-                className="input"
-                style={{ width: '100%' }}
-                value={renameSpec}
-                onChange={(e) => setRenameSpec(e.target.value)}
-              />
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Spec:</label>
+              <input className="input" style={{ width: '100%' }} value={renameSpec} onChange={(e) => setRenameSpec(e.target.value)} />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn btn-outline" onClick={() => setRenameTarget(null)}>Cancel</button>
@@ -1009,9 +711,10 @@ export default function NewRequestView({
                 className="btn btn-primary"
                 disabled={!renameName.trim()}
                 onClick={() => {
-                  if (onRenameItem) {
-                    onRenameItem({ itemId: renameTarget.id, newName: renameName.trim(), newSpec: renameSpec.trim() })
-                  }
+                  if (onRenameItem) onRenameItem({ itemId: renameTarget.id, newName: renameName.trim(), newSpec: renameSpec.trim() })
+                  setRows((prev) =>
+                    prev.map((r) => (r.itemId === renameTarget.id ? { ...r, name: renameName.trim(), spec: renameSpec.trim() } : r))
+                  )
                   setRenameTarget(null)
                 }}
               >
@@ -1022,7 +725,7 @@ export default function NewRequestView({
         </div>
       )}
 
-      {/* Add New Orderable Item Modal */}
+      {/* Add New Item Modal */}
       {showAddOrderItem && (
         <div className="modal-backdrop" onClick={() => setShowAddOrderItem(false)}>
           <div className="modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
@@ -1042,7 +745,7 @@ export default function NewRequestView({
               <div>
                 <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Category:</label>
                 <select className="input" style={{ width: '100%' }} value={newOrderItemCat} onChange={(e) => setNewOrderItemCat(e.target.value)}>
-                  <option value="Packaging & Cleaning">Packaging & Cleaning</option>
+                  <option value="Packaging & Cleaning">Packaging &amp; Cleaning</option>
                   <option value="Non-food">Non-Food &amp; Equipment</option>
                   <option value="Drinks">Drinks</option>
                   <option value="Food">Food</option>
@@ -1078,11 +781,10 @@ export default function NewRequestView({
                       addedDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'),
                     })
                   }
-                  setSearch(newOrderItemName.trim())
                   setShowAddOrderItem(false)
                 }}
               >
-                <PlusCircle size={15} /> Add Item
+                <CheckCircle2 size={15} /> Add Item
               </button>
             </div>
           </div>

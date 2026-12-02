@@ -56,8 +56,9 @@ export default function NewRequestView({
   const [newOrderItemCat, setNewOrderItemCat] = useState('Packaging & Cleaning')
 
   const [viewMode, setViewMode] = useState('quick') // quick | photo
-  // Collapsed by default so Chef/Bartender focuses straight on Search!
-  const [browseFilter, setBrowseFilter] = useState(null) // null | 'ordered' | 'Food' | 'Drinks' | 'Packaging & Cleaning' | 'all'
+  // Collapsed by default so Chef/Bartender/Manager focuses straight on Search!
+  const [browseFilter, setBrowseFilter] = useState(null) // null | 'ordered' | 'Food' | 'Drinks' | 'Packaging & Cleaning' | 'Non-Food Supplies' | 'all'
+  const [includeManagerFood, setIncludeManagerFood] = useState(false)
   const [search, setSearch] = useState('')
   const [showMoreCount, setShowMoreCount] = useState(80)
   const [neededBy, setNeededBy] = useState('2026-11-21')
@@ -70,6 +71,7 @@ export default function NewRequestView({
 
   useEffect(() => {
     setBrowseFilter(null)
+    setIncludeManagerFood(false)
     setSearch('')
     setShowMoreCount(80)
   }, [role.id, activeBranch])
@@ -101,100 +103,139 @@ export default function NewRequestView({
     return map
   }, [state.pos, activeBranch])
 
-  // Role-based category restriction: Chef -> Food only, Bartender -> Drinks only, Restaurant Manager / Owner -> All
+  // Role-based category restriction:
+  // Chef -> Food only | Bartender -> Drinks only | Restaurant Manager -> Non-food / Packaging / Equipment / Drinks first (Food optional override) | Owner -> All (Non-food first)
   const allowedCategories = useMemo(() => {
     if (role.id === 'chef') return ['Food']
     if (role.id === 'bartender') return ['Drinks']
-    return ['Food', 'Drinks', 'Packaging & Cleaning']
-  }, [role.id])
+    if (role.id === 'manager') {
+      return includeManagerFood
+        ? ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
+        : ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks']
+    }
+    return ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
+  }, [role.id, includeManagerFood])
 
-  // FULL Poster POS catalog (only items that exist in Poster or were ordered there)
+  // FULL Poster POS catalog + Non-Food Supplies/Equipment for Manager/Owner
   const fullPosterCatalog = useMemo(() => {
     const rawItems = posterBranchData?.items || []
     const defaultSup = posterBranchData?.suppliers?.[0]?.name || 'Approved Supplier'
-    return rawItems
-      .map((it) => {
-        const classified = classifyPosterItem(it.name)
-        const pCatLow = (it.poster_category || '').toLowerCase()
-        let uiCat =
-          classified.cat === 'Consumables'
-            ? 'Packaging & Cleaning'
-            : classified.cat === 'Drinks'
-            ? 'Drinks'
-            : 'Food'
-        if (uiCat === 'Food') {
-          if (/(clean|pack|dispos|hygiene|takeaway|paper|detergent|supplies)/.test(pCatLow)) {
-            uiCat = 'Packaging & Cleaning'
-          } else if (/(alcohol|beer|wine|beverage|drink|soft|coffee|tea|juice|syrup)/.test(pCatLow)) {
-            uiCat = 'Drinks'
-          }
+    const nonFoodSupplies = CURATED_CATALOG.filter((c) => c.category === 'Non-food').map((c) => {
+      const ov = state.itemOverrides?.[c.id]
+      return {
+        id: c.id,
+        posterId: c.posterId || c.id,
+        name: ov?.name || c.name,
+        nameAr: ov?.name || c.nameAr || c.name,
+        spec: ov?.spec || `${c.subType || 'Non-Food'} · ${c.spec}`,
+        category: 'Non-Food Supplies',
+        posterCategory: c.subType || 'Non-Food Supplies',
+        unit: c.unit || 'pcs',
+        emoji: c.emoji || '🧰',
+        stock: Number(state.inventoryRecords?.[activeBranch]?.[c.id]?.initialQty ?? c.posterStock?.[activeBranch] ?? 0),
+        target: c.targetCoverage?.[activeBranch] ?? 10,
+        incoming: incomingByItemName[(ov?.name || c.name).toLowerCase()] ?? (c.incomingQty?.[activeBranch] ?? 0),
+        wasOrdered: true,
+        lastSupplyDate: c.lastPaidDate || '',
+        lastPaid: c.lastPaidPoster || null,
+        ceiling: c.approvedCeiling || null,
+        checkPolicy: c.checkPolicy || 'Optional',
+        defaultSupplier: c.defaultSupplier || defaultSup,
+      }
+    })
+
+    const posterMapped = rawItems.map((it) => {
+      const classified = classifyPosterItem(it.name)
+      const pCatLow = (it.poster_category || '').toLowerCase()
+      let uiCat =
+        classified.cat === 'Consumables'
+          ? 'Packaging & Cleaning'
+          : classified.cat === 'Drinks'
+          ? 'Drinks'
+          : 'Food'
+      if (uiCat === 'Food') {
+        if (/(clean|pack|dispos|hygiene|takeaway|paper|detergent|supplies)/.test(pCatLow)) {
+          uiCat = 'Packaging & Cleaning'
+        } else if (/(alcohol|beer|wine|beverage|drink|soft|coffee|tea|juice|syrup)/.test(pCatLow)) {
+          uiCat = 'Drinks'
         }
-        const parTarget = it.min_limit > 0 ? it.min_limit : Math.max(5, Math.ceil((it.poster_stock || 0) + 5))
-        const incoming = incomingByItemName[it.name.toLowerCase()] || 0
-        const curatedMatch = CURATED_CATALOG.find(
-          (c) => (c.posterId && c.posterId === it.poster_id) || c.name.toLowerCase() === it.name.toLowerCase()
-        )
-        const itemId = `POS-${activeBranch}-${it.poster_id}`
-        const ov = state.itemOverrides?.[itemId] || state.itemOverrides?.[`POSTER-${it.poster_id}`]
+      }
+      const parTarget = it.min_limit > 0 ? it.min_limit : Math.max(5, Math.ceil((it.poster_stock || 0) + 5))
+      const incoming = incomingByItemName[it.name.toLowerCase()] || 0
+      const curatedMatch = CURATED_CATALOG.find(
+        (c) => (c.posterId && c.posterId === it.poster_id) || c.name.toLowerCase() === it.name.toLowerCase()
+      )
+      const itemId = `POS-${activeBranch}-${it.poster_id}`
+      const ov = state.itemOverrides?.[itemId] || state.itemOverrides?.[`POSTER-${it.poster_id}`]
+      return {
+        id: itemId,
+        posterId: it.poster_id,
+        name: ov?.name || it.name,
+        nameAr: ov?.name || curatedMatch?.nameAr || it.name,
+        spec: ov?.spec || [
+          it.poster_category ? it.poster_category : classified.foodSub,
+          `Poster #${it.poster_id}`,
+          it.was_ordered ? `Ordered ${it.last_supply_date || 'previously'}` : 'In Poster catalog',
+        ].join(' · '),
+        category: uiCat,
+        posterCategory: it.poster_category || '',
+        unit: it.unit || 'pcs',
+        emoji: getPosterEmoji(
+          uiCat === 'Packaging & Cleaning' ? 'Consumables' : uiCat,
+          classified.foodSub,
+          it.poster_id,
+          it.name
+        ),
+        stock: Number(it.poster_stock || 0),
+        target: parTarget,
+        incoming,
+        wasOrdered: Boolean(it.was_ordered),
+        lastSupplyDate: it.last_supply_date || '',
+        lastPaid: it.prime_cost > 0 ? it.prime_cost : null,
+        ceiling: it.prime_cost > 0 ? Math.round(it.prime_cost * 1.05) : null,
+        checkPolicy: it.min_limit > 0 && it.poster_stock <= it.min_limit ? 'Count due' : 'Optional',
+        defaultSupplier: it.last_supplier || defaultSup,
+      }
+    })
+
+    const customMapped = (state.customItems || [])
+      .filter((c) => c.branchId === activeBranch || c.branchId === 'all')
+      .map((c) => {
+        const ov = state.itemOverrides?.[c.id]
+        const mappedCat =
+          c.category === 'Food'
+            ? 'Food'
+            : c.category === 'Drinks'
+            ? 'Drinks'
+            : c.category === 'Non-food'
+            ? 'Non-Food Supplies'
+            : 'Packaging & Cleaning'
         return {
-          id: itemId,
-          posterId: it.poster_id,
-          name: ov?.name || it.name,
-          nameAr: ov?.name || curatedMatch?.nameAr || it.name,
-          spec: ov?.spec || [
-            it.poster_category ? it.poster_category : classified.foodSub,
-            `Poster #${it.poster_id}`,
-            it.was_ordered ? `Ordered ${it.last_supply_date || 'previously'}` : 'In Poster catalog',
-          ].join(' · '),
-          category: uiCat,
-          posterCategory: it.poster_category || '',
-          unit: it.unit || 'pcs',
-          emoji: getPosterEmoji(
-            uiCat === 'Packaging & Cleaning' ? 'Consumables' : uiCat,
-            classified.foodSub,
-            it.poster_id,
-            it.name
-          ),
-          stock: Number(it.poster_stock || 0),
-          target: parTarget,
-          incoming,
-          wasOrdered: Boolean(it.was_ordered),
-          lastSupplyDate: it.last_supply_date || '',
-          lastPaid: it.prime_cost > 0 ? it.prime_cost : null,
-          ceiling: it.prime_cost > 0 ? Math.round(it.prime_cost * 1.05) : null,
-          checkPolicy: it.min_limit > 0 && it.poster_stock <= it.min_limit ? 'Count due' : 'Optional',
-          defaultSupplier: it.last_supplier || defaultSup,
+          id: c.id,
+          posterId: c.id,
+          name: ov?.name || c.name,
+          nameAr: ov?.name || c.name,
+          spec: ov?.spec || c.spec || 'Added item',
+          category: mappedCat,
+          posterCategory: c.subType || mappedCat,
+          unit: c.unit || 'pcs',
+          emoji: c.emoji || '📦',
+          stock: Number(state.inventoryRecords?.[activeBranch]?.[c.id]?.initialQty ?? c.initialQty ?? 0),
+          target: 10,
+          incoming: incomingByItemName[(ov?.name || c.name).toLowerCase()] || 0,
+          wasOrdered: false,
+          lastSupplyDate: '',
+          lastPaid: null,
+          ceiling: null,
+          checkPolicy: 'Optional',
+          defaultSupplier: defaultSup,
         }
       })
-      .concat(
-        (state.customItems || [])
-          .filter((c) => c.branchId === activeBranch || c.branchId === 'all')
-          .map((c) => {
-            const ov = state.itemOverrides?.[c.id]
-            const mappedCat = c.category === 'Food' ? 'Food' : c.category === 'Drinks' ? 'Drinks' : 'Packaging & Cleaning'
-            return {
-              id: c.id,
-              posterId: c.id,
-              name: ov?.name || c.name,
-              nameAr: ov?.name || c.name,
-              spec: ov?.spec || c.spec || 'Added item',
-              category: mappedCat,
-              posterCategory: c.subType || mappedCat,
-              unit: c.unit || 'pcs',
-              emoji: c.emoji || '📦',
-              stock: Number(state.inventoryRecords?.[activeBranch]?.[c.id]?.initialQty ?? c.initialQty ?? 0),
-              target: 10,
-              incoming: incomingByItemName[(ov?.name || c.name).toLowerCase()] || 0,
-              wasOrdered: false,
-              lastSupplyDate: '',
-              lastPaid: null,
-              ceiling: null,
-              checkPolicy: 'Optional',
-              defaultSupplier: defaultSup,
-            }
-          })
-      )
+
+    const catOrder = { 'Packaging & Cleaning': 0, 'Non-Food Supplies': 1, Drinks: 2, Food: 3 }
+    return [...customMapped, ...nonFoodSupplies, ...posterMapped]
       .filter((it) => allowedCategories.includes(it.category))
+      .sort((a, b) => (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9))
   }, [posterBranchData, activeBranch, incomingByItemName, allowedCategories, state.itemOverrides, state.customItems, state.inventoryRecords])
 
   const counts = useMemo(() => {
@@ -204,6 +245,7 @@ export default function NewRequestView({
       Food: fullPosterCatalog.filter((x) => x.category === 'Food').length,
       Drinks: fullPosterCatalog.filter((x) => x.category === 'Drinks').length,
       'Packaging & Cleaning': fullPosterCatalog.filter((x) => x.category === 'Packaging & Cleaning').length,
+      'Non-Food Supplies': fullPosterCatalog.filter((x) => x.category === 'Non-Food Supplies').length,
     }
   }, [fullPosterCatalog])
 
@@ -355,8 +397,12 @@ export default function NewRequestView({
             className="order-search-input"
             placeholder={
               lang === 'ar'
-                ? 'اكتب اسم الصنف أو كود بوستر (مثل: دجاج، طماطم، علب فوم...)'
-                : `Search ${fullPosterCatalog.length} Poster items by name, supplier or ID (e.g. Chicken, Tomato, Foam, Cup, Sauce)...`
+                ? 'اكتب اسم الصنف أو كود بوستر...'
+                : role.id === 'chef'
+                ? `Search ${fullPosterCatalog.length} Food items from Poster (e.g. Chicken, Tomato, Beef, Sauce)...`
+                : role.id === 'bartender'
+                ? `Search ${fullPosterCatalog.length} Drinks & Bar items from Poster (e.g. Cola, Syrup, Espresso, Tonic)...`
+                : `Search ${fullPosterCatalog.length} Packaging, Cleaning, Tableware, Equipment & Drinks first...`
             }
             value={search}
             onChange={(e) => {
@@ -380,12 +426,15 @@ export default function NewRequestView({
         {/* Filter / Expand Chips (List stays collapsed until Search or Chip click) */}
         <div className="chip-row" style={{ marginTop: 12 }}>
           {[
-            ['ordered', `Recently Ordered (${counts.ordered})`],
             ...(allowedCategories.includes('Packaging & Cleaning')
               ? [['Packaging & Cleaning', `Packaging & Cleaning (${counts['Packaging & Cleaning']})`]]
               : []),
-            ...(allowedCategories.includes('Food') ? [['Food', `Food (${counts.Food})`]] : []),
+            ...(allowedCategories.includes('Non-Food Supplies')
+              ? [['Non-Food Supplies', `Non-Food & Equipment (${counts['Non-Food Supplies']})`]]
+              : []),
             ...(allowedCategories.includes('Drinks') ? [['Drinks', `Drinks (${counts.Drinks})`]] : []),
+            ...(allowedCategories.includes('Food') ? [['Food', `Food (${counts.Food})`]] : []),
+            ['ordered', `Recently Ordered (${counts.ordered})`],
           ].map(([k, label]) => (
             <button
               key={k}
@@ -413,12 +462,24 @@ export default function NewRequestView({
               <><ChevronDown size={14} style={{ verticalAlign: 'middle', marginInlineEnd: 4 }} /> Expand All ({counts.all})</>
             )}
           </button>
+          {role.id === 'manager' && (
+            <button
+              type="button"
+              className={`chip-btn ${includeManagerFood ? 'active' : ''}`}
+              onClick={() => setIncludeManagerFood((v) => !v)}
+              title="Food is normally ordered by Chef; enable only if Manager needs to place an urgent Food order"
+            >
+              {includeManagerFood ? '✓ Food Included (Chef Override)' : '+ Include Food (Emergency)'}
+            </button>
+          )}
         </div>
-        {(role.id === 'chef' || role.id === 'bartender') && (
+        {(role.id === 'chef' || role.id === 'bartender' || role.id === 'manager') && (
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10 }}>
             {role.id === 'chef'
-              ? '🔒 Chef ordering scope: Food items only (Drinks → Bartender · Packaging, Cleaning & Supplies → Restaurant Manager).'
-              : '🔒 Bartender ordering scope: Drinks & Bar beverages only (Food → Chef · Packaging, Cleaning & Supplies → Restaurant Manager).'}
+              ? '🔒 Chef ordering scope: Food items only (Drinks → Bartender · Packaging, Cleaning & Non-Food → Restaurant Manager).'
+              : role.id === 'bartender'
+              ? '🔒 Bartender ordering scope: Drinks & Bar beverages only (Food → Chef · Packaging, Cleaning & Non-Food → Restaurant Manager).'
+              : '👔 Restaurant Manager scope: All non-food items first (Packaging, Cleaning, Tableware, Glassware, Equipment, Uniforms & Bar Supplies). Food stays with Chef.'}
           </div>
         )}
       </div>
@@ -980,8 +1041,9 @@ export default function NewRequestView({
                 <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Category:</label>
                 <select className="input" style={{ width: '100%' }} value={newOrderItemCat} onChange={(e) => setNewOrderItemCat(e.target.value)}>
                   <option value="Packaging & Cleaning">Packaging & Cleaning</option>
-                  <option value="Food">Food</option>
+                  <option value="Non-food">Non-Food &amp; Equipment</option>
                   <option value="Drinks">Drinks</option>
+                  <option value="Food">Food</option>
                 </select>
               </div>
               <div>
@@ -1008,7 +1070,7 @@ export default function NewRequestView({
                       name: newOrderItemName.trim(),
                       spec: `${newOrderItemCat} · Added manually`,
                       category: newOrderItemCat === 'Packaging & Cleaning' ? 'Consumables' : newOrderItemCat,
-                      subType: newOrderItemCat,
+                      subType: newOrderItemCat === 'Non-food' ? 'Tableware & Glassware' : newOrderItemCat,
                       unit: newOrderItemUnit,
                       initialQty: 0,
                       addedDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'),

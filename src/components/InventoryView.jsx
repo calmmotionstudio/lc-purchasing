@@ -64,6 +64,7 @@ export default function InventoryView({
   const [newAddedDate, setNewAddedDate] = useState(() =>
     new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1')
   )
+  const [newPhysicalChecked, setNewPhysicalChecked] = useState(false)
 
   const allInvCategories = [
     { id: 'Tableware & Glassware', label: isAr ? 'أطباق وكاسات وأدوات مائدة' : 'Tableware & Glassware', icon: '🍽️' },
@@ -916,12 +917,41 @@ export default function InventoryView({
               </div>
             </div>
 
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                marginBottom: 14,
+                borderRadius: 10,
+                border: `1.5px solid ${newPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+                background: newPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
+                cursor: 'pointer',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: newPhysicalChecked ? '#14532d' : 'var(--text-main)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={newPhysicalChecked}
+                onChange={(e) => setNewPhysicalChecked(e.target.checked)}
+                style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
+              />
+              <span>
+                {isAr
+                  ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                  : 'I checked physically on stock'}
+              </span>
+            </label>
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn btn-outline" onClick={() => setShowAddModal(false)}>Cancel</button>
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={!newName.trim()}
+                disabled={!newName.trim() || !newPhysicalChecked}
                 onClick={() => {
                   if (onAddCustomItem) {
                     onAddCustomItem({
@@ -933,9 +963,11 @@ export default function InventoryView({
                       unit: newUnit,
                       initialQty: Math.max(0, Number(newInitialQty || 0)),
                       addedDate: newAddedDate.trim() || CAIRO_ADDED_DATE,
+                      physicalChecked: true,
                     })
                   }
                   setInvCategory(newCategory)
+                  setNewPhysicalChecked(false)
                   setShowAddModal(false)
                 }}
               >

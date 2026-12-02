@@ -34,6 +34,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const [categoryTab, setCategoryTab] = useState(po?.category || allowedReceivingTabs[0]?.[0] || 'Food')
   const [broughtInput, setBroughtInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
   const [acceptedInput, setAcceptedInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
+  const [physicalChecked, setPhysicalChecked] = useState(false)
 
   useEffect(() => {
     if (!po) return
@@ -45,6 +46,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
     setChefNote('')
     setInvoicePhotoName('')
     setInvoicePhotoDataUrl('')
+    setPhysicalChecked(false)
   }, [po?.id])
   const [problemReason, setProblemReason] = useState('Damaged packaging')
   const [tempC, setTempC] = useState('4')
@@ -823,9 +825,36 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               <Database size={14} style={{ verticalAlign: 'middle', marginInlineEnd: 6 }} />
               Poster posting: <strong>{po.postingStatus}</strong>
             </div>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: `1.5px solid ${physicalChecked ? '#14532d' : 'var(--border)'}`,
+                background: physicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
+                cursor: 'pointer',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: physicalChecked ? '#14532d' : 'var(--text-main)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={physicalChecked}
+                onChange={(e) => setPhysicalChecked(e.target.checked)}
+                style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
+              />
+              <span>
+                {lang === 'ar'
+                  ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                  : 'I checked physically on stock'}
+              </span>
+            </label>
             <button
               className={`btn ${hasIssue ? 'btn-danger-outline' : 'btn-primary'} btn-lg`}
-              disabled={remainingBefore <= 0}
+              disabled={remainingBefore <= 0 || !physicalChecked}
               onClick={() => {
                 onConfirmReceipt(po.id, {
                   acceptedQty: acceptedNum,
@@ -839,9 +868,11 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                   chefNote,
                   invoicePhotoName,
                   invoicePhotoDataUrl,
+                  physicalChecked: true,
                   techAccepted: categoryTab === 'Equipment' ? techAccepted : true,
-                  receiptSummary: `DN ${deliveryNoteNo} · ${condition} (${tempC}°C) · Accepted ${acceptedNum} ${po.unit}`,
+                  receiptSummary: `DN ${deliveryNoteNo} · ${condition} (${tempC}°C) · Accepted ${acceptedNum} ${po.unit} · Physically checked on stock`,
                 })
+                setPhysicalChecked(false)
                 const nextPending = receivablePOs.find(
                   (p) => p.id !== po.id && p.receivedQty < p.orderedQty
                 )

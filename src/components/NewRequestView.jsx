@@ -83,6 +83,8 @@ export default function NewRequestView({
   const [newOrderItemName, setNewOrderItemName] = useState('')
   const [newOrderItemUnit, setNewOrderItemUnit] = useState('pcs')
   const [newOrderItemCat, setNewOrderItemCat] = useState('Packaging & Cleaning')
+  const [orderPhysicalChecked, setOrderPhysicalChecked] = useState(false)
+  const [newOrderPhysicalChecked, setNewOrderPhysicalChecked] = useState(false)
 
   const posterBranchData = state.posterSnapshot?.branches?.[activeBranch]
 
@@ -290,15 +292,17 @@ export default function NewRequestView({
   const grandTotal = validOrderLines.reduce((sum, l) => sum + l.lastPaid * l.qty, 0)
 
   const handleSubmitOrder = () => {
-    if (validOrderLines.length === 0) return
+    if (validOrderLines.length === 0 || !orderPhysicalChecked) return
     onSubmitPR({
       branchId: activeBranch,
       neededBy,
       priority,
       reason,
       lines: validOrderLines,
+      physicalChecked: true,
     })
     setRows([createEmptyRow()])
+    setOrderPhysicalChecked(false)
     onNavigate('my_requests')
   }
 
@@ -683,14 +687,43 @@ export default function NewRequestView({
               : 'Request is sent directly to Mohamed Noman for approval and WhatsApp order to the supplier.'}
           </span>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-lg"
-          disabled={validOrderLines.length === 0}
-          onClick={handleSubmitOrder}
-        >
-          <Send size={16} /> Send Request to Mohamed Noman ({validOrderLines.length})
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 12px',
+              borderRadius: 10,
+              border: `1.5px solid ${orderPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+              background: orderPhysicalChecked ? '#f0fdf4' : '#fff',
+              cursor: 'pointer',
+              fontSize: 13.5,
+              fontWeight: 700,
+              color: orderPhysicalChecked ? '#14532d' : 'var(--text-main)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={orderPhysicalChecked}
+              onChange={(e) => setOrderPhysicalChecked(e.target.checked)}
+              style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
+            />
+            <span>
+              {lang === 'ar'
+                ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                : 'I checked physically on stock'}
+            </span>
+          </label>
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            disabled={validOrderLines.length === 0 || !orderPhysicalChecked}
+            onClick={handleSubmitOrder}
+          >
+            <Send size={16} /> Send Request to Mohamed Noman ({validOrderLines.length})
+          </button>
+        </div>
       </div>
 
       {/* VISUAL PHOTO CATALOG (ALL CATEGORIES & ITEMS OPEN SO STAFF CAN PICK BY PHOTO) */}
@@ -972,12 +1005,40 @@ export default function NewRequestView({
                 </select>
               </div>
             </div>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                marginBottom: 14,
+                borderRadius: 10,
+                border: `1.5px solid ${newOrderPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+                background: newOrderPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
+                cursor: 'pointer',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: newOrderPhysicalChecked ? '#14532d' : 'var(--text-main)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={newOrderPhysicalChecked}
+                onChange={(e) => setNewOrderPhysicalChecked(e.target.checked)}
+                style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
+              />
+              <span>
+                {lang === 'ar'
+                  ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                  : 'I checked physically on stock'}
+              </span>
+            </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn btn-outline" onClick={() => setShowAddOrderItem(false)}>Cancel</button>
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={!newOrderItemName.trim()}
+                disabled={!newOrderItemName.trim() || !newOrderPhysicalChecked}
                 onClick={() => {
                   if (onAddCustomItem) {
                     onAddCustomItem({
@@ -989,8 +1050,10 @@ export default function NewRequestView({
                       unit: newOrderItemUnit,
                       initialQty: 0,
                       addedDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'),
+                      physicalChecked: true,
                     })
                   }
+                  setNewOrderPhysicalChecked(false)
                   setShowAddOrderItem(false)
                 }}
               >

@@ -1079,6 +1079,7 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
 
   const [staffItemId, setStaffItemId] = useState(branchCheckItems[0]?.id || '')
   const [staffCount, setStaffCount] = useState('0')
+  const [staffPhysicalChecked, setStaffPhysicalChecked] = useState(false)
 
   // ULTRA-SIMPLE MONOBANK-STYLE "CHECK STOCK" FOR RECIPIENTS (Chef / Bartender / Staff)
   if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender') {
@@ -1197,15 +1198,45 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '10px 12px',
+              borderRadius: 10,
+              border: `1.5px solid ${staffPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+              background: staffPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
+              cursor: 'pointer',
+              fontSize: 13.5,
+              fontWeight: 700,
+              color: staffPhysicalChecked ? '#14532d' : 'var(--text-main)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={staffPhysicalChecked}
+              onChange={(e) => setStaffPhysicalChecked(e.target.checked)}
+              style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
+            />
+            <span>
+              {lang === 'ar'
+                ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                : 'I checked physically on stock'}
+            </span>
+          </label>
           <button
             className="btn btn-primary btn-lg btn-full"
+            disabled={!staffPhysicalChecked}
             onClick={() => {
               onSaveStockCheck({
                 branchId: activeBranch,
                 item: { ...item, stock: recorded },
                 countedQty: countedNum,
                 diff,
+                physicalChecked: true,
               })
+              setStaffPhysicalChecked(false)
               if (suggested > 0 && onApplySuggestedOrder) {
                 onApplySuggestedOrder(item.id, suggested)
               }
@@ -1225,6 +1256,7 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
 
   const [countItemId, setCountItemId] = useState(branchCheckItems[0]?.id || '')
   const [countedVal, setCountedVal] = useState('0')
+  const [mgrPhysicalChecked, setMgrPhysicalChecked] = useState(false)
   const selectedItem = branchCheckItems.find((x) => x.id === countItemId) || branchCheckItems[0]
   const posterQty = selectedItem ? (selectedItem.posterStock[activeBranch] ?? 0) : 0
   const liveDiff = Number((Number(countedVal || 0) - posterQty).toFixed(3))
@@ -1309,18 +1341,49 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
           </div>
           <button
             className="btn btn-primary"
-            onClick={() =>
+            disabled={!mgrPhysicalChecked}
+            onClick={() => {
               onSaveStockCheck({
                 branchId: activeBranch,
                 item: { ...selectedItem, stock: posterQty },
                 countedQty: Number(countedVal || 0),
                 diff: liveDiff,
+                physicalChecked: true,
               })
-            }
+              setMgrPhysicalChecked(false)
+            }}
           >
             <Plus size={16} /> Save Count
           </button>
         </div>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            marginTop: 10,
+            padding: '8px 12px',
+            borderRadius: 10,
+            border: `1.5px solid ${mgrPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+            background: mgrPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
+            cursor: 'pointer',
+            fontSize: 13,
+            fontWeight: 700,
+            color: mgrPhysicalChecked ? '#14532d' : 'var(--text-main)',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={mgrPhysicalChecked}
+            onChange={(e) => setMgrPhysicalChecked(e.target.checked)}
+            style={{ width: 16, height: 16, accentColor: '#14532d', cursor: 'pointer' }}
+          />
+          <span>
+            {lang === 'ar'
+              ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+              : 'I checked physically on stock'}
+          </span>
+        </label>
       </div>
 
       {/* Count Observations & Variances */}

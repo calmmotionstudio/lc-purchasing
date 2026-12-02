@@ -39,7 +39,7 @@ import {
   StockChecksView,
 } from './components/OperationsTabs'
 
-const STORAGE_KEY = 'lc_purchasing_v2_3_state_r1'
+const STORAGE_KEY = 'lc_purchasing_v2_4_state_clean'
 const SESSION_KEY = 'lc_purchasing_v2_3_session_r1'
 
 function createDefaultState() {

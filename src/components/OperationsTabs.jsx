@@ -885,15 +885,32 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
   const openCount = checks.filter((c) => c.status === 'Open').length
   const matchedCount = checks.filter((c) => c.status === 'Resolved' || c.status === 'Matched').length
 
-  const [staffItemId, setStaffItemId] = useState(CURATED_CATALOG[0].id)
-  const [staffCount, setStaffCount] = useState('7')
+  const branchCheckItems = [
+    ...CURATED_CATALOG.filter((c) => !c.onlyBranches || c.onlyBranches.includes(activeBranch)),
+    ...(state.posterSnapshot?.branches?.[activeBranch]?.items || []).slice(0, 30).map((p) => ({
+      id: `POS-${activeBranch}-${p.poster_id}`,
+      name: p.name,
+      nameAr: p.name,
+      spec: `Poster ID #${p.poster_id}`,
+      category: 'Poster Food / Bar',
+      unit: p.unit || 'pcs',
+      emoji: '📦',
+      posterStock: { [activeBranch]: p.poster_stock || 0 },
+      targetCoverage: { [activeBranch]: p.min_limit > 0 ? p.min_limit : Math.ceil((p.poster_stock || 0) + 5) },
+      incomingQty: { [activeBranch]: 0 },
+      checkPolicy: 'Optional',
+    })),
+  ]
+
+  const [staffItemId, setStaffItemId] = useState(branchCheckItems[0]?.id || '')
+  const [staffCount, setStaffCount] = useState('0')
 
   // ULTRA-SIMPLE MONOBANK-STYLE "CHECK STOCK" FOR RECIPIENTS (Chef / Bartender / Staff)
   if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender') {
-    const item = CURATED_CATALOG.find((x) => x.id === staffItemId) || CURATED_CATALOG[0]
-    const recorded = item.posterStock[activeBranch] ?? 0
-    const target = item.targetCoverage[activeBranch] ?? 20
-    const incoming = item.incomingQty[activeBranch] ?? 0
+    const item = branchCheckItems.find((x) => x.id === staffItemId) || branchCheckItems[0]
+    const recorded = item ? (item.posterStock[activeBranch] ?? 0) : 0
+    const target = item ? (item.targetCoverage[activeBranch] ?? 20) : 20
+    const incoming = item ? (item.incomingQty[activeBranch] ?? 0) : 0
     const countedNum = Number(staffCount || 0)
     const diff = Number((countedNum - recorded).toFixed(2))
     const suggested = Math.max(0, Number((target - countedNum - incoming).toFixed(2)))
@@ -909,14 +926,14 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
           </div>
           <div className="select-pill">
             <select
-              value={staffItemId}
+              value={item?.id || staffItemId}
               onChange={(e) => {
-                const next = CURATED_CATALOG.find((x) => x.id === e.target.value)
+                const next = branchCheckItems.find((x) => x.id === e.target.value)
                 setStaffItemId(e.target.value)
                 if (next) setStaffCount(String(Math.max(0, (next.posterStock[activeBranch] ?? 1) - 1)))
               }}
             >
-              {CURATED_CATALOG.slice(0, 8).map((it) => (
+              {branchCheckItems.slice(0, 20).map((it) => (
                 <option key={it.id} value={it.id}>{it.emoji} {lang === 'ar' ? it.nameAr : it.name}</option>
               ))}
             </select>
@@ -1031,10 +1048,10 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
     )
   }
 
-  const [countItemId, setCountItemId] = useState(CURATED_CATALOG[0].id)
-  const [countedVal, setCountedVal] = useState('7')
-  const selectedItem = CURATED_CATALOG.find((x) => x.id === countItemId) || CURATED_CATALOG[0]
-  const posterQty = selectedItem.posterStock[activeBranch] ?? 0
+  const [countItemId, setCountItemId] = useState(branchCheckItems[0]?.id || '')
+  const [countedVal, setCountedVal] = useState('0')
+  const selectedItem = branchCheckItems.find((x) => x.id === countItemId) || branchCheckItems[0]
+  const posterQty = selectedItem ? (selectedItem.posterStock[activeBranch] ?? 0) : 0
   const liveDiff = Number((Number(countedVal || 0) - posterQty).toFixed(3))
 
   return (
@@ -1054,7 +1071,7 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
           <div className="kpi-icon"><ClipboardCheck size={20} /></div>
           <div>
             <div className="kpi-label">Critical daily items</div>
-            <div className="kpi-value">{CURATED_CATALOG.filter((i) => i.checkPolicy === 'Count due').length}</div>
+            <div className="kpi-value">{branchCheckItems.filter((i) => i.checkPolicy === 'Count due').length}</div>
           </div>
         </div>
         <div className={`kpi-card ${openCount > 0 ? 'amber' : ''}`}>
@@ -1089,30 +1106,30 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
             <select
               className="input"
               style={{ width: '100%' }}
-              value={countItemId}
+              value={selectedItem?.id || countItemId}
               onChange={(e) => {
-                const next = CURATED_CATALOG.find((x) => x.id === e.target.value)
+                const next = branchCheckItems.find((x) => x.id === e.target.value)
                 setCountItemId(e.target.value)
                 if (next) setCountedVal(String(Math.max(0, (next.posterStock[activeBranch] ?? 0) - 1)))
               }}
             >
-              {CURATED_CATALOG.map((it) => (
+              {branchCheckItems.map((it) => (
                 <option key={it.id} value={it.id}>{it.emoji} {it.name} ({it.unit})</option>
               ))}
             </select>
           </div>
           <div>
             <label style={{ fontSize: 12, fontWeight: 600 }}>Poster Stock</label>
-            <input className="input" style={{ width: '100%', background: 'var(--bg-subtle)' }} readOnly value={`${posterQty} ${selectedItem.unit}`} />
+            <input className="input" style={{ width: '100%', background: 'var(--bg-subtle)' }} readOnly value={selectedItem ? `${posterQty} ${selectedItem.unit}` : '0'} />
           </div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Counted Physically ({selectedItem.unit})</label>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>Counted Physically ({selectedItem?.unit || 'pcs'})</label>
             <input type="number" step="any" className="input" style={{ width: '100%', fontWeight: 700 }} value={countedVal} onChange={(e) => setCountedVal(e.target.value)} />
           </div>
           <div>
             <label style={{ fontSize: 12, fontWeight: 600 }}>Live Variance</label>
             <div className={`pill ${liveDiff === 0 ? 'pill-green' : 'pill-amber'}`} style={{ height: 38, width: '100%', justifyContent: 'center' }}>
-              {liveDiff > 0 ? `+${liveDiff}` : liveDiff} {selectedItem.unit}
+              {liveDiff > 0 ? `+${liveDiff}` : liveDiff} {selectedItem?.unit || 'pcs'}
             </div>
           </div>
           <button
@@ -1197,7 +1214,7 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
               </tr>
             </thead>
             <tbody>
-              {CURATED_CATALOG.slice(0, 6).map((it) => (
+              {branchCheckItems.slice(0, 8).map((it) => (
                 <tr key={it.id}>
                   <td><strong>{it.emoji} {it.name}</strong></td>
                   <td>{it.category}</td>

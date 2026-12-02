@@ -407,7 +407,7 @@ export default function InventoryView({
               <div>
                 <strong style={{ fontSize: 15 }}>🏪 {branchTitle}</strong>
                 <div style={{ fontSize: 12, opacity: 0.88, marginTop: 2 }}>
-                  📍 {activeBranchObj.city} · Initial: {Math.round(branchTotals.initial)} · Lost: −{branchTotals.lost} · Available: {Math.round(branchTotals.available)}
+                  📍 {activeBranchObj.city}
                 </div>
               </div>
               <button
@@ -423,33 +423,6 @@ export default function InventoryView({
               </button>
             </div>
           )}
-
-          {/* Period Summary Strip */}
-          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: 14 }}>
-            <div className="kpi-card" style={{ cursor: 'default' }}>
-              <div className="kpi-icon"><Package size={18} /></div>
-              <div>
-                <div className="kpi-label">{isAr ? 'الرصيد الأصلي' : 'Initial (Opening)'}</div>
-                <div className="kpi-value" style={{ fontSize: 20 }}>{Number(branchTotals.initial.toFixed(1))}</div>
-              </div>
-            </div>
-            <div className={`kpi-card ${branchTotals.lost > 0 ? 'amber' : ''}`} style={{ cursor: 'default' }}>
-              <div className="kpi-icon"><AlertTriangle size={18} /></div>
-              <div>
-                <div className="kpi-label">{isAr ? 'مكسور / تالف / مفقود' : 'Lost / Broken (Period)'}</div>
-                <div className="kpi-value" style={{ fontSize: 20, color: branchTotals.lost > 0 ? '#b42318' : 'inherit' }}>
-                  {branchTotals.lost > 0 ? `−${branchTotals.lost}` : '0'}
-                </div>
-              </div>
-            </div>
-            <div className="kpi-card" style={{ cursor: 'default' }}>
-              <div className="kpi-icon"><CheckCircle2 size={18} /></div>
-              <div>
-                <div className="kpi-label">{isAr ? 'المتاح حالياً' : 'Available Now'}</div>
-                <div className="kpi-value" style={{ fontSize: 20, color: '#146c43' }}>{Number(branchTotals.available.toFixed(1))}</div>
-              </div>
-            </div>
-          </div>
 
           {/* Category Picker + Search */}
           <div className="inv-picker-wrap" style={{ marginBottom: 12 }}>

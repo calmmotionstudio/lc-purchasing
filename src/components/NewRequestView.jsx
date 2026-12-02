@@ -100,11 +100,10 @@ export default function NewRequestView({
   const posterBranchData = state.posterSnapshot?.branches?.[activeBranch]
 
   // Role-based category restriction:
-  // Chef -> Food only | Bartender -> Drinks only | Manager -> Non-food / Packaging / Tableware / Equipment | Owner -> All
+  // Chef -> Food only | Bartender -> Drinks only | Manager, Mohamed Noman & Owner -> All
   const allowedCategories = useMemo(() => {
     if (role.id === 'chef') return ['Food']
     if (role.id === 'bartender') return ['Drinks']
-    if (role.id === 'manager') return ['Packaging & Cleaning', 'Non-Food Supplies']
     return ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
   }, [role.id])
 

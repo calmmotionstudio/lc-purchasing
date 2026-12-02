@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { AlertTriangle, CheckCircle2, Search, Package, Edit3, PlusCircle, Calendar, RotateCcw, Camera, FileText, Trash2 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
@@ -33,6 +33,15 @@ export default function InventoryView({
     if (role.id === 'chef') return 'Food'
     return 'Tableware & Glassware'
   })
+
+  useEffect(() => {
+    if (role.id === 'bartender') setInvCategory('Drinks')
+    else if (role.id === 'chef') setInvCategory('Food')
+    else setInvCategory('Tableware & Glassware')
+    setInvCatOpen(false)
+    setInvSearch('')
+    setOnlyNeedsNaming(false)
+  }, [role.id])
   const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
   const [invDrinkSub, setInvDrinkSub] = useState('Beverages')
   const [invSearch, setInvSearch] = useState('')
@@ -84,7 +93,9 @@ export default function InventoryView({
     { id: 'Food', label: isAr ? 'مواد غذائية (بوستر)' : 'Food (Kitchen & Poster)', icon: '🥬' },
   ]
   const invCategories = allInvCategories.filter((cat) => {
-    if (role.id === 'manager') return cat.id !== 'Food' && cat.id !== 'Drinks'
+    if (role.id === 'bartender') return cat.id === 'Drinks'
+    if (role.id === 'chef') return cat.id === 'Food'
+    // Restaurant Manager, Mohamed Noman, and Owner see all categories (Inventory + Food + Bar/Drinks)
     return true
   })
 
@@ -153,6 +164,11 @@ export default function InventoryView({
 
   const allCombinedItems = [...customBranchItems, ...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems]
     .filter((c) => !c.onlyBranches || c.onlyBranches.includes(activeBranch))
+    .filter((c) => {
+      if (role.id === 'bartender') return c.category === 'Drinks' || c.subType === 'Drinks'
+      if (role.id === 'chef') return c.category === 'Food'
+      return true
+    })
     .map(applyItemOverride)
   const sq = invSearch.trim().toLowerCase()
   const unnamedItems = allCombinedItems.filter((c) => c.pendingName && (getItemStats(c).initialQty > 0 || getItemStats(c).lostQty > 0))

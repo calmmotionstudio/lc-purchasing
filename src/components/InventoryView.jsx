@@ -4,8 +4,9 @@ import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
   CAIRO_ADDED_DATE,
   classifyPosterItem,
-  getBranchCairoPhoto,
+  getBranchItemPhoto,
   getItemAddedDate,
+  isItemPendingName,
 } from '../data/inventoryUtils'
 
 export default function InventoryView({
@@ -34,6 +35,7 @@ export default function InventoryView({
   })
   const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
   const [invSearch, setInvSearch] = useState('')
+  const [onlyNeedsNaming, setOnlyNeedsNaming] = useState(false)
   const [zoomedItem, setZoomedItem] = useState(null)
 
   // Breakage / Spoilage Modal state
@@ -110,7 +112,10 @@ export default function InventoryView({
 
   const applyItemOverride = (item) => {
     const ov = state.itemOverrides?.[item.id]
-    return ov ? { ...item, name: ov.name || item.name, spec: ov.spec ?? item.spec } : item
+    const pendingName = isItemPendingName(item, ov)
+    return ov
+      ? { ...item, name: ov.name || item.name, spec: ov.spec ?? item.spec, pendingName }
+      : { ...item, pendingName }
   }
 
   const matchesCategory = (item, catId) => {
@@ -131,11 +136,14 @@ export default function InventoryView({
 
   const allCombinedItems = [...customBranchItems, ...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems].map(applyItemOverride)
   const sq = invSearch.trim().toLowerCase()
+  const unnamedItems = allCombinedItems.filter((c) => c.pendingName && (getItemStats(c).initialQty > 0 || getItemStats(c).lostQty > 0))
 
-  const visibleItems = (sq
+  const visibleItems = (onlyNeedsNaming
+    ? unnamedItems
+    : sq
     ? allCombinedItems
     : invCategory === 'Food'
-    ? posterBranchItems.filter((p) => p.category === 'Food' && p.foodSub === invFoodSub)
+    ? posterBranchItems.filter((p) => p.category === 'Food' && p.foodSub === invFoodSub).map(applyItemOverride)
     : allCombinedItems.filter((it) => matchesCategory(it, invCategory))
   ).filter((c) => {
     const stats = getItemStats(c)
@@ -353,7 +361,10 @@ export default function InventoryView({
               style={{ paddingLeft: 38 }}
               placeholder={isAr ? 'ابحث باسم الصنف أو الفئة...' : 'Search item or category across this restaurant...'}
               value={invSearch}
-              onChange={(e) => setInvSearch(e.target.value)}
+              onChange={(e) => {
+                setInvSearch(e.target.value)
+                if (e.target.value) setOnlyNeedsNaming(false)
+              }}
             />
             {invSearch && (
               <button
@@ -366,6 +377,30 @@ export default function InventoryView({
               </button>
             )}
           </div>
+
+          {unnamedItems.length > 0 && (
+            <div
+              className="notice notice-amber"
+              style={{ marginBottom: 14, justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}
+            >
+              <div>
+                <strong>
+                  📝 {unnamedItems.length} item(s) pending name in {branchTitle}
+                </strong>
+                <div style={{ fontSize: 12.5 }}>
+                  Quantities are recorded. Restaurant Manager can open any photo card and click <strong>Set Name</strong>.
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`btn ${onlyNeedsNaming ? 'btn-primary' : 'btn-outline'}`}
+                style={{ minHeight: 34, fontSize: 12.5 }}
+                onClick={() => setOnlyNeedsNaming((v) => !v)}
+              >
+                {onlyNeedsNaming ? 'Show All Categories' : `Show Needs Naming (${unnamedItems.length})`}
+              </button>
+            </div>
+          )}
 
           {!sq && invCategory === 'Food' && (
             <div className="inv-subcat-bar">
@@ -393,7 +428,7 @@ export default function InventoryView({
           ) : (
             <div className="inv-items-grid">
               {visibleItems.map((item) => {
-                const imgSrc = getBranchCairoPhoto(item.id, activeBranch)
+                const imgSrc = getBranchItemPhoto(item, activeBranch)
                 const stats = getItemStats(item)
                 return (
                   <div key={item.id} className="inv-item-card" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
@@ -411,6 +446,11 @@ export default function InventoryView({
                       </div>
                       <div className="inv-item-body" style={{ flexDirection: 'column', gap: 6 }}>
                         <div>
+                          {item.pendingName && (
+                            <span className="pill pill-amber" style={{ fontSize: 10.5, marginBottom: 4, display: 'inline-flex' }}>
+                              ⚠️ Needs Name (Manager to fill)
+                            </span>
+                          )}
                           <strong style={{ fontSize: 14, color: '#0e3a2a', display: 'block' }}>
                             {isAr ? item.nameAr || item.name : item.name}
                           </strong>
@@ -461,18 +501,18 @@ export default function InventoryView({
                         {canEditInitial && (
                           <button
                             type="button"
-                            className="btn btn-outline"
+                            className={`btn ${item.pendingName ? 'btn-primary' : 'btn-outline'}`}
                             style={{ minHeight: 34, fontSize: 12, padding: '0 10px' }}
                             onClick={() => {
                               setEditInitialItem({ ...item, stats })
-                              setEditItemName(item.name || '')
+                              setEditItemName(item.pendingName ? '' : item.name || '')
                               setEditItemSpec(item.spec || '')
                               setEditInitialQty(String(stats.initialQty))
                               setEditInitialDate(stats.addedDate)
                             }}
                             title="Edit Item Name, Stock & Date"
                           >
-                            <Edit3 size={13} /> Edit
+                            <Edit3 size={13} /> {item.pendingName ? 'Set Name' : 'Edit'}
                           </button>
                         )}
                       </div>
@@ -654,8 +694,17 @@ export default function InventoryView({
         <div className="modal-backdrop" onClick={() => setEditInitialItem(null)}>
           <div className="modal-box" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0, fontSize: 19, color: '#0e3a2a' }}>
-              ✏️ Edit Item Name, Stock &amp; Added Date
+              ✏️ {editInitialItem.pendingName ? 'Assign Name to Unnamed Item' : 'Edit Item Name, Stock & Added Date'}
             </h2>
+            {getBranchItemPhoto(editInitialItem, activeBranch) && (
+              <div style={{ marginBottom: 12, textAlign: 'center', background: '#f4f7f3', borderRadius: 10, padding: 8 }}>
+                <img
+                  src={getBranchItemPhoto(editInitialItem, activeBranch)}
+                  alt={editInitialItem.name}
+                  style={{ maxHeight: 160, borderRadius: 8, objectFit: 'contain' }}
+                />
+              </div>
+            )}
             <p className="page-subtitle" style={{ marginBottom: 14 }}>
               <strong>{editInitialItem.name}</strong> ({editInitialItem.unit}) · Current Lost: <b>{editInitialItem.stats.lostQty}</b>
             </p>
@@ -668,8 +717,10 @@ export default function InventoryView({
                 type="text"
                 className="input"
                 style={{ width: '100%', fontWeight: 600 }}
+                placeholder="Type real item name here..."
                 value={editItemName}
                 onChange={(e) => setEditItemName(e.target.value)}
+                autoFocus
               />
             </div>
 

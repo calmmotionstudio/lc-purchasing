@@ -1052,14 +1052,14 @@ export default function App() {
 
           <div className="auth-body">
             {!selectedPendingRole ? (
-              <>
-                <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 4 }}>
+              <div key="step-role" className="auth-step-panel">
+                <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4 }}>
                   {lang === 'ar' ? 'اختر دورك للدخول' : 'Select your role to sign in'}
                 </h2>
                 <p style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
                   {lang === 'ar'
-                    ? 'المالكة تدخل مباشرة بدون رقم سري — باقي الأدوار تختار المطعم والـ PIN'
-                    : 'Admin / Owner (Lyudmyla) enters directly without a PIN. Kitchen, Bar, Manager & Receiver pick their branch + PIN.'}
+                    ? 'الخطوة ١: اختر الدور ← الخطوة ٢: أدخل الرمز السري ← الخطوة ٣: اختر المطعم'
+                    : 'Step 1: Choose your role → Step 2: Enter access PIN → Step 3: Pick your restaurant'}
                 </p>
 
                 <div className="auth-grid">
@@ -1067,33 +1067,31 @@ export default function App() {
                     <button
                       key={r.id}
                       type="button"
-                      className={`auth-role-card ${!r.pin ? 'owner-card' : ''}`}
+                      className={`auth-role-card ${r.id === 'owner' ? 'owner-card' : ''}`}
                       onClick={() => handleSelectEntryRole(r)}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                        <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text-main)' }}>
-                          {lang === 'ar' ? r.labelAr : r.labelEn}
-                        </span>
-                        {r.pin ? (
-                          <Lock size={15} color="var(--text-muted)" />
-                        ) : (
-                          <span className="pill pill-green" style={{ fontSize: 11 }}>No PIN</span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                        {lang === 'ar' ? r.scopeNoteAr : r.scopeNoteEn}
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6 }}>
+                          <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text-main)' }}>
+                            {lang === 'ar' ? r.labelAr : r.labelEn}
+                          </span>
+                          <Lock size={15} color={r.id === 'owner' ? '#16a34a' : 'var(--text-muted)'} />
+                        </div>
+                        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                          {lang === 'ar' ? r.scopeNoteAr : r.scopeNoteEn}
+                        </div>
                       </div>
                       {r.pin && (
-                        <div style={{ fontSize: 11.5, color: 'var(--primary)', fontWeight: 700, marginTop: 8 }}>
-                          Demo PIN: {r.pin}
+                        <div style={{ fontSize: 11.5, color: r.id === 'owner' ? '#15803d' : 'var(--primary)', fontWeight: 700, marginTop: 10 }}>
+                          PIN: {r.pin}
                         </div>
                       )}
                     </button>
                   ))}
                 </div>
-              </>
+              </div>
             ) : (
-              <div>
+              <div key={pinVerified ? 'step-branch' : 'step-pin'} className="auth-step-panel">
                 <button
                   type="button"
                   className="btn btn-outline"

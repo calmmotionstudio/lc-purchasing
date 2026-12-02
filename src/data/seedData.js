@@ -6,7 +6,7 @@ export const ROLES = [
     labelEn: 'Admin / Owner · Lyudmyla',
     labelAr: 'الأدمن / المالكة · ليودميلا',
     actorName: 'Lyudmyla Chevzhyk',
-    pin: null,
+    pin: '0000',
     canViewPrices: true,
     canApproveBudget: true,
     canApproveNeed: true,

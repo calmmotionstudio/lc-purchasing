@@ -82,6 +82,22 @@ export function getBranchCairoPhoto(itemId, branchId) {
   return ITEM_IMAGES[itemId] || null
 }
 
+export function getBranchItemPhoto(item, branchId) {
+  if (item?.customPhoto) return item.customPhoto
+  if (item?.branchPhotos?.[branchId]) return item.branchPhotos[branchId]
+  if (item?.photo && (!item?.branchId || item.branchId === branchId || item.branchId === 'all')) {
+    return item.photo
+  }
+  return getBranchCairoPhoto(item?.id, branchId)
+}
+
+export function isItemPendingName(item, override) {
+  if (override?.name && override.name.trim() && !/^(unnamed|item #|boho item)/i.test(override.name.trim())) {
+    return false
+  }
+  return Boolean(item?.needsNaming) || /^(unnamed|boho item #)/i.test((item?.name || '').trim())
+}
+
 export function buildInitialInventoryRecords(branches, catalog) {
   const records = {}
   for (const b of branches) {

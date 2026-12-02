@@ -21,6 +21,7 @@ import {
   LogOut,
   ArrowLeft,
   Scale,
+  AlertTriangle,
 } from 'lucide-react'
 import { INITIAL_STATE, ROLES, BRANCHES, CURATED_CATALOG } from './data/seedData'
 import { LABELS } from './data/i18n'
@@ -28,6 +29,7 @@ import { buildInitialInventoryRecords, CAIRO_ADDED_DATE } from './data/inventory
 import OverviewView from './components/OverviewView'
 import NewRequestView from './components/NewRequestView'
 import PurchasingView from './components/PurchasingView'
+import ClaimsView from './components/ClaimsView'
 import PriceReviewView from './components/PriceReviewView'
 import PriceCompareView from './components/PriceCompareView'
 import ReceivingView from './components/ReceivingView'
@@ -1361,6 +1363,11 @@ export default function App() {
       icon: FileText,
     },
     { id: 'purchasing', label: t.purchasing, icon: ShoppingCart },
+    {
+      id: 'claims',
+      label: lang === 'ar' ? 'الطلبات المتضررة' : 'Issues & Claims',
+      icon: AlertTriangle,
+    },
     { id: 'price_review', label: t.priceReview, icon: Tag },
     { id: 'price_compare', label: lang === 'ar' ? 'مقارنة الأسعار' : 'Price Compare', icon: Scale },
     {
@@ -1561,6 +1568,15 @@ export default function App() {
               onUpdatePOStatus={handleUpdatePOStatus}
               onResendClaimToSupplier={handleResendClaimToSupplier}
               onNavigate={handleNavigate}
+            />
+          )}
+
+          {activeTab === 'claims' && (
+            <ClaimsView
+              state={state}
+              branchFilter={branchFilter}
+              lang={lang}
+              onResendClaimToSupplier={handleResendClaimToSupplier}
             />
           )}
 

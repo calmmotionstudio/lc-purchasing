@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, MessageSquare, Copy, ExternalLink, Coffee } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
 import { isCategoryAllowedForRole } from '../data/inventoryUtils'
@@ -34,6 +34,18 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const [categoryTab, setCategoryTab] = useState(po?.category || allowedReceivingTabs[0]?.[0] || 'Food')
   const [broughtInput, setBroughtInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
   const [acceptedInput, setAcceptedInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
+
+  useEffect(() => {
+    if (!po) return
+    const rem = String(Math.max(0, Number((po.orderedQty - po.receivedQty).toFixed(3))))
+    setCategoryTab(po.category || allowedReceivingTabs[0]?.[0] || 'Food')
+    setBroughtInput(rem)
+    setAcceptedInput(rem)
+    setCondition('Accepted')
+    setChefNote('')
+    setInvoicePhotoName('')
+    setInvoicePhotoDataUrl('')
+  }, [po?.id])
   const [problemReason, setProblemReason] = useState('Damaged packaging')
   const [tempC, setTempC] = useState('4')
   const [condition, setCondition] = useState('Accepted')
@@ -439,6 +451,48 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
         </div>
       </div>
 
+      {/* Step-by-step Arriving Items Queue (shows ALL ordered items) */}
+      <div className="card" style={{ marginBottom: 14, padding: '12px 14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+          <strong style={{ fontSize: 13.5, color: 'var(--sidebar-bg)' }}>
+            Arriving Items Queue ({receivablePOs.filter((p) => p.receivedQty >= p.orderedQty).length} / {receivablePOs.length} confirmed)
+          </strong>
+          {receivablePOs.every((p) => p.receivedQty >= p.orderedQty) && (
+            <span className="pill pill-green">✓ All arriving items checked</span>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {receivablePOs.map((p, idx) => {
+            const isDone = p.receivedQty >= p.orderedQty
+            const isSelected = p.id === po.id
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedPoId(p.id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '7px 12px',
+                  borderRadius: 10,
+                  border: isSelected ? '2px solid var(--primary)' : '1.5px solid #d4dfd7',
+                  background: isDone ? '#eef8f1' : isSelected ? '#f4f9f5' : '#ffffff',
+                  color: 'var(--text-main)',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{isDone ? '✅' : `${idx + 1}.`}</span>
+                <span>{p.emoji} {p.itemName}</span>
+                <span style={{ opacity: 0.75 }}>({p.receivedQty}/{p.orderedQty} {p.unit})</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       {/* Category Check Templates (filtered by role responsibility) */}
       <div className="tabs-row" style={{ marginBottom: 16 }}>
         <div className="seg-group">
@@ -767,6 +821,12 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                   techAccepted: categoryTab === 'Equipment' ? techAccepted : true,
                   receiptSummary: `DN ${deliveryNoteNo} · ${condition} (${tempC}°C) · Accepted ${acceptedNum} ${po.unit}`,
                 })
+                const nextPending = receivablePOs.find(
+                  (p) => p.id !== po.id && p.receivedQty < p.orderedQty
+                )
+                if (nextPending) {
+                  setSelectedPoId(nextPending.id)
+                }
               }}
             >
               <CheckCircle2 size={18} />{' '}

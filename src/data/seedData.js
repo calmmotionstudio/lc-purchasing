@@ -77,7 +77,7 @@ export const ROLES = [
     canApprovePrice: false,
     canRequestReport: false,
     defaultTab: 'purchasing',
-    navTabs: ['purchasing', 'price_compare', 'my_requests', 'deliveries', 'stock_checks', 'transfers', 'history'],
+    navTabs: ['purchasing', 'claims', 'price_compare', 'my_requests', 'deliveries', 'stock_checks', 'transfers', 'history'],
     scopeNoteEn: 'Approves Chef & Bar daily requests, sends POs via WhatsApp to Suppliers, and resends shortages/bad items with invoice.',
     scopeNoteAr: 'يعتمد طلبات الشيف والبار، ويرسل الأوامر عبر واتساب للمورد، ويعيد إرسال النواقص والتوالف مع الفاتورة.',
   },

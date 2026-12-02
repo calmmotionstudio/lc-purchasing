@@ -167,75 +167,10 @@ export default function PurchasingView({
           <h1 className="page-title">{t.purchasingWorkspace}</h1>
           <p className="page-subtitle">
             {lang === 'ar'
-              ? 'اعتماد طلبات الشيف اليومية، الإرسال للمورد عبر واتساب، وإعادة إرسال شكاوى الفواتير'
-              : 'Mohamed Noman: Approve Chef daily requests, send POs via WhatsApp & resend Chef shortage/damage claims + invoices'}
+              ? 'مراجعة الأصناف المعتمدة وإرسالها للمورد عبر واتساب'
+              : 'Mohamed Noman: Review approved items, uncheck anything to hold, and send to supplier via WhatsApp.'}
           </p>
         </div>
-      </div>
-
-      {/* Urgent Claims Reported by Chef / Bar (Shortages or Bad Condition + Invoice) */}
-      <div className="card" style={{ marginBottom: 16, border: openClaims.length > 0 ? '1.5px solid #fecdd3' : '1px solid var(--border)', background: openClaims.length > 0 ? '#fff8f8' : '#ffffff' }}>
-        <div className="card-title" style={{ color: openClaims.length > 0 ? '#be123c' : 'var(--sidebar-bg)' }}>
-          <span>🚨 Chef / Bar Discrepancy Claims — Fill Details, Attach Invoice & Send to Supplier</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {openClaims.length > 0 && <span className="pill pill-red">{openClaims.length} open</span>}
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ minHeight: 34, fontSize: 12.5 }}
-              onClick={() => openClaimEditor(null)}
-            >
-              <PlusCircle size={14} /> New Discrepancy & Invoice Form
-            </button>
-          </div>
-        </div>
-        {openClaims.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {openClaims.map((iss) => (
-              <div
-                key={iss.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 12,
-                  flexWrap: 'wrap',
-                  padding: '10px 12px',
-                  borderRadius: 10,
-                  background: '#ffffff',
-                  border: '1px solid #fecdd3',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>
-                    {iss.id} · {iss.refDoc} · {branchName(iss.branchId)} · {iss.itemName}
-                    {' '}
-                    <span className={`pill ${iss.status === 'Resent to Supplier (WhatsApp)' ? 'pill-blue' : 'pill-red'}`}>
-                      {iss.status}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 3 }}>
-                    Ordered: {iss.expectedQty} {iss.unit} → Received: {iss.actualQty} {iss.unit} · Issue: <strong>{iss.condition || iss.type}</strong> · Invoice: <strong>{iss.deliveryNoteNo || 'Pending attachment'}</strong>
-                  </div>
-                  {iss.chefNote && (
-                    <div style={{ fontSize: 12.5, marginTop: 2 }}>Chef / Bar note: "{iss.chefNote}"</div>
-                  )}
-                </div>
-                <button
-                  className="btn btn-primary"
-                  style={{ minHeight: 34, fontSize: 12.5 }}
-                  onClick={() => openClaimEditor(iss)}
-                >
-                  <MessageSquare size={14} /> Edit / Attach Invoice & Send WhatsApp
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-            No open discrepancies from Chef or Bartender right now. Use <strong>New Discrepancy & Invoice Form</strong> whenever a delivery does not match what was ordered.
-          </div>
-        )}
       </div>
 
       {/* KPI Cards */}

@@ -806,14 +806,6 @@ export default function NewRequestView({
                 {visibleCards.map((item) => {
                   const inOrderRow = rows.find((r) => r.itemId === item.id)
                   const inOrderQty = Number(inOrderRow?.qty || 0)
-                  const onOrderQty = state.pos
-                    .filter(
-                      (p) =>
-                        p.branchId === activeBranch &&
-                        p.status !== 'Closed' &&
-                        p.itemName?.toLowerCase() === item.name.toLowerCase()
-                    )
-                    .reduce((sum, p) => sum + Math.max(0, Number(p.orderedQty || 0) - Number(p.receivedQty || 0)), 0)
 
                   return (
                     <div key={item.id} className={`visual-item-card ${inOrderQty > 0 ? 'in-basket' : ''}`}>
@@ -840,9 +832,6 @@ export default function NewRequestView({
                         <div className="visual-item-meta">
                           <div>
                             📦 In stock: <strong>{item.stock} {item.unit}</strong>
-                          </div>
-                          <div>
-                            🛒 On order: <strong>{onOrderQty} {item.unit}</strong>
                           </div>
                           {canSeePrices && item.lastPaid > 0 && (
                             <div>

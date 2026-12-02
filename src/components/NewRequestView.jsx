@@ -358,27 +358,6 @@ export default function NewRequestView({
         </div>
       </div>
 
-      {/* ORDER METADATA BAR */}
-      <div className="card" style={{ marginBottom: 14, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ flex: '0 1 180px' }}>
-          <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Priority</label>
-          <select className="input" style={{ width: '100%' }} value={priority} onChange={(e) => setPriority(e.target.value)}>
-            <option value="Normal">Normal</option>
-            <option value="Urgent">Urgent</option>
-          </select>
-        </div>
-        <div style={{ flex: '1 1 260px' }}>
-          <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Order Note / Reason</label>
-          <input
-            className="input"
-            style={{ width: '100%' }}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Daily kitchen prep / weekend glassware replenishment"
-          />
-        </div>
-      </div>
-
       {/* CLEAN EMPTY-FIRST LINE-BY-LINE BUILDER */}
       <div className="per-builder-wrap">
         <div className={`per-row-head ${canSeePrices ? 'with-pricing' : ''}`}>
@@ -687,6 +666,27 @@ export default function NewRequestView({
           </strong>
         </div>
       )}
+
+      {/* ORDER METADATA BAR (MOVED BELOW ITEM LIST) */}
+      <div className="card" style={{ marginTop: 14, marginBottom: 4, padding: '12px 14px', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ flex: '0 1 160px' }}>
+          <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Priority</label>
+          <select className="input" style={{ width: '100%' }} value={priority} onChange={(e) => setPriority(e.target.value)}>
+            <option value="Normal">Normal</option>
+            <option value="Urgent">Urgent</option>
+          </select>
+        </div>
+        <div style={{ flex: '1 1 260px' }}>
+          <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Order Note / Reason</label>
+          <input
+            className="input"
+            style={{ width: '100%' }}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. Daily kitchen prep / weekend glassware replenishment"
+          />
+        </div>
+      </div>
 
       <div
         style={{

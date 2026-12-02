@@ -20,6 +20,7 @@ import {
   Lock,
   LogOut,
   ArrowLeft,
+  Scale,
 } from 'lucide-react'
 import { INITIAL_STATE, ROLES, BRANCHES, CURATED_CATALOG } from './data/seedData'
 import { LABELS } from './data/i18n'
@@ -28,6 +29,7 @@ import OverviewView from './components/OverviewView'
 import NewRequestView from './components/NewRequestView'
 import PurchasingView from './components/PurchasingView'
 import PriceReviewView from './components/PriceReviewView'
+import PriceCompareView from './components/PriceCompareView'
 import ReceivingView from './components/ReceivingView'
 import InventoryView from './components/InventoryView'
 import {
@@ -826,8 +828,46 @@ export default function App() {
     )
   }
 
-  const handleResendClaimToSupplier = (issueId) => {
+  const handleResendClaimToSupplier = (issueId, claimPayload) => {
     setState((prev) => {
+      const p = claimPayload || {}
+      if (issueId === 'NEW') {
+        const newId = `ISS-${402 + prev.discrepancies.length}`
+        const expected = Number(p.expectedQty || 0)
+        const actual = Number(p.actualQty || 0)
+        const created = {
+          id: newId,
+          branchId: p.branchId || BRANCHES[0].id,
+          type: p.condition || 'Shortage',
+          refDoc: p.refDoc || 'MANUAL-CLAIM',
+          supplier: p.supplier || 'Supplier',
+          deliveryNoteNo: p.deliveryNoteNo || '',
+          condition: p.condition || 'Shortage',
+          chefNote: p.chefNote || '',
+          invoicePhotoName: p.invoicePhotoName || '',
+          invoicePhotoDataUrl: p.invoicePhotoDataUrl || '',
+          itemName: p.itemName || 'Order Item',
+          expectedQty: expected,
+          actualQty: actual,
+          unit: p.unit || 'pcs',
+          unmatchedEgp: 0,
+          owner: 'Mohamed Noman',
+          reportedBy: 'Mohamed Noman',
+          due: 'Immediate',
+          nextAction: `Claim & Invoice ${p.deliveryNoteNo || ''} sent via WhatsApp to ${p.supplier || 'Supplier'} by Mohamed Noman`,
+          status: 'Resent to Supplier (WhatsApp)',
+        }
+        return {
+          ...prev,
+          discrepancies: [created, ...prev.discrepancies],
+          auditLog: appendAudit(
+            prev,
+            created.branchId,
+            `Mohamed Noman created & sent ${newId} (${created.refDoc} · Invoice ${created.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
+          ),
+        }
+      }
+
       const target = prev.discrepancies.find((d) => d.id === issueId)
       return {
         ...prev,
@@ -835,19 +875,45 @@ export default function App() {
           d.id === issueId
             ? {
                 ...d,
+                ...(claimPayload
+                  ? {
+                      branchId: p.branchId || d.branchId,
+                      refDoc: p.refDoc || d.refDoc,
+                      supplier: p.supplier || d.supplier,
+                      itemName: p.itemName || d.itemName,
+                      expectedQty: p.expectedQty !== '' && p.expectedQty !== undefined ? Number(p.expectedQty) : d.expectedQty,
+                      actualQty: p.actualQty !== '' && p.actualQty !== undefined ? Number(p.actualQty) : d.actualQty,
+                      unit: p.unit || d.unit,
+                      condition: p.condition || d.condition,
+                      chefNote: p.chefNote !== undefined ? p.chefNote : d.chefNote,
+                      deliveryNoteNo: p.deliveryNoteNo !== undefined ? p.deliveryNoteNo : d.deliveryNoteNo,
+                      invoicePhotoName: p.invoicePhotoName || d.invoicePhotoName,
+                      invoicePhotoDataUrl: p.invoicePhotoDataUrl || d.invoicePhotoDataUrl,
+                    }
+                  : {}),
                 status: 'Resent to Supplier (WhatsApp)',
-                nextAction: `Claim & Invoice ${d.deliveryNoteNo || ''} resent via WhatsApp to ${d.supplier || 'Supplier'} by Mohamed Noman`,
+                nextAction: `Claim & Invoice ${p.deliveryNoteNo || d.deliveryNoteNo || ''} resent via WhatsApp to ${p.supplier || d.supplier || 'Supplier'} by Mohamed Noman`,
               }
             : d
         ),
         auditLog: appendAudit(
           prev,
-          target?.branchId || 'all',
-          `Mohamed Noman resent ${issueId} (${target?.refDoc} · Invoice ${target?.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
+          p.branchId || target?.branchId || 'all',
+          `Mohamed Noman resent ${issueId} (${p.refDoc || target?.refDoc} · Invoice ${p.deliveryNoteNo || target?.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
         ),
       }
     })
-    notify(`Claim + Invoice resent to supplier via WhatsApp`)
+    notify(`Claim + Invoice sent to supplier via WhatsApp`)
+  }
+
+  const handleUpdateNearbyPrice = (itemId, price) => {
+    setState((prev) => ({
+      ...prev,
+      nearbyPrices: {
+        ...(prev.nearbyPrices || {}),
+        [itemId]: price,
+      },
+    }))
   }
 
   const handleResolveDiscrepancy = (issueId, { outcome, docRef, note }) => {
@@ -1219,6 +1285,7 @@ export default function App() {
     },
     { id: 'purchasing', label: t.purchasing, icon: ShoppingCart },
     { id: 'price_review', label: t.priceReview, icon: Tag },
+    { id: 'price_compare', label: lang === 'ar' ? 'مقارنة الأسعار' : 'Price Compare', icon: Scale },
     {
       id: 'deliveries',
       label: role.id === 'receiving' ? (lang === 'ar' ? 'الاستلام والمخالفات' : 'Receive Deliveries') : t.deliveries,
@@ -1430,6 +1497,16 @@ export default function App() {
               onApprovePrice={handleApprovePrice}
               onReturnPrice={handleReturnPrice}
               onRejectPrice={handleRejectPrice}
+            />
+          )}
+
+          {activeTab === 'price_compare' && (
+            <PriceCompareView
+              state={state}
+              branchFilter={branchFilter}
+              role={role}
+              lang={lang}
+              onUpdateNearbyPrice={handleUpdateNearbyPrice}
             />
           )}
 

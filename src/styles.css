@@ -769,6 +769,7 @@ tr.selected td {
 .stepper-btn {
   width: 38px;
   height: 38px;
+  flex-shrink: 0;
   border-radius: 9px;
   border: none;
   background: #ffffff;
@@ -792,7 +793,9 @@ tr.selected td {
 }
 
 .stepper-val {
-  min-width: 52px;
+  width: 54px;
+  min-width: 0;
+  flex: 1 1 42px;
   text-align: center;
   font-weight: 700;
   font-size: 15px;
@@ -1613,7 +1616,7 @@ tr.selected td {
 
 .per-row-head {
   display: grid;
-  grid-template-columns: 36px minmax(220px, 1.8fr) 64px 108px 156px 40px;
+  grid-template-columns: 32px minmax(190px, 1.8fr) 58px 104px 180px 40px;
   gap: 12px;
   align-items: center;
   background: var(--sidebar-bg);
@@ -1625,12 +1628,12 @@ tr.selected td {
 }
 
 .per-row-head.with-pricing {
-  grid-template-columns: 36px minmax(210px, 1.6fr) 60px 102px 118px 152px 110px 40px;
+  grid-template-columns: 32px minmax(180px, 1.5fr) 56px 96px 110px 180px 124px 40px;
 }
 
 .per-row-grid {
   display: grid;
-  grid-template-columns: 36px minmax(220px, 1.8fr) 64px 108px 156px 40px;
+  grid-template-columns: 32px minmax(190px, 1.8fr) 58px 104px 180px 40px;
   gap: 12px;
   align-items: center;
   padding: 12px 14px;
@@ -1638,7 +1641,24 @@ tr.selected td {
 }
 
 .per-row-grid.with-pricing {
-  grid-template-columns: 36px minmax(210px, 1.6fr) 60px 102px 118px 152px 110px 40px;
+  grid-template-columns: 32px minmax(180px, 1.5fr) 56px 96px 110px 180px 124px 40px;
+}
+
+.per-row-grid .stepper-box {
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px;
+}
+
+.per-row-grid .stepper-btn {
+  width: 32px;
+  height: 34px;
+  font-size: 16px;
+}
+
+.per-row-grid .stepper-val {
+  width: 44px;
+  font-size: 14px;
 }
 
 .per-row-grid:last-child {

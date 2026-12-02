@@ -34,6 +34,7 @@ export default function InventoryView({
     return 'Tableware & Glassware'
   })
   const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
+  const [invDrinkSub, setInvDrinkSub] = useState('All')
   const [invSearch, setInvSearch] = useState('')
   const [onlyNeedsNaming, setOnlyNeedsNaming] = useState(false)
   const [zoomedItem, setZoomedItem] = useState(null)
@@ -131,7 +132,10 @@ export default function InventoryView({
       return (item.category === 'Non-food' && item.subType === 'Consumables') || item.category === 'Cleaning' || (item.isPoster && item.category === 'Consumables') || item.subType === 'Consumables'
     }
     if (catId === 'Drinks') {
-      return item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks') || item.subType === 'Drinks'
+      const isDrink = item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks') || item.subType === 'Drinks'
+      if (!isDrink) return false
+      if (invDrinkSub === 'All') return true
+      return (item.foodSub || item.subType || 'Beverages') === invDrinkSub
     }
     if (catId === 'Food') {
       if (item.isPoster) return item.category === 'Food' && item.foodSub === invFoodSub
@@ -195,11 +199,21 @@ export default function InventoryView({
 
   const needsBranchPick = isOwner && !ownerBranchPicked
 
+  const isKitchenOrBar = role.id === 'chef' || role.id === 'bartender'
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">📦 {isAr ? `المخزون والجرد والتوالف · ${branchTitle}` : `Inventory & Breakage · ${branchTitle}`}</h1>
+          <h1 className="page-title">
+            📦{' '}
+            {isKitchenOrBar
+              ? isAr
+                ? `المخزون · ${branchTitle}`
+                : `Stock · ${branchTitle}`
+              : isAr
+              ? `المخزون والجرد والتوالف · ${branchTitle}`
+              : `Inventory & Breakage · ${branchTitle}`}
+          </h1>
           <p className="page-subtitle">
             {canLogBreakage
               ? isAr
@@ -386,7 +400,7 @@ export default function InventoryView({
             )}
           </div>
 
-          {unnamedItems.length > 0 && (
+          {(role.id === 'manager' || role.id === 'owner') && unnamedItems.length > 0 && (
             <div
               className="notice notice-amber"
               style={{ marginBottom: 14, justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}
@@ -407,6 +421,24 @@ export default function InventoryView({
               >
                 {onlyNeedsNaming ? 'Show All Categories' : `Show Needs Naming (${unnamedItems.length})`}
               </button>
+            </div>
+          )}
+
+          {!sq && invCategory === 'Drinks' && (
+            <div className="inv-subcat-bar">
+              <div className="inv-subcat-label">Bar &amp; Drinks Subcategory:</div>
+              <div className="inv-subcat-grid">
+                {['All', 'Alcohol', 'Beverages', 'Coffee & Tea', 'Syrups & Juices'].map((sub) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    className={`inv-subcat-btn ${invDrinkSub === sub ? 'active' : ''}`}
+                    onClick={() => setInvDrinkSub(sub)}
+                  >
+                    {sub}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

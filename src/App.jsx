@@ -277,16 +277,24 @@ export default function App() {
   }
 
   const handleResetDemo = () => {
-    localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(SESSION_KEY)
-    setState(createDefaultState())
+    const freshDefaults = createDefaultState()
+    setState((prev) => ({
+      ...freshDefaults,
+      // Preserve Manager-entered item names, custom items & nearby benchmarks;
+      // reset test orders/POs/claims and restore initial loaded inventory counts.
+      itemOverrides: prev.itemOverrides || {},
+      customItems: prev.customItems || [],
+      nearbyPrices: prev.nearbyPrices || {},
+      inventoryRecords: buildInitialInventoryRecords(BRANCHES, CURATED_CATALOG),
+    }))
     setAuthSession(null)
     setPendingRoleId(null)
     setPinVerified(false)
     setPinInput('')
     setPinError('')
     setNavHistory([])
-    notify('Demo state reset — choose role to enter')
+    notify('Test orders reset — inventory & saved item names preserved')
   }
 
   // Inventory, Rename, Custom Item & Breakage Handlers
@@ -1350,7 +1358,11 @@ export default function App() {
 
   const allNavItems = [
     { id: 'overview', label: t.overview, icon: Home },
-    { id: 'inventory', label: t.inventory, icon: Package },
+    {
+      id: 'inventory',
+      label: role.id === 'chef' || role.id === 'bartender' ? (lang === 'ar' ? 'المخزون' : 'Stock') : t.inventory,
+      icon: Package,
+    },
     { id: 'new_request', label: t.newRequest, icon: PlusSquare },
     {
       id: 'my_requests',

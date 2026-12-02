@@ -463,8 +463,22 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {receivablePOs.map((p, idx) => {
-            const isDone = p.receivedQty >= p.orderedQty
+            const linkedIss = state.discrepancies.find((d) => d.refDoc === p.id && d.status !== 'Closed')
+            const isZeroArrived = p.status === 'Not received' || (p.receivedQty === 0 && Boolean(linkedIss))
+            const isPartialOrIssue = !isZeroArrived && (Boolean(linkedIss) || (p.receivedQty > 0 && p.receivedQty < p.orderedQty))
+            const isFullOk = !isZeroArrived && !isPartialOrIssue && p.receivedQty >= p.orderedQty
             const isSelected = p.id === po.id
+
+            const icon = isZeroArrived ? '❌' : isPartialOrIssue ? '⚠️' : isFullOk ? '✅' : `${idx + 1}.`
+            const bg = isZeroArrived ? '#fef2f2' : isPartialOrIssue ? '#fffbeb' : isFullOk ? '#eef8f1' : '#ffffff'
+            const border = isZeroArrived
+              ? '1.5px solid #ef4444'
+              : isPartialOrIssue
+              ? '1.5px solid #f59e0b'
+              : isFullOk
+              ? '1.5px solid #22c55e'
+              : '1.5px solid #d4dfd7'
+
             return (
               <button
                 key={p.id}
@@ -476,15 +490,16 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                   gap: 6,
                   padding: '7px 12px',
                   borderRadius: 10,
-                  border: isSelected ? '2px solid var(--primary)' : '1.5px solid #d4dfd7',
-                  background: isDone ? '#eef8f1' : isSelected ? '#f4f9f5' : '#ffffff',
+                  border,
+                  boxShadow: isSelected ? '0 0 0 2px var(--primary)' : 'none',
+                  background: bg,
                   color: 'var(--text-main)',
                   fontSize: 12.5,
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
-                <span>{isDone ? '✅' : `${idx + 1}.`}</span>
+                <span>{icon}</span>
                 <span>{p.emoji} {p.itemName}</span>
                 <span style={{ opacity: 0.75 }}>({p.receivedQty}/{p.orderedQty} {p.unit})</span>
               </button>

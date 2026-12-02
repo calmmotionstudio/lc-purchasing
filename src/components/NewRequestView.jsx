@@ -41,6 +41,8 @@ function createEmptyRow() {
     inStock: null,
     unitPrice: '',
     qty: '',
+    priority: 'Normal',
+    note: '',
     defaultSupplier: 'Approved Supplier',
   }
 }
@@ -295,6 +297,8 @@ export default function NewRequestView({
         inStock: matched?.stock ?? (r.inStock !== null && r.inStock !== undefined ? Number(r.inStock) : 0),
         lastPaid: resolvedPrice,
         ceiling: matched?.ceiling || resolvedPrice,
+        priority: r.priority || 'Normal',
+        note: (r.note || '').trim(),
         defaultSupplier: r.defaultSupplier || matched?.defaultSupplier || 'Approved Supplier',
       }
     })
@@ -303,11 +307,13 @@ export default function NewRequestView({
 
   const handleSubmitOrder = () => {
     if (validOrderLines.length === 0 || !orderPhysicalChecked) return
+    const hasUrgent = validOrderLines.some((l) => l.priority === 'Urgent')
+    const combinedNotes = validOrderLines.map((l) => (l.note ? `${l.name}: ${l.note}` : '')).filter(Boolean).join(' · ')
     onSubmitPR({
       branchId: activeBranch,
       neededBy,
-      priority,
-      reason,
+      priority: hasUrgent ? 'Urgent' : 'Normal',
+      reason: combinedNotes || reason || 'Daily replenishment',
       lines: validOrderLines,
       physicalChecked: true,
     })
@@ -634,6 +640,50 @@ export default function NewRequestView({
                   </button>
                 )}
               </div>
+
+              {/* Per-item Priority & Note inside the item card */}
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  paddingTop: 4,
+                }}
+              >
+                <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Item priority:</span>
+                <select
+                  className="input"
+                  aria-label="Item priority"
+                  style={{
+                    width: 88,
+                    height: 28,
+                    fontSize: 12,
+                    padding: '0 6px',
+                    color: row.priority === 'Urgent' ? '#b91c1c' : 'var(--text-main)',
+                    fontWeight: row.priority === 'Urgent' ? 700 : 500,
+                  }}
+                  value={row.priority || 'Normal'}
+                  onChange={(e) =>
+                    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, priority: e.target.value } : r)))
+                  }
+                >
+                  <option value="Normal">Normal</option>
+                  <option value="Urgent">Urgent</option>
+                </select>
+                <input
+                  className="input"
+                  aria-label="Item note"
+                  style={{ width: 175, height: 28, fontSize: 12, padding: '0 8px' }}
+                  value={row.note || ''}
+                  onChange={(e) =>
+                    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, note: e.target.value } : r)))
+                  }
+                  placeholder="Item note (optional)"
+                />
+              </div>
             </div>
           )
         })}
@@ -721,26 +771,6 @@ export default function NewRequestView({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, marginLeft: 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <select
-              className="input"
-              aria-label="Priority"
-              style={{ width: 96, height: 30, fontSize: 12, padding: '0 8px' }}
-              value={priority}
-              onChange={(e) => setPriority(e.target.value)}
-            >
-              <option value="Normal">Normal</option>
-              <option value="Urgent">Urgent</option>
-            </select>
-            <input
-              className="input"
-              aria-label="Order Note / Reason"
-              style={{ width: 180, height: 30, fontSize: 12, padding: '0 8px' }}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Note (optional)"
-            />
-          </div>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {lang === 'ar'
               ? 'يُرسل الطلب مباشرة إلى محمد نعمان للموافقة والإرسال للمورد عبر واتساب.'

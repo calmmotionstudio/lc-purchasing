@@ -605,6 +605,8 @@ export default function App() {
         qty: l.qty,
         inStock: l.inStock ?? 0,
         unit: l.unit,
+        priority: l.priority || priority || 'Normal',
+        note: l.note || '',
         lastPaid: l.lastPaid || 0,
         ceiling: l.ceiling || l.lastPaid || 0,
         stage: role.canApproveNeed ? 'Need approved' : 'Need review',

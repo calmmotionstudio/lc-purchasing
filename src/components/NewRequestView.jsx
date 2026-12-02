@@ -306,7 +306,7 @@ export default function NewRequestView({
   const grandTotal = validOrderLines.reduce((sum, l) => sum + l.lastPaid * l.qty, 0)
 
   const handleSubmitOrder = () => {
-    if (validOrderLines.length === 0 || !orderPhysicalChecked) return
+    if (validOrderLines.length === 0) return
     const hasUrgent = validOrderLines.some((l) => l.priority === 'Urgent')
     const combinedNotes = validOrderLines.map((l) => (l.note ? `${l.name}: ${l.note}` : '')).filter(Boolean).join(' · ')
     onSubmitPR({
@@ -315,10 +315,8 @@ export default function NewRequestView({
       priority: hasUrgent ? 'Urgent' : 'Normal',
       reason: combinedNotes || reason || 'Daily replenishment',
       lines: validOrderLines,
-      physicalChecked: true,
     })
     setRows([createEmptyRow()])
-    setOrderPhysicalChecked(false)
     onNavigate('my_requests')
   }
 
@@ -721,55 +719,12 @@ export default function NewRequestView({
         style={{
           marginTop: 14,
           display: 'flex',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           alignItems: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 10px',
-              borderRadius: 8,
-              border: `1.5px solid ${
-                orderPhysicalChecked
-                  ? '#14532d'
-                  : validOrderLines.length > 0
-                  ? '#d97706'
-                  : 'var(--border)'
-              }`,
-              background: orderPhysicalChecked ? '#f0fdf4' : '#ffffff',
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 600,
-              color: orderPhysicalChecked ? '#14532d' : 'var(--text-main)',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={orderPhysicalChecked}
-              onChange={(e) => setOrderPhysicalChecked(e.target.checked)}
-              style={{ width: 15, height: 15, accentColor: '#14532d', cursor: 'pointer' }}
-            />
-            <span>
-              {lang === 'ar'
-                ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
-                : 'I checked physically on stock'}
-            </span>
-          </label>
-          {validOrderLines.length > 0 && !orderPhysicalChecked && (
-            <span style={{ fontSize: 11.5, color: '#b45309', fontWeight: 600 }}>
-              {lang === 'ar'
-                ? '↑ ضع علامة هنا لتفعيل زر الإرسال'
-                : '↑ Tick this box to enable Send Request'}
-            </span>
-          )}
-        </div>
-
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, marginLeft: 'auto' }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {lang === 'ar'
@@ -779,7 +734,7 @@ export default function NewRequestView({
           <button
             type="button"
             className="btn btn-primary btn-lg"
-            disabled={validOrderLines.length === 0 || !orderPhysicalChecked}
+            disabled={validOrderLines.length === 0}
             onClick={handleSubmitOrder}
           >
             <Send size={16} /> Send Request to Mohamed Noman ({validOrderLines.length})

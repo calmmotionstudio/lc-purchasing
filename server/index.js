@@ -50,6 +50,7 @@ const app = express()
 app.use(
   cors({
     origin: [
+      'https://lcpurchasing.duckdns.org',
       'https://calmmotionstudio.github.io',
       'https://centralwarehouse.duckdns.org',
       /^http:\/\/localhost(:\d+)?$/,

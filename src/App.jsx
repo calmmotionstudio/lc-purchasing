@@ -45,7 +45,7 @@ import {
 
 const STORAGE_KEY = 'lc_purchasing_v2_5_clean_roles'
 const SESSION_KEY = 'lc_purchasing_v2_3_session_r1'
-const API_BASE = (import.meta.env.VITE_API_URL || 'https://centralwarehouse.duckdns.org/lc-api').replace(/\/+$/, '')
+const API_BASE = (import.meta.env.VITE_API_URL || 'https://lcpurchasing.duckdns.org').replace(/\/+$/, '')
 
 function createDefaultState() {
   return {

@@ -11,16 +11,16 @@ export default function PurchasingView({
   onSendQuoteToCostControl,
   onCreatePO,
   onApproveAndCreatePO,
+  onSendBatchToSupplier,
   onUpdatePOStatus,
   onResendClaimToSupplier,
   onNavigate,
 }) {
   const canSeePrices = role.canViewPrices
   const [catTab, setCatTab] = useState('All')
-  const [assigneeFilter, setAssigneeFilter] = useState('All')
-  const [selectedLineId, setSelectedLineId] = useState(state.prs[0]?.lines[0]?.lineId || null)
-  const [quoteSupplier, setQuoteSupplier] = useState('')
-  const [quotePrice, setQuotePrice] = useState('')
+  const [uncheckedIds, setUncheckedIds] = useState({})
+  const [batchSupplier, setBatchSupplier] = useState('')
+  const [batchDate, setBatchDate] = useState('2026-11-22')
   const [whatsappPo, setWhatsappPo] = useState(null)
   const [copiedId, setCopiedId] = useState(null)
   const [claimModalIss, setClaimModalIss] = useState(null)
@@ -88,18 +88,19 @@ export default function PurchasingView({
   )
 
   const filteredLines = allLines.filter((l) => {
+    if (l.stage === 'PO Sent (WhatsApp)') return false
     if (branchFilter !== 'all' && l.branchId !== branchFilter) return false
     if (catTab === 'Food' && l.category !== 'Food') return false
     if (catTab === 'Non-food' && l.category === 'Food') return false
-    if (assigneeFilter !== 'All' && l.owner !== assigneeFilter) return false
     return true
   })
 
-  const selectedLine = filteredLines.find((l) => l.lineId === selectedLineId) || filteredLines[0] || null
-
-  const branchSuppliers = selectedLine
-    ? state.posterSnapshot?.branches?.[selectedLine.branchId]?.suppliers || []
-    : []
+  const checkedLines = filteredLines.filter((l) => !uncheckedIds[l.lineId])
+  const activeBranchId = checkedLines[0]?.branchId || filteredLines[0]?.branchId || (branchFilter !== 'all' ? branchFilter : 'boho')
+  const branchSuppliers = state.posterSnapshot?.branches?.[activeBranchId]?.suppliers || []
+  const resolvedBatchSupplier =
+    batchSupplier || checkedLines[0]?.selectedSupplier || branchSuppliers[0]?.name || 'Approved Supplier'
+  const batchTotal = checkedLines.reduce((sum, l) => sum + Number(l.proposedPrice || l.lastPaid || 0) * Number(l.qty || 0), 0)
 
   const readyForPricingCount = allLines.filter((l) => !l.priceApproved && l.needApproved).length
   const approvedToSendCount = allLines.filter((l) => l.priceApproved && l.needApproved && l.stage === 'Approved').length
@@ -108,6 +109,22 @@ export default function PurchasingView({
 
   const formatWhatsappMessage = (po) => {
     const b = BRANCHES.find((x) => x.id === po.branchId)
+    if (Array.isArray(po.items) && po.items.length > 0) {
+      const total = po.items.reduce((s, it) => s + Number(it.orderedQty || 0) * Number(it.approvedPrice || 0), 0)
+      return [
+        `*${b?.entity || 'L&C Restaurant Group'} — ORDER (${po.id})*`,
+        `Branch / Delivery: ${b?.name || po.branchId}`,
+        `Supplier: ${po.supplier}`,
+        `Required date: ${po.expectedDate}`,
+        `---`,
+        ...po.items.map(
+          (it) => `• ${it.itemName}: ${it.orderedQty} ${it.unit}${it.approvedPrice > 0 ? ` @ EGP ${it.approvedPrice}/${it.unit}` : ''}`
+        ),
+        `---`,
+        ...(total > 0 ? [`Total (excl. tax): EGP ${total.toLocaleString()}`] : []),
+        `Please confirm availability and delivery time. (Ref: ${po.prId})`,
+      ].join('\n')
+    }
     return [
       `*${b?.entity || 'L&C Restaurant Group'} — ${po.id} (Rev ${po.revision})*`,
       `Branch / Delivery: ${b?.name || po.branchId}`,
@@ -262,227 +279,165 @@ export default function PurchasingView({
             </button>
           ))}
         </div>
-
-        <div className="select-pill">
-          <span>Assignee:</span>
-          <select value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)}>
-            <option value="All">All assignees</option>
-            <option value="Mona">Mona</option>
-            <option value="Omar">Omar</option>
-            <option value="Cost Control">Cost Control</option>
-            <option value="HR">HR</option>
-          </select>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600 }}>
+          Selected to send: <strong style={{ color: 'var(--primary)' }}>{checkedLines.length}</strong> / {filteredLines.length} item(s)
         </div>
       </div>
 
-      <div className="grid-2" style={{ marginBottom: 20 }}>
-        {/* Left: Requests Queue */}
+      <div className="grid-2" style={{ marginBottom: 20, alignItems: 'start' }}>
+        {/* Left: Approved Items Checklist (uncheck any item to exclude) */}
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Request / Item</th>
+                <th style={{ width: 38 }}>✓</th>
+                <th>Item</th>
                 <th>{t.restaurant}</th>
-                <th>Stage</th>
-                <th>Owner</th>
-                <th>Due</th>
-                <th>Next action</th>
+                <th>In Stock</th>
+                <th>Order Qty</th>
+                {canSeePrices && <th>Est. Total</th>}
               </tr>
             </thead>
             <tbody>
               {filteredLines.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>
-                    No requests match the selected branch/filter.
+                  <td colSpan={canSeePrices ? 6 : 5} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>
+                    No pending items to order right now. Approve items in Requests first.
                   </td>
                 </tr>
-              ) : filteredLines.map((line) => (
-                <tr
-                  key={line.lineId}
-                  className={`clickable ${selectedLine?.lineId === line.lineId ? 'selected' : ''}`}
-                  onClick={() => {
-                    setSelectedLineId(line.lineId)
-                    setQuoteSupplier(line.selectedSupplier || '')
-                    setQuotePrice(String(line.proposedPrice || ''))
-                  }}
-                >
-                  <td>
-                    <div className="item-cell">
-                      <div className="item-thumb">{line.emoji}</div>
-                      <div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{line.prId}</div>
-                        <div style={{ fontWeight: 600 }}>{line.itemName} · {line.qty} {line.unit}</div>
+              ) : filteredLines.map((line) => {
+                const isChecked = !uncheckedIds[line.lineId]
+                const unitP = Number(line.proposedPrice || line.lastPaid || 0)
+                return (
+                  <tr
+                    key={line.lineId}
+                    className={`clickable ${isChecked ? 'selected' : ''}`}
+                    onClick={() =>
+                      setUncheckedIds((prev) => ({
+                        ...prev,
+                        [line.lineId]: !prev[line.lineId],
+                      }))
+                    }
+                  >
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          e.stopPropagation()
+                          setUncheckedIds((prev) => ({
+                            ...prev,
+                            [line.lineId]: !e.target.checked,
+                          }))
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <div className="item-cell">
+                        <div className="item-thumb">{line.emoji}</div>
+                        <div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{line.prId}</div>
+                          <div style={{ fontWeight: 700 }}>{line.itemName}</div>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td>{branchName(line.branchId)}</td>
-                  <td>
-                    <span
-                      className={`pill ${
-                        line.stage === 'Approved' || line.stage === 'Need approved'
-                          ? 'pill-green'
-                          : line.stage.includes('review') || line.stage.includes('confirmation')
-                          ? 'pill-amber'
-                          : 'pill-gray'
-                      }`}
-                    >
-                      {line.stage}
-                    </span>
-                  </td>
-                  <td>{line.owner}</td>
-                  <td>
-                    <span className={`pill ${line.overdue ? 'pill-red' : 'pill-amber'}`}>{line.due}</span>
-                  </td>
-                  <td>
-                    {!line.needApproved ? (
-                      <button
-                        className="btn btn-primary"
-                        style={{ minHeight: 32, fontSize: 12 }}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          if (onApproveAndCreatePO) {
-                            const po = onApproveAndCreatePO(line, {
-                              supplier: line.selectedSupplier,
-                              price: line.proposedPrice || line.lastPaid || 0,
-                            })
-                            if (po) setWhatsappPo(po)
-                          }
-                        }}
-                      >
-                        <MessageSquare size={13} /> Approve & WhatsApp PO
-                      </button>
-                    ) : line.stage === 'Approved' || line.stage === 'Need approved' ? (
-                      <button
-                        className="btn btn-primary"
-                        style={{ minHeight: 32, fontSize: 12 }}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          const po = onCreatePO(line)
-                          if (po) setWhatsappPo(po)
-                        }}
-                      >
-                        {t.createPo} & WhatsApp
-                      </button>
-                    ) : line.stage === 'Price review' ? (
-                      <button
-                        className="btn btn-outline"
-                        style={{ minHeight: 32, fontSize: 12 }}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onNavigate('price_review', line.lineId)
-                        }}
-                      >
-                        Price review
-                      </button>
-                    ) : (
-                      <span className="pill pill-green" style={{ fontSize: 11.5 }}>{line.stage}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td>{branchName(line.branchId)}</td>
+                    <td><span className="pill pill-gray">{line.inStock ?? '—'} {line.unit}</span></td>
+                    <td><strong>{line.qty} {line.unit}</strong></td>
+                    {canSeePrices && <td><strong>EGP {(unitP * line.qty).toLocaleString()}</strong></td>}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
 
-        {/* Right: Selected Item Detail & Quote Entry */}
-        {selectedLine && (
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-              <div className="item-thumb" style={{ width: 48, height: 48, fontSize: 26 }}>{selectedLine.emoji}</div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 16 }}>
-                  {selectedLine.itemName} · {selectedLine.qty} {selectedLine.unit}
-                </div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  {selectedLine.prId} · {branchName(selectedLine.branchId)} · Rev {selectedLine.revision}
-                </div>
-              </div>
+        {/* Right: Order Summary & Send Request to Supplier */}
+        <div className="card">
+          <div className="card-title" style={{ marginBottom: 10 }}>
+            <span>Order Summary &amp; Send to Supplier</span>
+            <span className="pill pill-green">{checkedLines.length} items</span>
+          </div>
+
+          {checkedLines.length === 0 ? (
+            <div className="notice notice-amber">
+              <span>Check at least one item on the left to send to the supplier.</span>
             </div>
-
-            {!canSeePrices ? (
-              <div className="notice notice-amber">
-                <Lock size={16} />
-                <span>Supplier prices & quotes are hidden for this role (ACC02).</span>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ maxHeight: 220, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 12px', background: '#fafcfa' }}>
+                {checkedLines.map((l) => (
+                  <div key={l.lineId} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px dashed #e5ece6', fontSize: 13 }}>
+                    <span>{l.emoji} <strong>{l.itemName}</strong> × {l.qty} {l.unit}</span>
+                    {canSeePrices && (
+                      <span style={{ fontWeight: 700 }}>
+                        EGP {(Number(l.proposedPrice || l.lastPaid || 0) * l.qty).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Last paid in Poster</span>
-                  <strong>EGP {selectedLine.lastPaid}/{selectedLine.unit}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Approved ceiling</span>
-                  <strong>EGP {selectedLine.ceiling}/{selectedLine.unit}</strong>
-                </div>
 
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                    Supplier (incl. live Poster suppliers for {branchName(selectedLine.branchId)})
-                  </label>
-                  <select
-                    className="input"
-                    style={{ width: '100%' }}
-                    value={quoteSupplier || selectedLine.selectedSupplier || ''}
-                    onChange={(e) => setQuoteSupplier(e.target.value)}
-                  >
-                    <option value={selectedLine.selectedSupplier}>{selectedLine.selectedSupplier}</option>
-                    {branchSuppliers.map((s) => (
+              <div>
+                <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 4 }}>
+                  Supplier ({branchName(activeBranchId)})
+                </label>
+                <select
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={resolvedBatchSupplier}
+                  onChange={(e) => setBatchSupplier(e.target.value)}
+                >
+                  <option value={resolvedBatchSupplier}>{resolvedBatchSupplier}</option>
+                  {branchSuppliers
+                    .filter((s) => s.name !== resolvedBatchSupplier)
+                    .map((s) => (
                       <option key={s.poster_supplier_id} value={s.name}>{s.name}</option>
                     ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                    New supplier quote (EGP / {selectedLine.unit})
-                  </label>
-                  <input
-                    type="number"
-                    className="input"
-                    style={{ width: '100%', fontWeight: 700 }}
-                    value={quotePrice || selectedLine.proposedPrice || ''}
-                    onChange={(e) => setQuotePrice(e.target.value)}
-                  />
-                </div>
-
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  Delivery: <strong>Included</strong> · Tax basis: <strong>Excluding tax</strong>
-                </div>
-
-                {!selectedLine.needApproved ? (
-                  <button
-                    className="btn btn-primary btn-lg"
-                    style={{ marginTop: 6 }}
-                    onClick={() => {
-                      if (onApproveAndCreatePO) {
-                        const po = onApproveAndCreatePO(selectedLine, {
-                          supplier: quoteSupplier || selectedLine.selectedSupplier,
-                          price: Number(quotePrice || selectedLine.proposedPrice || selectedLine.lastPaid || 0),
-                        })
-                        if (po) setWhatsappPo(po)
-                      }
-                    }}
-                  >
-                    <MessageSquare size={16} /> Approve Chef Request & Send via WhatsApp
-                  </button>
-                ) : (
-                  <button
-                    className="btn btn-primary btn-lg"
-                    style={{ marginTop: 6 }}
-                    onClick={() => {
-                      onSendQuoteToCostControl(selectedLine.prId, selectedLine.lineId, {
-                        supplier: quoteSupplier || selectedLine.selectedSupplier,
-                        price: Number(quotePrice || selectedLine.proposedPrice),
-                      })
-                    }}
-                  >
-                    <Send size={16} /> {t.sendToCostControl}
-                  </button>
-                )}
+                </select>
               </div>
-            )}
-          </div>
-        )}
+
+              <div>
+                <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 4 }}>
+                  Expected Delivery Date
+                </label>
+                <input
+                  type="date"
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={batchDate}
+                  onChange={(e) => setBatchDate(e.target.value)}
+                />
+              </div>
+
+              {canSeePrices && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: 10, background: '#f2f7f3', border: '1px solid #d4dfd7' }}>
+                  <span style={{ fontWeight: 700, fontSize: 13.5 }}>Total Order Cost</span>
+                  <strong style={{ fontSize: 18, color: 'var(--sidebar-bg)' }}>
+                    EGP {batchTotal.toLocaleString()}
+                  </strong>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={() => {
+                  if (onSendBatchToSupplier) {
+                    const batch = onSendBatchToSupplier(checkedLines, {
+                      supplier: resolvedBatchSupplier,
+                      expectedDate: batchDate,
+                    })
+                    if (batch) setWhatsappPo(batch)
+                  }
+                }}
+              >
+                <MessageSquare size={16} /> Send Request to Supplier (WhatsApp)
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Active Supplier Orders (POs) */}

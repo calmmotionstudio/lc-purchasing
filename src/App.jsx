@@ -474,6 +474,7 @@ export default function App() {
         category: l.category || 'Food',
         emoji: l.emoji || '📦',
         qty: l.qty,
+        inStock: l.inStock ?? 0,
         unit: l.unit,
         lastPaid: l.lastPaid || 0,
         ceiling: l.ceiling || l.lastPaid || 0,
@@ -670,6 +671,73 @@ export default function App() {
     }))
     notify(`${poId} created`)
     return newPo
+  }
+
+  const handleSendBatchToSupplier = (selectedLines, { supplier, expectedDate }) => {
+    if (!selectedLines || selectedLines.length === 0) return null
+    const basePoNum = 2062 + state.pos.length
+    const resolvedSupplier = supplier || selectedLines[0]?.selectedSupplier || 'Approved Supplier'
+    const resolvedDate = expectedDate || selectedLines[0]?.neededBy || '2026-11-22'
+    const createdPOs = selectedLines.map((line, i) => {
+      const resolvedPrice = Number(line.proposedPrice ?? line.lastPaid ?? 0)
+      return {
+        id: `PO-${basePoNum + i}`,
+        prId: line.prId,
+        branchId: line.branchId,
+        supplier: resolvedSupplier,
+        category: line.category || 'Food',
+        itemId: line.itemId,
+        itemName: line.itemName,
+        itemNameAr: line.itemNameAr,
+        spec: `Unit: ${line.unit}`,
+        emoji: line.emoji,
+        orderedQty: line.qty,
+        receivedQty: 0,
+        unit: line.unit,
+        approvedPrice: resolvedPrice,
+        invoiceAmount: line.qty * resolvedPrice,
+        expectedDate: resolvedDate,
+        revision: 1,
+        status: 'Sent',
+        sentVia: 'WhatsApp',
+        sentAt: nowStr(),
+        postingStatus: 'Pending validation',
+      }
+    })
+    const lineIdSet = new Set(selectedLines.map((l) => l.lineId))
+    setState((prev) => ({
+      ...prev,
+      pos: [...createdPOs, ...prev.pos],
+      prs: prev.prs.map((pr) => ({
+        ...pr,
+        lines: pr.lines.map((l) =>
+          lineIdSet.has(l.lineId)
+            ? {
+                ...l,
+                needApproved: true,
+                priceApproved: true,
+                selectedSupplier: resolvedSupplier,
+                stage: 'PO Sent (WhatsApp)',
+                owner: 'Mohamed Noman',
+              }
+            : l
+        ),
+      })),
+      auditLog: appendAudit(
+        prev,
+        selectedLines[0]?.branchId || 'all',
+        `Mohamed Noman sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp (${createdPOs.map((p) => p.id).join(', ')})`
+      ),
+    }))
+    notify(`Sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp`)
+    return {
+      id: createdPOs.map((p) => p.id).join(', '),
+      branchId: selectedLines[0]?.branchId,
+      supplier: resolvedSupplier,
+      expectedDate: resolvedDate,
+      items: createdPOs,
+      prId: selectedLines.map((l) => l.prId).filter((v, i, a) => a.indexOf(v) === i).join(', '),
+    }
   }
 
   const handleApproveAndCreatePO = (line, { supplier, price }) => {
@@ -1280,7 +1348,16 @@ export default function App() {
     { id: 'new_request', label: t.newRequest, icon: PlusSquare },
     {
       id: 'my_requests',
-      label: role.id === 'owner' ? (lang === 'ar' ? 'الطلبات والأوامر' : 'Requests & Orders') : t.myRequests,
+      label:
+        role.id === 'receiving'
+          ? lang === 'ar'
+            ? 'الطلبات الواردة'
+            : 'Requests'
+          : role.id === 'owner'
+          ? lang === 'ar'
+            ? 'الطلبات والأوامر'
+            : 'Requests & Orders'
+          : t.myRequests,
       icon: FileText,
     },
     { id: 'purchasing', label: t.purchasing, icon: ShoppingCart },
@@ -1480,6 +1557,7 @@ export default function App() {
               onSendQuoteToCostControl={handleSendQuoteToCostControl}
               onCreatePO={handleCreatePO}
               onApproveAndCreatePO={handleApproveAndCreatePO}
+              onSendBatchToSupplier={handleSendBatchToSupplier}
               onUpdatePOStatus={handleUpdatePOStatus}
               onResendClaimToSupplier={handleResendClaimToSupplier}
               onNavigate={handleNavigate}

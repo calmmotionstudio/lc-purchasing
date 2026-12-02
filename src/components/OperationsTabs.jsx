@@ -422,14 +422,25 @@ export function MyRequestsView({
           <h1 className="page-title">
             {role.id === 'owner'
               ? (lang === 'ar' ? 'الطلبات وأوامر الشراء' : 'Branch Requests & Orders')
+              : role.id === 'receiving'
+              ? (lang === 'ar' ? 'الطلبات الواردة من الفروع' : 'Requests')
               : (lang === 'ar' ? 'طلباتي' : 'Branch Requests (PRs)')}
           </h1>
           <p className="page-subtitle">
             {role.id === 'owner'
-              ? 'Read-only executive view of branch requests. Owner can review exceptions or request a report from Noman / Cost Control.'
-              : 'WF02: Food lines can proceed independently while Non-food / Equipment approvals wait.'}
+              ? 'Read-only executive view of branch requests.'
+              : 'Review stock vs requested quantities, approve items, then open Purchasing to send to suppliers.'}
           </p>
         </div>
+        {(role.id === 'receiving' || role.id === 'purchasing') && (
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            onClick={() => onNavigate('purchasing')}
+          >
+            Open Purchasing →
+          </button>
+        )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -474,7 +485,8 @@ export function MyRequestsView({
                   <thead>
                     <tr>
                       <th>Item</th>
-                      <th>Qty</th>
+                      <th>In Stock</th>
+                      <th>Order Qty</th>
                       {canSeePrices && <th>Last paid</th>}
                       {canSeePrices && <th>Estimate</th>}
                       <th>Approval / Stage</th>
@@ -482,10 +494,16 @@ export function MyRequestsView({
                     </tr>
                   </thead>
                   <tbody>
-                    {pr.lines.map((l) => (
+                    {pr.lines.map((l) => {
+                      const fallbackPoster = state.posterSnapshot?.branches?.[pr.branchId]?.items?.find(
+                        (p) => `POS-${pr.branchId}-${p.poster_id}` === l.itemId || p.name.toLowerCase() === l.itemName?.toLowerCase()
+                      )
+                      const stockVal = l.inStock !== undefined && l.inStock !== null ? l.inStock : (fallbackPoster?.poster_stock ?? '—')
+                      return (
                       <tr key={l.lineId}>
                         <td><strong>{l.emoji} {lang === 'ar' ? l.itemNameAr : l.itemName}</strong></td>
-                        <td>{l.qty} {l.unit}</td>
+                        <td><span className="pill pill-gray">{stockVal} {l.unit}</span></td>
+                        <td><strong>{l.qty} {l.unit}</strong></td>
                         {canSeePrices && <td>EGP {l.lastPaid}/{l.unit}</td>}
                         {canSeePrices && <td><strong>EGP {(l.qty * l.lastPaid).toLocaleString()}</strong></td>}
                         <td>
@@ -525,7 +543,8 @@ export function MyRequestsView({
                           )}
                         </td>
                       </tr>
-                    ))}
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

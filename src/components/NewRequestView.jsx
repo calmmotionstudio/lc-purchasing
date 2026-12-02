@@ -280,6 +280,7 @@ export default function NewRequestView({
         emoji: r.emoji || matched?.emoji || '📦',
         unit: r.unit || matched?.unit || 'pcs',
         qty: Number(r.qty),
+        inStock: matched?.stock ?? (r.inStock !== null && r.inStock !== undefined ? Number(r.inStock) : 0),
         lastPaid: resolvedPrice,
         ceiling: matched?.ceiling || resolvedPrice,
         defaultSupplier: r.defaultSupplier || matched?.defaultSupplier || 'Approved Supplier',

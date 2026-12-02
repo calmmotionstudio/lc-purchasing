@@ -1060,21 +1060,42 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
   const openCount = checks.filter((c) => c.status === 'Open').length
   const matchedCount = checks.filter((c) => c.status === 'Resolved' || c.status === 'Matched').length
 
+  const branchRecs = state.inventoryRecords?.[activeBranch] || {}
+  const resolveItemWithRecords = (item) => {
+    const ov = state.itemOverrides?.[item.id]
+    const rec = branchRecs[item.id]
+    const baseInitial = rec?.initialQty !== undefined ? Number(rec.initialQty) : Number(item.posterStock?.[activeBranch] ?? item.stockFallback ?? 0)
+    const lost = Number(rec?.lostQty || 0)
+    const avail = Math.max(0, Number((baseInitial - lost).toFixed(3)))
+    return {
+      ...item,
+      name: ov?.name || item.name,
+      spec: ov?.spec ?? item.spec,
+      posterStock: { ...(item.posterStock || {}), [activeBranch]: avail },
+    }
+  }
+
   const branchCheckItems = [
-    ...CURATED_CATALOG.filter((c) => !c.onlyBranches || c.onlyBranches.includes(activeBranch)),
-    ...(state.posterSnapshot?.branches?.[activeBranch]?.items || []).slice(0, 30).map((p) => ({
-      id: `POS-${activeBranch}-${p.poster_id}`,
-      name: p.name,
-      nameAr: p.name,
-      spec: `Poster ID #${p.poster_id}`,
-      category: 'Poster Food / Bar',
-      unit: p.unit || 'pcs',
-      emoji: '📦',
-      posterStock: { [activeBranch]: p.poster_stock || 0 },
-      targetCoverage: { [activeBranch]: p.min_limit > 0 ? p.min_limit : Math.ceil((p.poster_stock || 0) + 5) },
-      incomingQty: { [activeBranch]: 0 },
-      checkPolicy: 'Optional',
-    })),
+    ...(state.customItems || [])
+      .filter((c) => c.branchId === activeBranch || c.branchId === 'all')
+      .map(resolveItemWithRecords),
+    ...CURATED_CATALOG.filter((c) => !c.onlyBranches || c.onlyBranches.includes(activeBranch)).map(resolveItemWithRecords),
+    ...(state.posterSnapshot?.branches?.[activeBranch]?.items || []).slice(0, 60).map((p) => {
+      const id = `POSTER-${p.poster_id}`
+      return resolveItemWithRecords({
+        id,
+        name: p.name,
+        nameAr: p.name,
+        spec: `Poster ID #${p.poster_id}`,
+        category: 'Poster Food / Bar',
+        unit: p.unit || 'pcs',
+        emoji: '📦',
+        posterStock: { [activeBranch]: p.poster_stock || 0 },
+        targetCoverage: { [activeBranch]: p.min_limit > 0 ? p.min_limit : Math.ceil((p.poster_stock || 0) + 5) },
+        incomingQty: { [activeBranch]: 0 },
+        checkPolicy: 'Optional',
+      })
+    }),
   ]
 
   const [staffItemId, setStaffItemId] = useState(branchCheckItems[0]?.id || '')

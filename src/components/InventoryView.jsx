@@ -1166,9 +1166,19 @@ export default function InventoryView({
                 2. Write what broke, spoiled, or went missing (one item per line):
               </label>
               <textarea
-                className="input"
-                rows={4}
-                style={{ width: '100%', padding: 10, fontFamily: 'inherit', fontSize: 13.5 }}
+                className="textarea"
+                rows={6}
+                style={{
+                  width: '100%',
+                  minHeight: 165,
+                  height: 'auto',
+                  padding: '12px 14px',
+                  fontFamily: 'inherit',
+                  fontSize: 14,
+                  lineHeight: 1.5,
+                  resize: 'vertical',
+                  boxSizing: 'border-box',
+                }}
                 placeholder={'Examples:\n2 kg chicken breast spoiled\n3 beer stella broken\n1.5 L milk missing\n4 highball glass broken'}
                 value={dailyListText}
                 onChange={(e) => setDailyListText(e.target.value)}

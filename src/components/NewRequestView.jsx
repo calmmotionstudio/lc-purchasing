@@ -678,43 +678,50 @@ export default function NewRequestView({
         </div>
       )}
 
-      <div className="notice notice-amber" style={{ marginTop: 14, justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <AlertTriangle size={16} />
+      <div
+        style={{
+          marginTop: 16,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '6px 10px',
+            borderRadius: 8,
+            border: `1px solid ${orderPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+            background: orderPhysicalChecked ? '#f0fdf4' : '#ffffff',
+            cursor: 'pointer',
+            fontSize: 13,
+            fontWeight: 600,
+            color: orderPhysicalChecked ? '#14532d' : 'var(--text-main)',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={orderPhysicalChecked}
+            onChange={(e) => setOrderPhysicalChecked(e.target.checked)}
+            style={{ width: 15, height: 15, accentColor: '#14532d', cursor: 'pointer' }}
+          />
           <span>
+            {lang === 'ar'
+              ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+              : 'I checked physically on stock'}
+          </span>
+        </label>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, marginLeft: 'auto' }}>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {lang === 'ar'
               ? 'يُرسل الطلب مباشرة إلى محمد نعمان للموافقة والإرسال للمورد عبر واتساب.'
               : 'Request is sent directly to Mohamed Noman for approval and WhatsApp order to the supplier.'}
           </span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '8px 12px',
-              borderRadius: 10,
-              border: `1.5px solid ${orderPhysicalChecked ? '#14532d' : 'var(--border)'}`,
-              background: orderPhysicalChecked ? '#f0fdf4' : '#fff',
-              cursor: 'pointer',
-              fontSize: 13.5,
-              fontWeight: 700,
-              color: orderPhysicalChecked ? '#14532d' : 'var(--text-main)',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={orderPhysicalChecked}
-              onChange={(e) => setOrderPhysicalChecked(e.target.checked)}
-              style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
-            />
-            <span>
-              {lang === 'ar'
-                ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
-                : 'I checked physically on stock'}
-            </span>
-          </label>
           <button
             type="button"
             className="btn btn-primary btn-lg"

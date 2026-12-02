@@ -69,10 +69,10 @@ export default function NewRequestView({
   const [reason, setReason] = useState('Daily replenishment')
   const [zoomPhoto, setZoomPhoto] = useState(null)
   const [browseSearch, setBrowseSearch] = useState('')
-  const [browseCat, setBrowseCat] = useState('All')
+  const [browseCat, setBrowseCat] = useState('')
 
   useEffect(() => {
-    setBrowseCat('All')
+    setBrowseCat('')
   }, [activeBranch, role.id])
 
   // Modals for renaming / adding items
@@ -734,9 +734,10 @@ export default function NewRequestView({
           }
 
           const tabList = Array.from(new Set(catalogItems.map(getBrowseTab).filter(Boolean)))
+          const activeBrowseTab = tabList.includes(browseCat) ? browseCat : tabList[0] || ''
           const bq = browseSearch.trim().toLowerCase()
           const visibleCards = catalogItems.filter((item) => {
-            if (browseCat !== 'All' && getBrowseTab(item) !== browseCat) return false
+            if (!bq && activeBrowseTab && getBrowseTab(item) !== activeBrowseTab) return false
             if (!bq) return true
             return (
               item.name.toLowerCase().includes(bq) ||
@@ -784,16 +785,13 @@ export default function NewRequestView({
           return (
             <>
               <div className="visual-cat-pills">
-                {['All', ...tabList].map((cat) => {
-                  const count =
-                    cat === 'All'
-                      ? catalogItems.length
-                      : catalogItems.filter((c) => getBrowseTab(c) === cat).length
+                {tabList.map((cat) => {
+                  const count = catalogItems.filter((c) => getBrowseTab(c) === cat).length
                   return (
                     <button
                       key={cat}
                       type="button"
-                      className={`visual-cat-pill ${browseCat === cat ? 'active' : ''}`}
+                      className={`visual-cat-pill ${activeBrowseTab === cat ? 'active' : ''}`}
                       onClick={() => setBrowseCat(cat)}
                     >
                       {cat} ({count})

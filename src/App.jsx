@@ -1028,14 +1028,8 @@ export default function App() {
             }}
           >
             <div>
-              <div style={{ fontSize: 22, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span>{t.brand}</span>
-                <span style={{ background: 'rgba(255,255,255,0.16)', fontSize: 12, padding: '2px 9px', borderRadius: 999 }}>
-                  Food · Packaging · Inventory
-                </span>
-              </div>
-              <div style={{ fontSize: 13, opacity: 0.85, marginTop: 4 }}>
-                4 Restaurants · Boho · El Gouna · Cairo (Added 26 May, 2026) · Saigon
+              <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>
+                LNC Purchasing
               </div>
             </div>
             <div className="lang-toggle" style={{ background: 'rgba(255,255,255,0.12)' }}>

@@ -22,11 +22,14 @@ export function MyRequestsView({
   onNavigate,
 }) {
   const canSeePrices = role.canViewPrices
+  const isBuyerRole = role.id === 'receiving' || role.id === 'purchasing'
   const prs = state.prs
     .filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
     .map((p) => ({
       ...p,
-      lines: (p.lines || []).filter((l) => isCategoryAllowedForRole(l.category, role.id)),
+      lines: (p.lines || []).filter(
+        (l) => isCategoryAllowedForRole(l.category, role.id) && (!isBuyerRole || l.stage !== 'PO Sent (WhatsApp)')
+      ),
     }))
     .filter((p) => p.lines.length > 0)
   const branchPOs = state.pos.filter(
@@ -432,16 +435,20 @@ export function MyRequestsView({
               : 'Review stock vs requested quantities, approve items, then open Purchasing to send to suppliers.'}
           </p>
         </div>
-        {(role.id === 'receiving' || role.id === 'purchasing') && (
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            onClick={() => onNavigate('purchasing')}
-          >
-            Open Purchasing →
-          </button>
-        )}
       </div>
+
+      {prs.length === 0 && (
+        <div className="card">
+          <div className="notice notice-green">
+            <CheckCircle2 size={18} />
+            <span>
+              {lang === 'ar'
+                ? 'لا توجد طلبات بانتظار الموافقة حالياً.'
+                : 'No pending requests waiting for approval right now.'}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {prs.map((pr) => {
@@ -520,14 +527,10 @@ export function MyRequestsView({
                             >
                               <CheckCircle2 size={14} /> Approve need
                             </button>
-                          ) : (role.id === 'purchasing' || role.id === 'owner' || role.id === 'receiving') && l.needApproved ? (
-                            <button
-                              className="btn btn-outline"
-                              style={{ minHeight: 32, fontSize: 12 }}
-                              onClick={() => onNavigate('purchasing')}
-                            >
-                              Open in Purchasing
-                            </button>
+                          ) : l.needApproved ? (
+                            <span className="pill pill-green" style={{ fontSize: 12 }}>
+                              <CheckCircle2 size={13} /> Approved
+                            </span>
                           ) : role.canApprovePrice && !l.priceApproved && l.needApproved ? (
                             <button
                               className="btn btn-outline"
@@ -538,7 +541,7 @@ export function MyRequestsView({
                             </button>
                           ) : (
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {l.needApproved ? `Owner: ${l.owner}` : 'Awaiting Manager/HR'}
+                              Awaiting approval
                             </span>
                           )}
                         </td>
@@ -548,6 +551,17 @@ export function MyRequestsView({
                   </tbody>
                 </table>
               </div>
+              {isBuyerRole && pr.lines.some((l) => l.needApproved) && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => onNavigate('purchasing')}
+                  >
+                    Open Purchasing ({pr.lines.filter((l) => l.needApproved).length} approved) →
+                  </button>
+                </div>
+              )}
             </div>
           )
         })}
@@ -868,40 +882,173 @@ export function IntegrationsView({ state, role }) {
   )
 }
 
-export function HistoryView({ state, branchFilter, lang }) {
-  const logs = state.auditLog.filter((a) => branchFilter === 'all' || a.branchId === branchFilter || a.branchId === 'all')
+export function HistoryView({ state, branchFilter, role, lang }) {
+  const canSeePrices = role ? role.canViewPrices : true
+  const pos = (state.pos || []).filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
+  const logs = (state.auditLog || []).filter((a) => branchFilter === 'all' || a.branchId === branchFilter || a.branchId === 'all')
+
+  const fullyReceived = pos.filter((p) => p.status === 'Received' && p.receivedQty >= p.orderedQty).length
+  const issueCount = pos.filter((p) => p.status === 'Part received' || p.receivedQty < p.orderedQty && p.receivedQty > 0).length +
+    (state.discrepancies || []).filter((d) => (branchFilter === 'all' || d.branchId === branchFilter) && d.status !== 'Closed').length
+  const totalSpend = pos.reduce((sum, p) => sum + Number(p.invoiceAmount || 0), 0)
+
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Immutable Audit Log & Stock Checks (DAT04)</h1>
-          <p className="page-subtitle">Actor, role, timestamp (Africa/Cairo), revision and action history.</p>
+          <h1 className="page-title">
+            {lang === 'ar' ? 'سجل الطلبات والاستلام' : 'Order & Delivery History'}
+          </h1>
+          <p className="page-subtitle">
+            {lang === 'ar'
+              ? 'ملخص واضح لما تم طلبه وما وصل فعلياً مع الفروقات والموردين.'
+              : 'Clear overview of what was ordered, what arrived, shortages/issues, and supplier totals.'}
+          </p>
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Actor</th>
-              <th>Branch</th>
-              <th>Rev</th>
-              <th>Audit Event</th>
-            </tr>
-          </thead>
-          <tbody>
-            {logs.map((a) => (
-              <tr key={a.id}>
-                <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}><History size={13} style={{ marginInlineEnd: 5 }} />{a.time}</td>
-                <td><strong>{a.actor}</strong> <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>({a.role})</span></td>
-                <td>{branchName(a.branchId, lang)}</td>
-                <td><span className="pill pill-gray">{a.rev}</span></td>
-                <td>{a.action}</td>
+      <div className="kpi-grid" style={{ marginBottom: 16 }}>
+        <div className="kpi-card">
+          <div className="kpi-icon"><History size={20} /></div>
+          <div>
+            <div className="kpi-label">Total Orders (POs)</div>
+            <div className="kpi-value">{pos.length}</div>
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-icon" style={{ color: '#15803d', background: '#dcfce7' }}><CheckCircle2 size={20} /></div>
+          <div>
+            <div className="kpi-label">Fully Received</div>
+            <div className="kpi-value">{fullyReceived}</div>
+          </div>
+        </div>
+        <div className="kpi-card amber">
+          <div className="kpi-icon"><AlertTriangle size={20} /></div>
+          <div>
+            <div className="kpi-label">Shortages / Issues</div>
+            <div className="kpi-value">{issueCount}</div>
+          </div>
+        </div>
+        {canSeePrices && (
+          <div className="kpi-card">
+            <div className="kpi-icon"><Database size={20} /></div>
+            <div>
+              <div className="kpi-label">Total Ordered Value</div>
+              <div className="kpi-value" style={{ fontSize: 19 }}>EGP {totalSpend.toLocaleString()}</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card-title">
+          <span>Orders vs Actual Received</span>
+          <span className="pill pill-gray">{pos.length} orders</span>
+        </div>
+        <div className="table-wrap" style={{ border: 'none' }}>
+          <table>
+            <thead>
+              <tr>
+                <th>Date / PO #</th>
+                <th>Restaurant</th>
+                <th>Item</th>
+                <th>Ordered</th>
+                <th>Received</th>
+                <th>Variance / Notes</th>
+                {canSeePrices && <th>Supplier &amp; Cost</th>}
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {pos.length === 0 ? (
+                <tr>
+                  <td colSpan={canSeePrices ? 8 : 7} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>
+                    No orders sent yet.
+                  </td>
+                </tr>
+              ) : (
+                pos.map((p) => {
+                  const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
+                  const linkedIssue = (state.discrepancies || []).find((d) => d.refDoc === p.id)
+                  const isOk = p.status === 'Received' && diff >= 0 && !linkedIssue
+                  const hasProblem = Boolean(linkedIssue) || (p.receivedQty > 0 && diff < 0)
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{p.id}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.sentAt || p.expectedDate}</div>
+                      </td>
+                      <td>{branchName(p.branchId, lang)}</td>
+                      <td>
+                        <strong>{p.emoji} {lang === 'ar' ? p.itemNameAr || p.itemName : p.itemName}</strong>
+                      </td>
+                      <td><strong>{p.orderedQty} {p.unit}</strong></td>
+                      <td>
+                        <strong style={{ color: hasProblem ? '#be123c' : p.receivedQty > 0 ? '#15803d' : 'var(--text-muted)' }}>
+                          {p.receivedQty || 0} {p.unit}
+                        </strong>
+                      </td>
+                      <td style={{ fontSize: 12.5 }}>
+                        {linkedIssue ? (
+                          <span style={{ color: '#be123c', fontWeight: 600 }}>
+                            {linkedIssue.condition || linkedIssue.type}
+                            {diff < 0 ? ` (${diff} ${p.unit})` : ''}
+                          </span>
+                        ) : p.receivedQty > 0 ? (
+                          <span style={{ color: '#15803d' }}>Matched ({p.lastReceiptNote || 'OK'})</span>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>Awaiting delivery</span>
+                        )}
+                      </td>
+                      {canSeePrices && (
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{p.supplier}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                            EGP {Number(p.invoiceAmount || 0).toLocaleString()}
+                          </div>
+                        </td>
+                      )}
+                      <td>
+                        <span className={`pill ${isOk ? 'pill-green' : hasProblem ? 'pill-red' : 'pill-blue'}`}>
+                          {hasProblem ? 'Issue / Shortage' : p.status}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title">
+          <span>Detailed Activity Timeline</span>
+          <span className="pill pill-gray">{logs.length} events</span>
+        </div>
+        <div className="table-wrap" style={{ border: 'none' }}>
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Branch</th>
+                <th>Event</th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.map((a) => (
+                <tr key={a.id}>
+                  <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{a.time}</td>
+                  <td><strong>{a.actor}</strong></td>
+                  <td>{branchName(a.branchId, lang)}</td>
+                  <td>{a.action}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   )

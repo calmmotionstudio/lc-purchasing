@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Scale, Search, Lock, TrendingDown, TrendingUp, Minus } from 'lucide-react'
-import { BRANCHES } from '../data/seedData'
+import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
+import { classifyPosterItem } from '../data/inventoryUtils'
 
 function defaultNearbyPrice(item, ourPrice) {
   // Deterministic realistic benchmark around +/- 8% for initial presentation;
@@ -43,8 +44,24 @@ export default function PriceCompareView({
   const nearbyMap = state.nearbyPrices || {}
 
   const rows = useMemo(() => {
-    return state.catalog
-      .filter((item) => !item.onlyBranches || item.onlyBranches.includes(branchObj.id))
+    const posterItems = (state.posterSnapshot?.branches?.[branchObj.id]?.items || []).map((it) => {
+      const classified = classifyPosterItem(it.name, it.poster_category)
+      return {
+        id: `POS-${branchObj.id}-${it.poster_id}`,
+        name: it.name,
+        nameAr: it.name,
+        category: classified.cat === 'Consumables' ? 'Non-food' : classified.cat,
+        subType: it.poster_category || classified.foodSub,
+        unit: it.unit || 'pcs',
+        lastPaidPoster: Number(it.prime_cost || 0),
+      }
+    })
+
+    const curatedItems = (state.catalog || CURATED_CATALOG).filter(
+      (item) => !item.onlyBranches || item.onlyBranches.includes(branchObj.id)
+    )
+
+    return [...curatedItems, ...posterItems]
       .map((item) => {
         const ourPrice = Number(item.lastPaidPoster || item.weightedAvgCost || item.approvedCeiling || 0)
         if (ourPrice <= 0) return null
@@ -65,7 +82,7 @@ export default function PriceCompareView({
         }
       })
       .filter(Boolean)
-  }, [state.catalog, branchObj.id, nearbyMap])
+  }, [state.catalog, state.posterSnapshot, branchObj.id, nearbyMap])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()

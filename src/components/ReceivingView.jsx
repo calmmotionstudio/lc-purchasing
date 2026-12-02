@@ -559,7 +559,13 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 className="input"
                 style={{ width: '100%', fontWeight: 700, fontSize: 18 }}
                 value={broughtInput}
-                onChange={(e) => setBroughtInput(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setBroughtInput(val)
+                  if (val !== '' && !Number.isNaN(Number(val)) && Number(val) < Number(acceptedInput || 0)) {
+                    setAcceptedInput(val)
+                  }
+                }}
               />
             </div>
             <div className="card" style={{ padding: 12, borderColor: 'var(--primary)' }}>

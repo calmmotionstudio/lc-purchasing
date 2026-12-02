@@ -1344,6 +1344,10 @@ export default function App() {
   // =====================================================
   // MAIN LOGGED-IN V2 WORKSPACE
   // =====================================================
+  const openClaimsCount = state.discrepancies.filter(
+    (d) => (branchFilter === 'all' || d.branchId === branchFilter) && d.status !== 'Closed'
+  ).length
+
   const allNavItems = [
     { id: 'overview', label: t.overview, icon: Home },
     { id: 'inventory', label: t.inventory, icon: Package },
@@ -1367,6 +1371,7 @@ export default function App() {
       id: 'claims',
       label: lang === 'ar' ? 'الطلبات المتضررة' : 'Issues & Claims',
       icon: AlertTriangle,
+      badge: openClaimsCount > 0 ? openClaimsCount : 0,
     },
     { id: 'price_review', label: t.priceReview, icon: Tag },
     { id: 'price_compare', label: lang === 'ar' ? 'مقارنة الأسعار' : 'Price Compare', icon: Scale },
@@ -1406,7 +1411,12 @@ export default function App() {
                 onClick={() => handleNavigate(item.id)}
               >
                 <Icon size={18} />
-                <span>{item.label}</span>
+                <span style={{ flex: 1 }}>{item.label}</span>
+                {item.badge > 0 && (
+                  <span style={{ background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 800, padding: '1px 7px', borderRadius: 999 }}>
+                    {item.badge}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -1635,7 +1645,7 @@ export default function App() {
           )}
 
           {activeTab === 'history' && (
-            <HistoryView state={state} branchFilter={branchFilter} lang={lang} />
+            <HistoryView state={state} branchFilter={branchFilter} role={role} lang={lang} />
           )}
 
           {activeTab === 'stock_checks' && (

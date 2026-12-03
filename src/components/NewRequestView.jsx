@@ -13,7 +13,7 @@ import {
   ArrowUp,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
-import { classifyPosterItem, getBranchItemPhoto } from '../data/inventoryUtils'
+import { classifyPosterItem, getBranchItemPhoto, normalizeSearchText } from '../data/inventoryUtils'
 
 function getPosterEmoji(cat, foodSub, posterId, name) {
   const curated = CURATED_CATALOG.find(
@@ -364,28 +364,28 @@ export default function NewRequestView({
 
       {/* CLEAN EMPTY-FIRST LINE-BY-LINE BUILDER */}
       <div className="per-builder-wrap">
-        <div className={`per-row-head ${canSeePrices ? 'with-pricing' : ''}`}>
+        <div className="per-row-head ${canSeePrices ? 'with-pricing' : ''}">
           <div>#</div>
-          <div>Item Name (Search / Dropdown)</div>
-          <div>Photo</div>
-          <div>In Stock</div>
-          {canSeePrices && <div>Price / Unit</div>}
-          <div>Order Qty</div>
-          {canSeePrices && <div>Line Total</div>}
+          <div>{lang === 'ar' ? 'اسم الصنف (بحث / قائمة)' : 'Item Name (Search / Dropdown)'}</div>
+          <div>{lang === 'ar' ? 'صورة' : 'Photo'}</div>
+          <div>{lang === 'ar' ? 'المخزون' : 'In Stock'}</div>
+          {canSeePrices && <div>{lang === 'ar' ? 'السعر / الوحدة' : 'Price / Unit'}</div>}
+          <div>{lang === 'ar' ? 'الكمية' : 'Order Qty'}</div>
+          {canSeePrices && <div>{lang === 'ar' ? 'الإجمالي' : 'Line Total'}</div>}
           <div></div>
         </div>
 
         {rows.map((row, idx) => {
-          const q = (row.name || '').trim().toLowerCase()
-          const exactMatch = catalogItems.some((s) => s.name.toLowerCase() === q)
+          const q = normalizeSearchText(row.name)
+          const exactMatch = catalogItems.some((s) => normalizeSearchText(s.name) === q || normalizeSearchText(s.nameAr) === q)
           const dropdownMatches = !q || exactMatch
             ? catalogItems.slice(0, 60)
             : catalogItems
                 .filter(
                   (s) =>
-                    s.name.toLowerCase().includes(q) ||
-                    (s.nameAr || '').includes(row.name.trim()) ||
-                    (s.posterId || '').includes(q)
+                    normalizeSearchText(s.name).includes(q) ||
+                    normalizeSearchText(s.nameAr).includes(q) ||
+                    normalizeSearchText(s.posterId).includes(q)
                 )
                 .slice(0, 60)
 
@@ -651,7 +651,9 @@ export default function NewRequestView({
                   paddingTop: 4,
                 }}
               >
-                <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Item priority:</span>
+                <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {lang === 'ar' ? 'الأولوية:' : 'Item priority:'}
+                </span>
                 <select
                   className="input"
                   aria-label="Item priority"
@@ -668,8 +670,8 @@ export default function NewRequestView({
                     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, priority: e.target.value } : r)))
                   }
                 >
-                  <option value="Normal">Normal</option>
-                  <option value="Urgent">Urgent</option>
+                  <option value="Normal">{lang === 'ar' ? 'عادي' : 'Normal'}</option>
+                  <option value="Urgent">{lang === 'ar' ? 'عاجل' : 'Urgent'}</option>
                 </select>
                 <input
                   className="input"
@@ -679,7 +681,7 @@ export default function NewRequestView({
                   onChange={(e) =>
                     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, note: e.target.value } : r)))
                   }
-                  placeholder="Item note (optional)"
+                  placeholder={lang === 'ar' ? 'ملاحظة للصنف (اختياري)' : 'Item note (optional)'}
                 />
               </div>
             </div>
@@ -694,12 +696,12 @@ export default function NewRequestView({
           className="btn btn-outline"
           onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
         >
-          <PlusCircle size={16} /> + Add Another Item
+          <PlusCircle size={16} /> {lang === 'ar' ? '+ إضافة صنف آخر' : '+ Add Another Item'}
         </button>
 
         {validOrderLines.length > 0 && (
           <span className="pill pill-green" style={{ fontSize: 13 }}>
-            Ready: {validOrderLines.length} item(s)
+            {lang === 'ar' ? `جاهز: ${validOrderLines.length} صنف` : `Ready: ${validOrderLines.length} item(s)`}
           </span>
         )}
       </div>
@@ -737,7 +739,10 @@ export default function NewRequestView({
             disabled={validOrderLines.length === 0}
             onClick={handleSubmitOrder}
           >
-            <Send size={16} /> Send Request to Mohamed Noman ({validOrderLines.length})
+            <Send size={16} />{' '}
+            {lang === 'ar'
+              ? `إرسال الطلب لمحمد نعمان (${validOrderLines.length})`
+              : `Send Request to Mohamed Noman (${validOrderLines.length})`}
           </button>
         </div>
       </div>
@@ -785,15 +790,15 @@ export default function NewRequestView({
 
           const tabList = Array.from(new Set(catalogItems.map(getBrowseTab).filter(Boolean)))
           const activeBrowseTab = tabList.includes(browseCat) ? browseCat : tabList[0] || ''
-          const bq = browseSearch.trim().toLowerCase()
+          const bq = normalizeSearchText(browseSearch)
           const visibleCards = catalogItems.filter((item) => {
             if (!bq && activeBrowseTab && getBrowseTab(item) !== activeBrowseTab) return false
             if (!bq) return true
             return (
-              item.name.toLowerCase().includes(bq) ||
-              (item.nameAr || '').includes(browseSearch.trim()) ||
-              String(item.posterId || item.id).toLowerCase().includes(bq) ||
-              (item.spec || '').toLowerCase().includes(bq)
+              normalizeSearchText(item.name).includes(bq) ||
+              normalizeSearchText(item.nameAr).includes(bq) ||
+              normalizeSearchText(item.posterId || item.id).includes(bq) ||
+              normalizeSearchText(item.spec).includes(bq)
             )
           })
 

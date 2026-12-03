@@ -121,6 +121,17 @@ export function isCategoryAllowedForRole(category, roleId) {
   return true
 }
 
+export function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, '') // strip Arabic diacritics
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function buildInitialInventoryRecords(branches, catalog) {
   const records = {}
   for (const b of branches) {

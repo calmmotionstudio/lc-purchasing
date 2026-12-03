@@ -7,6 +7,7 @@ import {
   getBranchItemPhoto,
   getItemAddedDate,
   isItemPendingName,
+  normalizeSearchText,
 } from '../data/inventoryUtils'
 
 export default function InventoryView({
@@ -170,7 +171,7 @@ export default function InventoryView({
       return true
     })
     .map(applyItemOverride)
-  const sq = invSearch.trim().toLowerCase()
+  const sq = normalizeSearchText(invSearch)
   const unnamedItems = allCombinedItems.filter((c) => c.pendingName && (getItemStats(c).initialQty > 0 || getItemStats(c).lostQty > 0))
 
   const visibleItems = (onlyNeedsNaming
@@ -185,11 +186,11 @@ export default function InventoryView({
     if (stats.initialQty <= 0 && stats.lostQty <= 0 && !sq) return false
     if (!sq) return true
     return (
-      c.name.toLowerCase().includes(sq) ||
-      (c.nameAr || '').includes(invSearch.trim()) ||
-      (c.spec || '').toLowerCase().includes(sq) ||
-      (c.subType || '').toLowerCase().includes(sq) ||
-      (c.category || '').toLowerCase().includes(sq)
+      normalizeSearchText(c.name).includes(sq) ||
+      normalizeSearchText(c.nameAr).includes(sq) ||
+      normalizeSearchText(c.spec).includes(sq) ||
+      normalizeSearchText(c.subType).includes(sq) ||
+      normalizeSearchText(c.category).includes(sq)
     )
   })
 
@@ -517,13 +518,13 @@ export default function InventoryView({
 
           {!sq && invCategory === 'Drinks' && (
             <div className="inv-subcat-bar">
-              <div className="inv-subcat-label">Bar &amp; Drinks Subcategory:</div>
+              <div className="inv-subcat-label">{isAr ? 'فئات البار والمشروبات:' : 'Bar & Drinks Subcategory:'}</div>
               <div className="inv-subcat-grid">
                 {[
-                  { id: 'Beverages', label: '🥤 Beverages & Water' },
-                  { id: 'Alcohol', label: '🍷 Alcohol & Beer' },
-                  { id: 'Coffee & Tea', label: '☕ Coffee & Tea' },
-                  { id: 'Syrups & Juices', label: '🍋 Syrups & Juices' },
+                  { id: 'Beverages', label: isAr ? '🥤 مشروبات ومياه' : '🥤 Beverages & Water' },
+                  { id: 'Alcohol', label: isAr ? '🍷 كحوليات وبيرة' : '🍷 Alcohol & Beer' },
+                  { id: 'Coffee & Tea', label: isAr ? '☕ قهوة وشاي' : '☕ Coffee & Tea' },
+                  { id: 'Syrups & Juices', label: isAr ? '🍋 سيروب وعصائر' : '🍋 Syrups & Juices' },
                 ].map((sub) => (
                   <button
                     key={sub.id}
@@ -540,13 +541,13 @@ export default function InventoryView({
 
           {!sq && invCategory === 'Food' && (
             <div className="inv-subcat-bar">
-              <div className="inv-subcat-label">Food Subcategory:</div>
+              <div className="inv-subcat-label">{isAr ? 'فئات المطبخ والأكل:' : 'Food Subcategory:'}</div>
               <div className="inv-subcat-grid">
                 {[
-                  { id: 'Meat & Seafood', label: '🥩 Meat & Seafood' },
-                  { id: 'Produce (Veg & Fruit)', label: '🥬 Produce (Veg & Fruit)' },
-                  { id: 'Dairy & Eggs', label: '🧀 Dairy & Eggs' },
-                  { id: 'Dry, Sauces & Bakery', label: '🧂 Dry, Sauces & Bakery' },
+                  { id: 'Meat & Seafood', label: isAr ? '🥩 لحوم ومأكولات بحرية' : '🥩 Meat & Seafood' },
+                  { id: 'Produce (Veg & Fruit)', label: isAr ? '🥬 خضار وفواكه' : '🥬 Produce (Veg & Fruit)' },
+                  { id: 'Dairy & Eggs', label: isAr ? '🧀 ألبان وبيض' : '🧀 Dairy & Eggs' },
+                  { id: 'Dry, Sauces & Bakery', label: isAr ? '🧂 جاف وصوصات ومخبوزات' : '🧂 Dry, Sauces & Bakery' },
                 ].map((sub) => (
                   <button
                     key={sub.id}

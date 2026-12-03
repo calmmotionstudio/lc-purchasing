@@ -914,7 +914,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 className="btn btn-outline"
                 onClick={() => setShowReceivingSummary(true)}
               >
-                <FileText size={16} /> View Receiving Summary Report
+                <FileText size={16} /> {lang === 'ar' ? 'عرض تقرير الاستلام' : 'View Receiving Summary Report'}
               </button>
             )}
           </div>
@@ -924,7 +924,9 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
       {/* Saved Receiving Reports Archive */}
       {(state.receivingReports || []).filter((r) => branchFilter === 'all' || r.branchId === branchFilter).length > 0 && (
         <div className="card" style={{ marginTop: 18 }}>
-          <div className="card-title">📁 Saved Receiving Reports Archive</div>
+          <div className="card-title">
+            {lang === 'ar' ? '📁 أرشيف تقارير الاستلام المحفوظة' : '📁 Saved Receiving Reports Archive'}
+          </div>
           <div className="table-wrap" style={{ border: 'none' }}>
             <table>
               <thead>
@@ -1083,7 +1085,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                     setShowReceivingSummary(false)
                   }}
                 >
-                  <FileText size={16} /> Save and Close
+                  <FileText size={16} /> {lang === 'ar' ? 'حفظ وإغلاق' : 'Save and Close'}
                 </button>
                 <button
                   type="button"
@@ -1100,7 +1102,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                     setShowReceivingSummary(false)
                   }}
                 >
-                  <Send size={16} /> Save and Send to Manager
+                  <Send size={16} /> {lang === 'ar' ? 'حفظ وإرسال للمدير' : 'Save and Send to Manager'}
                 </button>
               </div>
             </div>

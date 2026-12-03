@@ -10,6 +10,7 @@ const __dirname = path.dirname(__filename)
 const PORT = Number(process.env.PORT || 3020)
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data')
 const STATE_FILE = path.join(DATA_DIR, 'state.json')
+const POSTER_SNAPSHOT_FILE = path.join(DATA_DIR, 'poster_snapshot.json')
 const DIST_DIR = process.env.DIST_DIR || path.resolve(__dirname, '../dist')
 
 fs.mkdirSync(DATA_DIR, { recursive: true })
@@ -69,7 +70,21 @@ app.get('/api/health', (_req, res) => {
     version: store.version,
     updatedAt: store.updatedAt,
     hasState: Boolean(store.state),
+    hasPosterSnapshot: fs.existsSync(POSTER_SNAPSHOT_FILE),
   })
+})
+
+app.get('/api/poster-snapshot', (_req, res) => {
+  try {
+    if (!fs.existsSync(POSTER_SNAPSHOT_FILE)) {
+      return res.status(404).json({ ok: false, error: 'Snapshot not found' })
+    }
+    res.setHeader('Cache-Control', 'no-store')
+    res.sendFile(POSTER_SNAPSHOT_FILE)
+  } catch (err) {
+    console.error('Failed to read poster_snapshot.json:', err)
+    res.status(500).json({ ok: false, error: 'Failed to read snapshot' })
+  }
 })
 
 app.get('/api/state', (_req, res) => {

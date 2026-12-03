@@ -160,6 +160,7 @@ export default function App() {
   const hydratedFromServerRef = useRef(false)
   const skipNextPushRef = useRef(false)
   const saveTimerRef = useRef(null)
+  const latestPosterRef = useRef(INITIAL_STATE.posterSnapshot)
 
   const effectiveRoleId =
     authSession?.roleId === 'owner' && authSession?.inspectedRoleId
@@ -190,7 +191,10 @@ export default function App() {
           if (isInitial || remoteVer > serverVersionRef.current) {
             serverVersionRef.current = remoteVer
             skipNextPushRef.current = true
-            setState(mergeRemoteState(data.state))
+            setState((prev) => ({
+              ...mergeRemoteState(data.state),
+              posterSnapshot: prev.posterSnapshot || latestPosterRef.current,
+            }))
           }
         } else if (isInitial) {
           const { posterSnapshot: _ps, ...rest } = state
@@ -215,9 +219,28 @@ export default function App() {
 
     syncFromServer(true)
     const interval = setInterval(() => syncFromServer(false), 4000)
+
+    const syncPosterSnapshot = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/poster-snapshot`, { cache: 'no-store' })
+        if (!res.ok) return
+        const snap = await res.json()
+        if (active && snap?.branches && snap.fetched_at_utc !== latestPosterRef.current?.fetched_at_utc) {
+          latestPosterRef.current = snap
+          skipNextPushRef.current = true
+          setState((prev) => ({ ...prev, posterSnapshot: snap }))
+        }
+      } catch (e) {
+        // Fallback to bundled snapshot
+      }
+    }
+    syncPosterSnapshot()
+    const posterInterval = setInterval(syncPosterSnapshot, 300000)
+
     return () => {
       active = false
       clearInterval(interval)
+      clearInterval(posterInterval)
     }
   }, [])
 

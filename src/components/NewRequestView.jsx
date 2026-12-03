@@ -180,7 +180,7 @@ export default function NewRequestView({
           it.poster_id,
           it.name
         ),
-        photo: getBranchItemPhoto({ id: itemId }, activeBranch),
+        photo: getBranchItemPhoto({ id: itemId, name: it.name }, activeBranch),
         stock: Number(it.poster_stock || 0),
         lastPaid: it.prime_cost > 0 ? Number(it.prime_cost) : 0,
         ceiling: it.prime_cost > 0 ? Math.round(it.prime_cost * 1.05) : 0,

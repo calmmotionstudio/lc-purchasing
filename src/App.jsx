@@ -854,6 +854,9 @@ export default function App() {
       id: poId,
       prId: line.prId,
       branchId: line.branchId,
+      requestedBy: line.requestedBy || state.prs.find((p) => p.id === line.prId)?.requestedBy || 'Restaurant Staff',
+      requesterRole: line.requesterRole || state.prs.find((p) => p.id === line.prId)?.requesterRole || '',
+      approvedBy: role.actorName || 'Mohamed Noman',
       supplier: line.selectedSupplier || 'Approved Supplier',
       category: line.category || 'Food',
       itemId: line.itemId,
@@ -895,10 +898,14 @@ export default function App() {
     const resolvedDate = expectedDate || selectedLines[0]?.neededBy || '2026-11-22'
     const createdPOs = selectedLines.map((line, i) => {
       const resolvedPrice = Number(line.proposedPrice ?? line.lastPaid ?? 0)
+      const parentPr = state.prs.find((p) => p.id === line.prId)
       return {
         id: `PO-${basePoNum + i}`,
         prId: line.prId,
         branchId: line.branchId,
+        requestedBy: line.requestedBy || parentPr?.requestedBy || 'Restaurant Staff',
+        requesterRole: line.requesterRole || parentPr?.requesterRole || '',
+        approvedBy: role.actorName || 'Mohamed Noman',
         supplier: resolvedSupplier,
         category: line.category || 'Food',
         itemId: line.itemId,
@@ -959,10 +966,14 @@ export default function App() {
     const poId = `PO-${2062 + state.pos.length}`
     const resolvedPrice = Number(price ?? line.proposedPrice ?? line.lastPaid ?? 0)
     const resolvedSupplier = supplier || line.selectedSupplier || 'Approved Supplier'
+    const parentPr = state.prs.find((p) => p.id === line.prId)
     const newPo = {
       id: poId,
       prId: line.prId,
       branchId: line.branchId,
+      requestedBy: line.requestedBy || parentPr?.requestedBy || 'Restaurant Staff',
+      requesterRole: line.requesterRole || parentPr?.requesterRole || '',
+      approvedBy: role.actorName || 'Mohamed Noman',
       supplier: resolvedSupplier,
       category: line.category || 'Food',
       itemId: line.itemId,

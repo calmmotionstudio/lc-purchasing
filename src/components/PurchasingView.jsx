@@ -84,10 +84,18 @@ export default function PurchasingView({
   }
 
   const allLines = state.prs.flatMap((pr) =>
-    pr.lines.map((l) => ({ ...l, prId: pr.id, branchId: pr.branchId, neededBy: pr.neededBy }))
+    pr.lines.map((l) => ({
+      ...l,
+      prId: pr.id,
+      branchId: pr.branchId,
+      neededBy: pr.neededBy,
+      requestedBy: pr.requestedBy,
+      requesterRole: pr.requesterRole,
+    }))
   )
 
   const filteredLines = allLines.filter((l) => {
+    if (l.rejected || l.stage === 'Rejected') return false
     if (l.stage === 'PO Sent (WhatsApp)') return false
     if (branchFilter !== 'all' && l.branchId !== branchFilter) return false
     if (catTab === 'Food' && l.category !== 'Food') return false
@@ -102,10 +110,10 @@ export default function PurchasingView({
     batchSupplier || checkedLines[0]?.selectedSupplier || branchSuppliers[0]?.name || 'Approved Supplier'
   const batchTotal = checkedLines.reduce((sum, l) => sum + Number(l.proposedPrice || l.lastPaid || 0) * Number(l.qty || 0), 0)
 
-  const readyForPricingCount = allLines.filter((l) => !l.priceApproved && l.needApproved).length
-  const approvedToSendCount = allLines.filter((l) => l.priceApproved && l.needApproved && l.stage === 'Approved').length
+  const readyForPricingCount = allLines.filter((l) => !l.rejected && !l.priceApproved && l.needApproved).length
+  const approvedToSendCount = allLines.filter((l) => !l.rejected && l.priceApproved && l.needApproved && l.stage === 'Approved').length
   const supplierDueCount = state.pos.filter((p) => p.status === 'Sent' || p.status === 'Confirmed').length
-  const lateCount = allLines.filter((l) => l.overdue).length
+  const lateCount = allLines.filter((l) => !l.rejected && l.overdue).length
 
   const formatWhatsappMessage = (po) => {
     const b = BRANCHES.find((x) => x.id === po.branchId)

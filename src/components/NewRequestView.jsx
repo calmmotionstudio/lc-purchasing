@@ -366,7 +366,7 @@ export default function NewRequestView({
 
       {/* CLEAN EMPTY-FIRST LINE-BY-LINE BUILDER */}
       <div className="per-builder-wrap">
-        <div className="per-row-head ${canSeePrices ? 'with-pricing' : ''}">
+        <div className={`per-row-head ${canSeePrices ? 'with-pricing' : ''}`}>
           <div>#</div>
           <div>{lang === 'ar' ? 'اسم الصنف (بحث / قائمة)' : 'Item Name (Search / Dropdown)'}</div>
           <div>{lang === 'ar' ? 'صورة' : 'Photo'}</div>
@@ -839,6 +839,16 @@ export default function NewRequestView({
             })
           }
 
+          const setCardQty = (item, rawVal) => {
+            setRows((prev) => {
+              const existingIdx = prev.findIndex((r) => r.itemId === item.id)
+              if (existingIdx >= 0) {
+                return prev.map((r, i) => (i === existingIdx ? { ...r, qty: rawVal } : r))
+              }
+              return prev
+            })
+          }
+
           return (
             <>
               <div className="visual-cat-pills">
@@ -860,10 +870,11 @@ export default function NewRequestView({
               <div className="visual-catalog-grid">
                 {visibleCards.map((item) => {
                   const inOrderRow = rows.find((r) => r.itemId === item.id)
+                  const isAdded = Boolean(inOrderRow)
                   const inOrderQty = Number(inOrderRow?.qty || 0)
 
                   return (
-                    <div key={item.id} className={`visual-item-card ${inOrderQty > 0 ? 'in-basket' : ''}`}>
+                    <div key={item.id} className={`visual-item-card ${isAdded ? 'in-basket' : ''}`}>
                       <div className="visual-item-photo">
                         {item.photo ? (
                           <img
@@ -896,13 +907,13 @@ export default function NewRequestView({
                         </div>
 
                         <div style={{ marginTop: 'auto', paddingTop: 4 }}>
-                          {inOrderQty > 0 ? (
+                          {isAdded ? (
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <button
                                 type="button"
                                 className="btn btn-outline"
                                 style={{ minHeight: 36, padding: '0 10px', fontWeight: 800 }}
-                                onClick={() => adjustFromCard(item, -1)}
+                                onClick={() => adjustFromCard(item, inOrderQty > 0 ? -1 : 0)}
                               >
                                 −
                               </button>
@@ -911,6 +922,7 @@ export default function NewRequestView({
                                 min="0"
                                 step="any"
                                 className="input"
+                                placeholder="0"
                                 aria-label={item.name}
                                 style={{
                                   flex: 1,
@@ -922,15 +934,7 @@ export default function NewRequestView({
                                   padding: '6px 4px',
                                 }}
                                 value={inOrderRow?.qty ?? ''}
-                                onChange={(e) => {
-                                  const raw = e.target.value
-                                  const num = Number(raw)
-                                  if (raw === '' || Number.isNaN(num) || num <= 0) {
-                                    adjustFromCard(item, -inOrderQty)
-                                  } else {
-                                    adjustFromCard(item, num - inOrderQty)
-                                  }
-                                }}
+                                onChange={(e) => setCardQty(item, e.target.value)}
                               />
                               <button
                                 type="button"
@@ -942,31 +946,14 @@ export default function NewRequestView({
                               </button>
                             </div>
                           ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <input
-                                type="number"
-                                min="0"
-                                step="any"
-                                className="input"
-                                placeholder="0"
-                                aria-label={item.name}
-                                style={{ width: 68, textAlign: 'center', fontWeight: 700, padding: '6px 4px', minHeight: 38 }}
-                                onChange={(e) => {
-                                  const num = Number(e.target.value)
-                                  if (!Number.isNaN(num) && num > 0) {
-                                    adjustFromCard(item, num)
-                                  }
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-primary"
-                                style={{ flex: 1, justifyContent: 'center', minHeight: 38 }}
-                                onClick={() => adjustFromCard(item, 1)}
-                              >
-                                {lang === 'ar' ? '+ أضف' : '+ Add'}
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              style={{ width: '100%', justifyContent: 'center', minHeight: 38 }}
+                              onClick={() => adjustFromCard(item, 1)}
+                            >
+                              {lang === 'ar' ? '+ أضف للطلب' : '+ Add'}
+                            </button>
                           )}
                         </div>
                       </div>

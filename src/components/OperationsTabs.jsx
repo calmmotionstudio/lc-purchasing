@@ -1245,7 +1245,14 @@ export function HistoryView({ state, branchFilter, role, lang }) {
                         <div style={{ fontWeight: 700 }}>{p.id}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.sentAt || p.expectedDate}</div>
                       </td>
-                      <td>{branchName(p.branchId, lang)}</td>
+                      <td>
+                        <div>{branchName(p.branchId, lang)}</div>
+                        {p.requestedBy && (
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            {lang === 'ar' ? 'الطلب من:' : 'From:'} <strong>{p.requestedBy}</strong>
+                          </div>
+                        )}
+                      </td>
                       <td>
                         <strong>{p.emoji} {lang === 'ar' ? p.itemNameAr || p.itemName : p.itemName}</strong>
                       </td>

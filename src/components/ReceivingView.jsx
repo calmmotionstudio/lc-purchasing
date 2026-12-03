@@ -706,55 +706,57 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             </div>
           )}
 
-          {categoryTab !== 'Food' && (
+          {categoryTab !== 'Food' && stillDue === 0 && (
             <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Delivery Condition *</label>
+              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                {lang === 'ar' ? 'حالة الاستلام *' : 'Delivery Condition *'}
+              </label>
               <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => setCondition(e.target.value)}>
-                <option value="Accepted">Accepted (Good condition)</option>
-                <option value="Damaged / Bad condition">Damaged / Bad condition</option>
-                <option value="Spoiled / Expired">Spoiled / Expired</option>
-                <option value="Wrong item / spec">Wrong item / spec</option>
+                <option value="Accepted">{lang === 'ar' ? 'مقبول (حالة سليمة)' : 'Accepted (Good condition)'}</option>
+                <option value="Damaged / Bad condition">{lang === 'ar' ? 'تالف / مكسور' : 'Damaged / Bad condition'}</option>
+                <option value="Spoiled / Expired">{lang === 'ar' ? 'فاسد / منتهي الصلاحية' : 'Spoiled / Expired'}</option>
+                <option value="Wrong item / spec">{lang === 'ar' ? 'صنف أو مواصفات خاطئة' : 'Wrong item / spec'}</option>
               </select>
             </div>
           )}
 
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+              {lang === 'ar'
+                ? role?.id === 'bartender'
+                  ? 'ملاحظات البارتندر'
+                  : role?.id === 'manager'
+                  ? 'ملاحظات مدير المطعم'
+                  : role?.id === 'butchery'
+                  ? 'ملاحظات الجزارة'
+                  : role?.id === 'chef'
+                  ? 'ملاحظات الشيف'
+                  : 'ملاحظات المستلم'
+                : role?.id === 'bartender'
+                ? 'Bartender Notes'
+                : role?.id === 'manager'
+                ? 'Restaurant Manager Notes'
+                : role?.id === 'butchery'
+                ? 'Butchery Notes'
+                : role?.id === 'chef'
+                ? 'Chef Notes'
+                : 'Receiver Notes'}
+            </label>
+            <input
+              className="input"
+              style={{ width: '100%' }}
+              placeholder={
+                lang === 'ar'
+                  ? 'اكتب أي ملاحظات هنا...'
+                  : 'Add any notes here...'
+              }
+              value={chefNote}
+              onChange={(e) => setChefNote(e.target.value)}
+            />
+          </div>
+
           {!hasIssue && (
             <>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                  {lang === 'ar'
-                    ? role?.id === 'bartender'
-                      ? 'ملاحظة فحص البارتندر (تفاصيل الكمية أو الحالة)'
-                      : role?.id === 'manager'
-                      ? 'ملاحظة فحص مدير المطعم (تفاصيل الكمية أو الحالة)'
-                      : role?.id === 'butchery'
-                      ? 'ملاحظة فحص الجزارة (تفاصيل الكمية أو الحالة)'
-                      : role?.id === 'chef'
-                      ? 'ملاحظة فحص الشيف (تفاصيل الكمية أو الحالة)'
-                      : 'ملاحظة فحص المستلم (تفاصيل الكمية أو الحالة)'
-                    : role?.id === 'bartender'
-                    ? 'Bartender Check Note (quantity or condition details)'
-                    : role?.id === 'manager'
-                    ? 'Restaurant Manager Check Note (quantity or condition details)'
-                    : role?.id === 'butchery'
-                    ? 'Butchery Check Note (quantity or condition details)'
-                    : role?.id === 'chef'
-                    ? 'Chef Check Note (quantity or condition details)'
-                    : 'Receiver Check Note (quantity or condition details)'}
-                </label>
-                <input
-                  className="input"
-                  style={{ width: '100%' }}
-                  placeholder={
-                    lang === 'ar'
-                      ? 'مثال: وصلت سليمة / ملاحظات التسليم'
-                      : 'e.g. All items checked OK — attach invoice for Mohamed Noman'
-                  }
-                  value={chefNote}
-                  onChange={(e) => setChefNote(e.target.value)}
-                />
-              </div>
-
               <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 160 }}>
                   <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>

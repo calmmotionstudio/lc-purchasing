@@ -4,6 +4,7 @@ import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
   CAIRO_ADDED_DATE,
   classifyPosterItem,
+  formatPosterDate,
   getBranchItemPhoto,
   getItemAddedDate,
   isItemPendingName,
@@ -117,7 +118,9 @@ export default function InventoryView({
 
   const getPosterBranchItems = (bId = activeBranch) =>
     (state.posterSnapshot?.branches?.[bId]?.items || []).map((p) => {
-      const cls = classifyPosterItem(p.name)
+      const cls = classifyPosterItem(p.name, p.poster_category)
+      const snapshotDate = formatPosterDate(state.posterSnapshot?.fetched_at_utc)
+      const supplyDate = formatPosterDate(p.last_supply_date)
       return {
         id: `POSTER-${p.poster_id}`,
         name: p.name,
@@ -131,7 +134,8 @@ export default function InventoryView({
         posterStock: { [bId]: p.poster_stock },
         stockFallback: p.poster_stock,
         isPoster: true,
-        addedDate: '27 Nov, 2026',
+        lastSupplyDate: p.last_supply_date || '',
+        addedDate: supplyDate || snapshotDate || 'Poster Sync',
       }
     })
 

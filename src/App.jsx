@@ -58,6 +58,24 @@ function createDefaultState() {
   }
 }
 
+const REPORT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+
+function pruneReportHistory30Days(list) {
+  if (!Array.isArray(list)) return []
+  const cutoff = Date.now() - REPORT_RETENTION_MS
+  return list.filter((entry) => {
+    if (!entry || typeof entry !== 'object') return false
+    if (typeof entry.createdAtMs === 'number' && Number.isFinite(entry.createdAtMs)) {
+      return entry.createdAtMs >= cutoff
+    }
+    const rawDate = entry.createdAt || entry.time
+    if (!rawDate) return true
+    const parsed = Date.parse(String(rawDate).replace(' ', 'T'))
+    if (Number.isNaN(parsed)) return true
+    return parsed >= cutoff
+  })
+}
+
 function mergeRemoteState(parsed) {
   const defaults = createDefaultState()
   if (!parsed || typeof parsed !== 'object') return defaults
@@ -78,7 +96,8 @@ function mergeRemoteState(parsed) {
     breakageLog: Array.isArray(parsed.breakageLog) ? parsed.breakageLog : [],
     itemOverrides: parsed.itemOverrides && typeof parsed.itemOverrides === 'object' ? parsed.itemOverrides : {},
     customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
-    receivingReports: Array.isArray(parsed.receivingReports) ? parsed.receivingReports : [],
+    receivingReports: pruneReportHistory30Days(parsed.receivingReports),
+    auditLog: pruneReportHistory30Days(Array.isArray(parsed.auditLog) ? parsed.auditLog : defaults.auditLog),
   }
 }
 
@@ -105,6 +124,8 @@ function loadState() {
         breakageLog: Array.isArray(parsed.breakageLog) ? parsed.breakageLog : [],
         itemOverrides: parsed.itemOverrides && typeof parsed.itemOverrides === 'object' ? parsed.itemOverrides : {},
         customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
+        receivingReports: pruneReportHistory30Days(parsed.receivingReports),
+        auditLog: pruneReportHistory30Days(Array.isArray(parsed.auditLog) ? parsed.auditLog : defaults.auditLog),
       }
     }
   } catch (e) {
@@ -302,18 +323,20 @@ export default function App() {
     return d.toISOString().slice(0, 16).replace('T', ' ')
   }
 
-  const appendAudit = (prev, branchId, action, rev = 'v1') => [
-    {
-      id: `AUD-${Date.now()}`,
-      time: nowStr(),
-      actor: role.actorName,
-      role: role.id,
-      branchId,
-      action,
-      rev,
-    },
-    ...prev.auditLog,
-  ]
+  const appendAudit = (prev, branchId, action, rev = 'v1') =>
+    pruneReportHistory30Days([
+      {
+        id: `AUD-${Date.now()}`,
+        time: nowStr(),
+        createdAtMs: Date.now(),
+        actor: role.actorName,
+        role: role.id,
+        branchId,
+        action,
+        rev,
+      },
+      ...(prev.auditLog || []),
+    ])
 
   useEffect(() => {
     const onPopState = (e) => {
@@ -996,6 +1019,7 @@ export default function App() {
       id: reportId,
       branchId,
       createdAt: nowStr(),
+      createdAtMs: Date.now(),
       receiver: role.actorName,
       receiverRole: role.id,
       deliveryNoteNo: deliveryNoteNo || 'N/A',
@@ -1007,7 +1031,7 @@ export default function App() {
     }
     setState((prev) => ({
       ...prev,
-      receivingReports: [report, ...(prev.receivingReports || [])],
+      receivingReports: pruneReportHistory30Days([report, ...(prev.receivingReports || [])]),
       auditLog: appendAudit(
         prev,
         branchId,

@@ -56,22 +56,36 @@ export function MyRequestsView({
   // ULTRA-SIMPLE TWO-PANE "MY ORDERS" FOR RECIPIENTS (Chef / Bartender / Staff)
   if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender') {
     const simpleCards = [
-      ...prs.map((pr) => ({
-        id: pr.id,
-        title: `${pr.createdAt.slice(5, 10)} · ${pr.lines[0]?.itemName || 'Order'}`,
-        emoji: pr.lines[0]?.emoji || '🛒',
-        status: pr.lines.every((l) => l.needApproved) ? (lang === 'ar' ? 'اتوافق عليه' : 'Approved') : (lang === 'ar' ? 'مستني موافقة' : 'Waiting approval'),
-        pillClass: pr.lines.every((l) => l.needApproved) ? 'pill-green' : 'pill-amber',
-        ordered: pr.lines[0]?.qty || 0,
-        received: 0,
-        unit: pr.lines[0]?.unit || '',
-        itemName: pr.lines[0]?.itemName || pr.id,
-        itemNameAr: pr.lines[0]?.itemNameAr || pr.id,
-        buyer: 'Mohamed Noman',
-        note: lang === 'ar' ? 'في انتظار المراجعة والشراء' : 'Waiting for Manager & Purchasing',
-        nextTask: lang === 'ar' ? 'متابعة التوريد' : 'Wait for delivery confirmation',
-        isShort: false,
-      })),
+      ...prs.map((pr) => {
+        const namesSummary = pr.lines.map((l) => `${l.itemName} (${l.qty} ${l.unit})`).join(', ')
+        return {
+          id: pr.id,
+          title:
+            pr.lines.length > 1
+              ? `${pr.createdAt.slice(5, 10)} · ${pr.lines.length} items: ${pr.lines.map((l) => l.itemName).join(', ')}`
+              : `${pr.createdAt.slice(5, 10)} · ${pr.lines[0]?.itemName || 'Order'}`,
+          emoji: pr.lines[0]?.emoji || '🛒',
+          status: pr.lines.every((l) => l.needApproved)
+            ? lang === 'ar'
+              ? 'اتوافق عليه'
+              : 'Approved'
+            : lang === 'ar'
+            ? 'مستني موافقة'
+            : 'Waiting approval',
+          pillClass: pr.lines.every((l) => l.needApproved) ? 'pill-green' : 'pill-amber',
+          ordered: pr.lines.reduce((s, l) => s + Number(l.qty || 0), 0),
+          received: 0,
+          unit: pr.lines.length > 1 ? 'items total' : pr.lines[0]?.unit || '',
+          itemName: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} Ordered Items` : pr.lines[0]?.itemName || pr.id,
+          itemNameAr: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} أصناف` : pr.lines[0]?.itemNameAr || pr.id,
+          lines: pr.lines,
+          namesSummary,
+          buyer: 'Mohamed Noman',
+          note: lang === 'ar' ? 'في انتظار المراجعة والشراء' : 'Waiting for Manager & Purchasing',
+          nextTask: lang === 'ar' ? 'متابعة التوريد' : 'Wait for delivery confirmation',
+          isShort: false,
+        }
+      }),
       ...branchPOs.map((po) => {
         const missing = Math.max(0, Number((po.orderedQty - po.receivedQty).toFixed(3)))
         const isShort = po.status === 'Part received' && missing > 0
@@ -151,11 +165,15 @@ export function MyRequestsView({
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--text-muted)' }}>{lang === 'ar' ? 'طلبنا:' : 'Ordered:'}</span>
-                    <strong>{activeCard.ordered} {activeCard.unit}</strong>
+                    <strong>
+                      {activeCard.lines && activeCard.lines.length > 1
+                        ? `${activeCard.lines.length} items`
+                        : `${activeCard.ordered} ${activeCard.unit}`}
+                    </strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--text-muted)' }}>{lang === 'ar' ? 'استلمنا:' : 'Received:'}</span>
-                    <strong>{activeCard.received} {activeCard.unit}</strong>
+                    <strong>{activeCard.received} {activeCard.lines && activeCard.lines.length > 1 ? 'items' : activeCard.unit}</strong>
                   </div>
                   {activeCard.isShort && (
                     <div className="pill pill-red" style={{ justifyContent: 'space-between', marginTop: 2 }}>
@@ -165,6 +183,46 @@ export function MyRequestsView({
                   )}
                 </div>
               </div>
+
+              {activeCard.lines && activeCard.lines.length > 0 && (
+                <div className="card" style={{ background: 'var(--bg-subtle)', padding: 12, marginBottom: 14 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+                    {lang === 'ar' ? `الأصناف المطلوبة (${activeCard.lines.length})` : `Ordered Items (${activeCard.lines.length})`}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {activeCard.lines.map((l) => (
+                      <div
+                        key={l.lineId}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 8px',
+                          background: '#fff',
+                          borderRadius: 8,
+                          border: '1px solid var(--border)',
+                          fontSize: 13,
+                        }}
+                      >
+                        <div>
+                          <strong>{l.emoji || '📦'} {lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName}</strong>
+                          {l.priority === 'Urgent' && (
+                            <span className="pill pill-red" style={{ marginInlineStart: 6, fontSize: 10.5, padding: '1px 6px' }}>Urgent</span>
+                          )}
+                          {l.note && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{l.note}</div>}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+                          <strong>{l.qty} {l.unit}</strong>
+                          <span className={`pill ${l.needApproved ? 'pill-green' : 'pill-amber'}`} style={{ fontSize: 11 }}>
+                            {l.stage}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="notice notice-green" style={{ marginBottom: 12, fontWeight: 600 }}>
                 {activeCard.note}

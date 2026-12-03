@@ -54,6 +54,7 @@ function createDefaultState() {
     breakageLog: [],
     itemOverrides: {},
     customItems: [],
+    receivingReports: [],
   }
 }
 
@@ -77,6 +78,7 @@ function mergeRemoteState(parsed) {
     breakageLog: Array.isArray(parsed.breakageLog) ? parsed.breakageLog : [],
     itemOverrides: parsed.itemOverrides && typeof parsed.itemOverrides === 'object' ? parsed.itemOverrides : {},
     customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
+    receivingReports: Array.isArray(parsed.receivingReports) ? parsed.receivingReports : [],
   }
 }
 
@@ -940,6 +942,42 @@ export default function App() {
     notify(`${poId} marked ${status}`)
   }
 
+  const handleSaveReceivingReport = ({ branchId, items, sentToManager, deliveryNoteNo }) => {
+    const reportId = `RCV-${Date.now().toString().slice(-5)}`
+    const totalItems = items.length
+    const totalAccepted = items.reduce((s, it) => s + Number(it.acceptedQty || 0), 0)
+    const totalReturned = items.reduce((s, it) => s + Number(it.returnedQty || 0), 0)
+    const report = {
+      id: reportId,
+      branchId,
+      createdAt: nowStr(),
+      receiver: role.actorName,
+      receiverRole: role.id,
+      deliveryNoteNo: deliveryNoteNo || 'N/A',
+      sentToManager: Boolean(sentToManager),
+      totalItems,
+      totalAccepted,
+      totalReturned,
+      items,
+    }
+    setState((prev) => ({
+      ...prev,
+      receivingReports: [report, ...(prev.receivingReports || [])],
+      auditLog: appendAudit(
+        prev,
+        branchId,
+        sentToManager
+          ? `Receiving Report ${reportId} (${totalItems} items) saved & sent to Restaurant Manager by ${role.actorName}`
+          : `Receiving Report ${reportId} (${totalItems} items) saved to archive by ${role.actorName}`
+      ),
+    }))
+    notify(
+      sentToManager
+        ? `Receiving report ${reportId} saved & sent to Restaurant Manager`
+        : `Receiving report ${reportId} saved to archive`
+    )
+  }
+
   const handleConfirmReceipt = (
     poId,
     {
@@ -1510,7 +1548,16 @@ export default function App() {
     { id: 'price_compare', label: lang === 'ar' ? 'مقارنة الأسعار' : 'Price Compare', icon: Scale },
     {
       id: 'deliveries',
-      label: role.id === 'receiving' ? (lang === 'ar' ? 'الاستلام والمخالفات' : 'Receive Deliveries') : t.deliveries,
+      label:
+        role.id === 'receiving'
+          ? lang === 'ar'
+            ? 'الاستلام والمخالفات'
+            : 'Receive Deliveries'
+          : role.id === 'chef' || role.id === 'bartender' || role.id === 'manager'
+          ? lang === 'ar'
+            ? 'الاستلام'
+            : 'Receiving'
+          : t.deliveries,
       icon: Truck,
     },
     { id: 'stock_checks', label: t.stockChecks, icon: ClipboardList },
@@ -1757,6 +1804,7 @@ export default function App() {
               onConfirmReceipt={handleConfirmReceipt}
               onResolveDiscrepancy={handleResolveDiscrepancy}
               onResendClaimToSupplier={handleResendClaimToSupplier}
+              onSaveReceivingReport={handleSaveReceivingReport}
             />
           )}
 

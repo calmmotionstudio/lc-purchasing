@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react'
-import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, MessageSquare, Copy, ExternalLink, Coffee } from 'lucide-react'
+import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, MessageSquare, Copy, ExternalLink, Coffee, FileText, Send } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
 import { isCategoryAllowedForRole } from '../data/inventoryUtils'
 
-export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier }) {
+export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier, onSaveReceivingReport }) {
   const canSeePrices = role.canViewPrices
   const isPurchasing = role.id === 'purchasing' || role.id === 'receiving'
   const receivablePOs = state.pos.filter(
@@ -35,6 +35,8 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const [broughtInput, setBroughtInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
   const [acceptedInput, setAcceptedInput] = useState(po ? String(Math.max(0, po.orderedQty - po.receivedQty)) : '0')
   const [physicalChecked, setPhysicalChecked] = useState(false)
+  const [showReceivingSummary, setShowReceivingSummary] = useState(false)
+  const [sessionLogs, setSessionLogs] = useState({})
 
   useEffect(() => {
     if (!po) return
@@ -872,12 +874,30 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                   techAccepted: categoryTab === 'Equipment' ? techAccepted : true,
                   receiptSummary: `DN ${deliveryNoteNo} · ${condition} (${tempC}°C) · Accepted ${acceptedNum} ${po.unit} · Physically checked on stock`,
                 })
+                setSessionLogs((prev) => ({
+                  ...prev,
+                  [po.id]: {
+                    poId: po.id,
+                    itemName: po.itemName,
+                    emoji: po.emoji || '📦',
+                    unit: po.unit,
+                    orderedQty: po.orderedQty,
+                    acceptedQty: Number((po.receivedQty + acceptedNum).toFixed(3)),
+                    returnedQty: Math.max(0, Number((po.orderedQty - (po.receivedQty + acceptedNum)).toFixed(3))),
+                    condition,
+                    note: chefNote || '',
+                    hasIssue,
+                    deliveryNoteNo,
+                  },
+                }))
                 setPhysicalChecked(false)
                 const nextPending = receivablePOs.find(
                   (p) => p.id !== po.id && p.receivedQty < p.orderedQty
                 )
                 if (nextPending) {
                   setSelectedPoId(nextPending.id)
+                } else {
+                  setShowReceivingSummary(true)
                 }
               }}
             >
@@ -888,9 +908,205 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 ? `Send Claim + Invoice to Mohamed Noman (${acceptedNum}/${remainingBefore} ${po.unit} OK)`
                 : `Confirm & Accept All ${acceptedNum} ${po.unit}`}
             </button>
+            {receivablePOs.some((p) => p.receivedQty > 0 || p.hasConditionIssue) && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setShowReceivingSummary(true)}
+              >
+                <FileText size={16} /> View Receiving Summary Report
+              </button>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Saved Receiving Reports Archive */}
+      {(state.receivingReports || []).filter((r) => branchFilter === 'all' || r.branchId === branchFilter).length > 0 && (
+        <div className="card" style={{ marginTop: 18 }}>
+          <div className="card-title">📁 Saved Receiving Reports Archive</div>
+          <div className="table-wrap" style={{ border: 'none' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Report ID</th>
+                  <th>Date &amp; Time</th>
+                  <th>Receiver</th>
+                  <th>DN / Invoice</th>
+                  <th>Items</th>
+                  <th>Accepted</th>
+                  <th>Returned / Shortage</th>
+                  <th>Manager Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(state.receivingReports || [])
+                  .filter((r) => branchFilter === 'all' || r.branchId === branchFilter)
+                  .map((rep) => (
+                    <tr key={rep.id}>
+                      <td><strong>{rep.id}</strong></td>
+                      <td style={{ fontSize: 12.5 }}>{rep.createdAt}</td>
+                      <td>{rep.receiver}</td>
+                      <td>{rep.deliveryNoteNo}</td>
+                      <td>{rep.totalItems}</td>
+                      <td><span className="pill pill-green">{rep.totalAccepted}</span></td>
+                      <td>
+                        <span className={`pill ${rep.totalReturned > 0 ? 'pill-amber' : 'pill-gray'}`}>
+                          {rep.totalReturned}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`pill ${rep.sentToManager ? 'pill-green' : 'pill-gray'}`}>
+                          {rep.sentToManager ? 'Sent to Manager' : 'Saved'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Receiving Completion Summary Modal */}
+      {showReceivingSummary && (() => {
+        const summaryItems = receivablePOs.map((p) => {
+          const logged = sessionLogs[p.id]
+          if (logged) return logged
+          const returnedQty = Math.max(0, Number((p.orderedQty - p.receivedQty).toFixed(3)))
+          const itemIssue = Boolean(p.hasConditionIssue) || returnedQty > 0
+          return {
+            poId: p.id,
+            itemName: p.itemName,
+            emoji: p.emoji || '📦',
+            unit: p.unit,
+            orderedQty: p.orderedQty,
+            acceptedQty: p.receivedQty,
+            returnedQty,
+            condition: p.hasConditionIssue ? 'Damaged / Issue' : returnedQty > 0 ? 'Shortage' : 'Accepted',
+            note: p.receiptSummary || '',
+            hasIssue: itemIssue,
+            deliveryNoteNo,
+          }
+        })
+        const activeBranchId = branchFilter === 'all' ? (po?.branchId || 'boho') : branchFilter
+        const branchTitle = BRANCHES.find((b) => b.id === activeBranchId)?.name || activeBranchId
+        const acceptedAllCount = summaryItems.filter((i) => !i.hasIssue && i.acceptedQty >= i.orderedQty).length
+        const issueCount = summaryItems.filter((i) => i.hasIssue || i.returnedQty > 0).length
+
+        return (
+          <div className="modal-backdrop" onClick={() => setShowReceivingSummary(false)}>
+            <div
+              className="modal-box"
+              style={{ maxWidth: 780, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <h2 style={{ margin: 0, fontSize: 20, color: '#0e3a2a' }}>
+                  ✅ Receiving Complete · {branchTitle}
+                </h2>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ minHeight: 32, padding: '4px 10px' }}
+                  onClick={() => setShowReceivingSummary(false)}
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="page-subtitle" style={{ marginBottom: 14 }}>
+                Receiver: <strong>{role.actorName}</strong> · Invoice / DN: <strong>{deliveryNoteNo}</strong> · Accepted OK: <strong>{acceptedAllCount}</strong> · Returned / Issues: <strong>{issueCount}</strong>
+              </p>
+
+              <div className="table-wrap" style={{ marginBottom: 16 }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>PO / Item</th>
+                      <th>Ordered</th>
+                      <th>Accepted</th>
+                      <th>Returned / Shortage</th>
+                      <th>Condition &amp; Note</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summaryItems.map((it) => {
+                      const statusLabel = it.acceptedQty === 0
+                        ? 'Rejected / Missing'
+                        : it.hasIssue || it.returnedQty > 0
+                        ? 'Shortage / Issue'
+                        : 'Accepted OK'
+                      const pillCls = it.acceptedQty === 0
+                        ? 'pill-red'
+                        : it.hasIssue || it.returnedQty > 0
+                        ? 'pill-amber'
+                        : 'pill-green'
+                      return (
+                        <tr key={it.poId}>
+                          <td>
+                            <strong>{it.emoji} {it.itemName}</strong>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{it.poId}</div>
+                          </td>
+                          <td>{it.orderedQty} {it.unit}</td>
+                          <td><strong>{it.acceptedQty} {it.unit}</strong></td>
+                          <td style={{ color: it.returnedQty > 0 ? '#b91c1c' : 'var(--text-muted)', fontWeight: it.returnedQty > 0 ? 700 : 400 }}>
+                            {it.returnedQty > 0 ? `${it.returnedQty} ${it.unit}` : '0'}
+                          </td>
+                          <td style={{ fontSize: 12.5 }}>
+                            <div>{it.condition}</div>
+                            {it.note && <div style={{ color: 'var(--text-muted)' }}>{it.note}</div>}
+                          </td>
+                          <td>
+                            <span className={`pill ${pillCls}`}>{statusLabel}</span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    if (onSaveReceivingReport) {
+                      onSaveReceivingReport({
+                        branchId: activeBranchId,
+                        items: summaryItems,
+                        sentToManager: false,
+                        deliveryNoteNo,
+                      })
+                    }
+                    setShowReceivingSummary(false)
+                  }}
+                >
+                  <FileText size={16} /> Save and Close
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    if (onSaveReceivingReport) {
+                      onSaveReceivingReport({
+                        branchId: activeBranchId,
+                        items: summaryItems,
+                        sentToManager: true,
+                        deliveryNoteNo,
+                      })
+                    }
+                    setShowReceivingSummary(false)
+                  }}
+                >
+                  <Send size={16} /> Save and Send to Manager
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

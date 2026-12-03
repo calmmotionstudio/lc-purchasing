@@ -661,7 +661,7 @@ export default function App() {
         note: l.note || '',
         lastPaid: l.lastPaid || 0,
         ceiling: l.ceiling || l.lastPaid || 0,
-        stage: role.canApproveNeed ? 'Need approved' : 'Need review',
+        stage: role.id === 'buyer' ? 'Need approved' : 'Need review',
         owner: 'Mohamed Noman',
         due: 'Today 17:00',
         selectedSupplier: l.defaultSupplier || 'Approved Supplier',
@@ -669,7 +669,7 @@ export default function App() {
         quotes: l.lastPaid
           ? [{ supplier: l.defaultSupplier || 'Approved Supplier', price: l.lastPaid, delivery: 'Included', taxBasis: 'Excluding tax', date: 'Today', pdf: 'ref.pdf' }]
           : [],
-        needApproved: role.canApproveNeed,
+        needApproved: role.id === 'buyer',
         priceApproved: false,
         revision: 1,
       })),
@@ -701,7 +701,8 @@ export default function App() {
     notify('Line need approved & routed to Purchasing')
   }
 
-  const handleRejectNeed = (prId, lineId) => {
+  const handleRejectNeed = (prId, lineId, reason = '') => {
+    const cleanReason = String(reason || '').trim()
     setState((prev) => ({
       ...prev,
       prs: prev.prs.map((pr) =>
@@ -710,13 +711,26 @@ export default function App() {
           : {
               ...pr,
               lines: pr.lines.map((l) =>
-                l.lineId === lineId ? { ...l, needApproved: false, rejected: true, stage: 'Rejected', owner: 'Mohamed Noman' } : l
+                l.lineId === lineId
+                  ? {
+                      ...l,
+                      needApproved: false,
+                      rejected: true,
+                      rejectionReason: cleanReason,
+                      stage: 'Rejected',
+                      owner: 'Mohamed Noman',
+                    }
+                  : l
               ),
             }
       ),
-      auditLog: appendAudit(prev, branchFilter, `${prId} line ${lineId} rejected by Mohamed Noman`),
+      auditLog: appendAudit(
+        prev,
+        branchFilter,
+        `${prId} line ${lineId} rejected by Mohamed Noman${cleanReason ? ` (${cleanReason})` : ''}`
+      ),
     }))
-    notify('Line rejected')
+    notify(cleanReason ? `Line rejected: ${cleanReason}` : 'Line rejected')
   }
 
   const handleSendQuoteToCostControl = (prId, lineId, { supplier, price }) => {

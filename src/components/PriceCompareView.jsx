@@ -128,8 +128,8 @@ export default function PriceCompareView({
           </strong>
           <div style={{ fontSize: 12.5, opacity: 0.9, marginTop: 2 }}>
             {lang === 'ar'
-              ? 'هذه الصفحة لا تظهر للشيف أو البارتندر حتى لا تسبب ارتباكاً أثناء الطلب. يمكنك تعديل سعر المطاعم المجاورة مباشرة في الجدول.'
-              : 'Hidden from Chef & Bartender so operational ordering stays simple. Compares 2 prices: Our Order Price vs Nearby Restaurants Price (click any nearby price to update).'}
+              ? 'هذه الصفحة لا تظهر للشيف أو البارتندر حتى لا تسبب ارتباكاً أثناء الطلب. تعرض مقارنة مقروءة فقط بين سعر طلبنا وسعر المطاعم المجاورة.'
+              : 'Hidden from Chef & Bartender so operational ordering stays simple. Read-only comparison: Our Order Price vs Nearby Restaurants Price.'}
           </div>
         </div>
       </div>
@@ -225,20 +225,9 @@ export default function PriceCompareView({
                     </strong>
                   </td>
                   <td>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="input"
-                      style={{ width: 112, fontWeight: 700, padding: '6px 8px' }}
-                      value={r.nearbyPrice}
-                      onChange={(e) => {
-                        const val = Number(e.target.value)
-                        if (!Number.isNaN(val) && onUpdateNearbyPrice) {
-                          onUpdateNearbyPrice(r.id, val)
-                        }
-                      }}
-                    />
+                    <span style={{ fontWeight: 700 }}>
+                      EGP {r.nearbyPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
                   </td>
                   <td>
                     <span

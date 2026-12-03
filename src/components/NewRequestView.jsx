@@ -901,32 +901,72 @@ export default function NewRequestView({
                               <button
                                 type="button"
                                 className="btn btn-outline"
-                                style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
+                                style={{ minHeight: 36, padding: '0 10px', fontWeight: 800 }}
                                 onClick={() => adjustFromCard(item, -1)}
                               >
                                 −
                               </button>
-                              <div style={{ flex: 1, textAlign: 'center', fontWeight: 800, fontSize: 13.5, color: 'var(--primary)' }}>
-                                In order: {inOrderQty} {item.unit}
-                              </div>
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                className="input"
+                                aria-label={item.name}
+                                style={{
+                                  flex: 1,
+                                  minWidth: 54,
+                                  textAlign: 'center',
+                                  fontWeight: 800,
+                                  fontSize: 13.5,
+                                  color: 'var(--primary)',
+                                  padding: '6px 4px',
+                                }}
+                                value={inOrderRow?.qty ?? ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value
+                                  const num = Number(raw)
+                                  if (raw === '' || Number.isNaN(num) || num <= 0) {
+                                    adjustFromCard(item, -inOrderQty)
+                                  } else {
+                                    adjustFromCard(item, num - inOrderQty)
+                                  }
+                                }}
+                              />
                               <button
                                 type="button"
                                 className="btn btn-primary"
-                                style={{ minHeight: 36, padding: '0 12px', fontWeight: 800 }}
+                                style={{ minHeight: 36, padding: '0 10px', fontWeight: 800 }}
                                 onClick={() => adjustFromCard(item, 1)}
                               >
                                 +
                               </button>
                             </div>
                           ) : (
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              style={{ width: '100%', justifyContent: 'center', minHeight: 38 }}
-                              onClick={() => adjustFromCard(item, 1)}
-                            >
-                              + Add to order
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                className="input"
+                                placeholder="0"
+                                aria-label={item.name}
+                                style={{ width: 68, textAlign: 'center', fontWeight: 700, padding: '6px 4px', minHeight: 38 }}
+                                onChange={(e) => {
+                                  const num = Number(e.target.value)
+                                  if (!Number.isNaN(num) && num > 0) {
+                                    adjustFromCard(item, num)
+                                  }
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                style={{ flex: 1, justifyContent: 'center', minHeight: 38 }}
+                                onClick={() => adjustFromCard(item, 1)}
+                              >
+                                {lang === 'ar' ? '+ أضف' : '+ Add'}
+                              </button>
+                            </div>
                           )}
                         </div>
                       </div>

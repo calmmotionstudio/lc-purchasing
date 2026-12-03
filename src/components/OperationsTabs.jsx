@@ -42,6 +42,9 @@ export function MyRequestsView({
   const [noteInputOpen, setNoteInputOpen] = useState(false)
   const [noteText, setNoteText] = useState('')
   const [showOriginalModal, setShowOriginalModal] = useState(false)
+  const [rejectTarget, setRejectTarget] = useState(null)
+  const [rejectPreset, setRejectPreset] = useState('Not needed / sufficient stock')
+  const [rejectCustom, setRejectCustom] = useState('')
   const [checkedFoodIds, setCheckedFoodIds] = useState(() => {
     const map = {}
     prs.forEach((pr) =>
@@ -639,20 +642,46 @@ export function MyRequestsView({
                                 <button
                                   className="btn btn-danger-outline"
                                   style={{ minHeight: 32, fontSize: 12 }}
-                                  onClick={() => onRejectNeed(pr.id, l.lineId)}
+                                  onClick={() => {
+                                    setRejectPreset('Not needed / sufficient stock')
+                                    setRejectCustom('')
+                                    setRejectTarget({ prId: pr.id, lineId: l.lineId, itemName: l.itemName })
+                                  }}
                                 >
                                   ✕ {lang === 'ar' ? 'رفض' : 'Reject'}
                                 </button>
                               )}
                             </div>
                           ) : l.rejected ? (
-                            <span className="pill pill-red" style={{ fontSize: 12 }}>
-                              ✕ {lang === 'ar' ? 'مرفوض' : 'Rejected'}
-                            </span>
+                            <div>
+                              <span className="pill pill-red" style={{ fontSize: 12 }}>
+                                ✕ {lang === 'ar' ? 'مرفوض' : 'Rejected'}
+                              </span>
+                              {l.rejectionReason && (
+                                <div style={{ fontSize: 11.5, color: '#b42318', marginTop: 4 }}>
+                                  {l.rejectionReason}
+                                </div>
+                              )}
+                            </div>
                           ) : l.needApproved ? (
-                            <span className="pill pill-green" style={{ fontSize: 12 }}>
-                              <CheckCircle2 size={13} /> {lang === 'ar' ? 'تمت الموافقة' : 'Approved'}
-                            </span>
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                              <span className="pill pill-green" style={{ fontSize: 12 }}>
+                                <CheckCircle2 size={13} /> {lang === 'ar' ? 'تمت الموافقة' : 'Approved'}
+                              </span>
+                              {role.canApproveNeed && onRejectNeed && (
+                                <button
+                                  className="btn btn-danger-outline"
+                                  style={{ minHeight: 28, fontSize: 11.5, padding: '2px 8px' }}
+                                  onClick={() => {
+                                    setRejectPreset('Not needed / sufficient stock')
+                                    setRejectCustom('')
+                                    setRejectTarget({ prId: pr.id, lineId: l.lineId, itemName: l.itemName })
+                                  }}
+                                >
+                                  ✕ {lang === 'ar' ? 'رفض' : 'Reject'}
+                                </button>
+                              )}
+                            </div>
                           ) : role.canApprovePrice && !l.priceApproved && l.needApproved ? (
                             <button
                               className="btn btn-outline"
@@ -762,6 +791,74 @@ export function MyRequestsView({
                   {lang === 'ar' ? 'إغلاق' : 'Close'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {rejectTarget && (
+        <div className="modal-backdrop" onClick={() => setRejectTarget(null)}>
+          <div className="modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ marginTop: 0, color: '#b42318' }}>
+              {lang === 'ar' ? 'رفض الطلب' : 'Reject Request'} — {rejectTarget.itemName}
+            </h3>
+            <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 6 }}>
+              {lang === 'ar' ? 'اختر سبب الرفض *' : 'Select Rejection Reason *'}
+            </label>
+            <select
+              className="input"
+              style={{ width: '100%', marginBottom: 12 }}
+              value={rejectPreset}
+              onChange={(e) => setRejectPreset(e.target.value)}
+            >
+              <option value="Not needed / sufficient stock">
+                {lang === 'ar' ? 'غير مطلوب / المخزون كافٍ' : 'Not needed / sufficient stock'}
+              </option>
+              <option value="Wrong item / specification">
+                {lang === 'ar' ? 'صنف أو مواصفات غير صحيحة' : 'Wrong item / specification'}
+              </option>
+              <option value="Over budget / too expensive">
+                {lang === 'ar' ? 'السعر مرتفع / خارج الميزانية' : 'Over budget / too expensive'}
+              </option>
+              <option value="Duplicate request">
+                {lang === 'ar' ? 'طلب مكرر' : 'Duplicate request'}
+              </option>
+              <option value="Other">
+                {lang === 'ar' ? 'سبب آخر (كتابة يدوية)' : 'Other (write manually)'}
+              </option>
+            </select>
+            <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 6 }}>
+              {lang === 'ar' ? 'أو اكتب السبب يدوياً' : 'Or write reason manually'}
+            </label>
+            <textarea
+              className="input"
+              rows={3}
+              style={{ width: '100%', marginBottom: 14 }}
+              placeholder={lang === 'ar' ? 'اكتب تفاصيل الرفض هنا...' : 'Enter rejection reason...'}
+              value={rejectCustom}
+              onChange={(e) => setRejectCustom(e.target.value)}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setRejectTarget(null)}>
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ background: '#b42318', borderColor: '#b42318' }}
+                onClick={() => {
+                  const reason = rejectCustom.trim()
+                    ? rejectPreset !== 'Other'
+                      ? `${rejectPreset} — ${rejectCustom.trim()}`
+                      : rejectCustom.trim()
+                    : rejectPreset
+                  if (onRejectNeed) {
+                    onRejectNeed(rejectTarget.prId, rejectTarget.lineId, reason)
+                  }
+                  setRejectTarget(null)
+                }}
+              >
+                ✕ {lang === 'ar' ? 'تأكيد الرفض' : 'Confirm Reject'}
+              </button>
             </div>
           </div>
         </div>

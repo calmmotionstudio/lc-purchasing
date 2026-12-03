@@ -718,58 +718,91 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             </div>
           )}
 
-          <div style={{ marginBottom: 12 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-              Chef / Receiver Check Note (quantity or condition details)
-            </label>
-            <input
-              className="input"
-              style={{ width: '100%' }}
-              placeholder="e.g. 2 kg arrived bruised / torn bag — attach invoice for Mohamed Noman"
-              value={chefNote}
-              onChange={(e) => setChefNote(e.target.value)}
-            />
-          </div>
-
-          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 160 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Supplier Invoice / Delivery Note # *</label>
-              <input className="input" style={{ width: '100%' }} value={deliveryNoteNo} onChange={(e) => setDeliveryNoteNo(e.target.value)} />
-            </div>
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <label
-                className="btn btn-outline"
-                style={{ width: '100%', cursor: 'pointer', justifyContent: 'center' }}
-              >
-                <Camera size={16} /> {invoicePhotoName ? `📷 ${invoicePhotoName}` : 'Attach Invoice / Note Photo'}
+          {!hasIssue && (
+            <>
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  {lang === 'ar'
+                    ? role?.id === 'bartender'
+                      ? 'ملاحظة فحص البارتندر (تفاصيل الكمية أو الحالة)'
+                      : role?.id === 'manager'
+                      ? 'ملاحظة فحص مدير المطعم (تفاصيل الكمية أو الحالة)'
+                      : role?.id === 'butchery'
+                      ? 'ملاحظة فحص الجزارة (تفاصيل الكمية أو الحالة)'
+                      : role?.id === 'chef'
+                      ? 'ملاحظة فحص الشيف (تفاصيل الكمية أو الحالة)'
+                      : 'ملاحظة فحص المستلم (تفاصيل الكمية أو الحالة)'
+                    : role?.id === 'bartender'
+                    ? 'Bartender Check Note (quantity or condition details)'
+                    : role?.id === 'manager'
+                    ? 'Restaurant Manager Check Note (quantity or condition details)'
+                    : role?.id === 'butchery'
+                    ? 'Butchery Check Note (quantity or condition details)'
+                    : role?.id === 'chef'
+                    ? 'Chef Check Note (quantity or condition details)'
+                    : 'Receiver Check Note (quantity or condition details)'}
+                </label>
                 <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (!file) return
-                    setInvoicePhotoName(file.name)
-                    if (file.type.startsWith('image/')) {
-                      const reader = new FileReader()
-                      reader.onload = () => setInvoicePhotoDataUrl(String(reader.result || ''))
-                      reader.readAsDataURL(file)
-                    } else {
-                      setInvoicePhotoDataUrl('')
-                    }
-                  }}
+                  className="input"
+                  style={{ width: '100%' }}
+                  placeholder={
+                    lang === 'ar'
+                      ? 'مثال: وصلت سليمة / ملاحظات التسليم'
+                      : 'e.g. All items checked OK — attach invoice for Mohamed Noman'
+                  }
+                  value={chefNote}
+                  onChange={(e) => setChefNote(e.target.value)}
                 />
-              </label>
-            </div>
-          </div>
-          {invoicePhotoDataUrl && (
-            <div style={{ marginTop: 10 }}>
-              <img
-                src={invoicePhotoDataUrl}
-                alt={invoicePhotoName}
-                style={{ maxHeight: 110, borderRadius: 8, border: '1px solid var(--border)' }}
-              />
-            </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: 160 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                    {lang === 'ar' ? 'رقم فاتورة المورد / إذن الاستلام *' : 'Supplier Invoice / Delivery Note # *'}
+                  </label>
+                  <input className="input" style={{ width: '100%' }} value={deliveryNoteNo} onChange={(e) => setDeliveryNoteNo(e.target.value)} />
+                </div>
+                <div style={{ flex: 1, minWidth: 180 }}>
+                  <label
+                    className="btn btn-outline"
+                    style={{ width: '100%', cursor: 'pointer', justifyContent: 'center' }}
+                  >
+                    <Camera size={16} />{' '}
+                    {invoicePhotoName
+                      ? `📷 ${invoicePhotoName}`
+                      : lang === 'ar'
+                      ? 'إرفاق صورة الفاتورة / الإذن'
+                      : 'Attach Invoice / Note Photo'}
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        setInvoicePhotoName(file.name)
+                        if (file.type.startsWith('image/')) {
+                          const reader = new FileReader()
+                          reader.onload = () => setInvoicePhotoDataUrl(String(reader.result || ''))
+                          reader.readAsDataURL(file)
+                        } else {
+                          setInvoicePhotoDataUrl('')
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+              {invoicePhotoDataUrl && (
+                <div style={{ marginTop: 10 }}>
+                  <img
+                    src={invoicePhotoDataUrl}
+                    alt={invoicePhotoName}
+                    style={{ maxHeight: 110, borderRadius: 8, border: '1px solid var(--border)' }}
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
 

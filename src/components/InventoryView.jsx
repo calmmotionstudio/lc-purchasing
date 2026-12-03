@@ -23,7 +23,7 @@ export default function InventoryView({
 }) {
   const isAr = lang === 'ar'
   const isOwner = role.id === 'owner'
-  const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender'
+  const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery'
   const canEditInitial = role.id === 'manager' || role.id === 'owner'
 
   const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
@@ -31,14 +31,16 @@ export default function InventoryView({
   const [invCatOpen, setInvCatOpen] = useState(false)
   const [invCategory, setInvCategory] = useState(() => {
     if (role.id === 'bartender') return 'Drinks'
-    if (role.id === 'chef') return 'Food'
+    if (role.id === 'chef' || role.id === 'butchery') return 'Food'
     return 'Tableware & Glassware'
   })
 
   useEffect(() => {
     if (role.id === 'bartender') setInvCategory('Drinks')
-    else if (role.id === 'chef') setInvCategory('Food')
-    else setInvCategory('Tableware & Glassware')
+    else if (role.id === 'chef' || role.id === 'butchery') {
+      setInvCategory('Food')
+      setInvFoodSub('Meat & Seafood')
+    } else setInvCategory('Tableware & Glassware')
     setInvCatOpen(false)
     setInvSearch('')
     setOnlyNeedsNaming(false)
@@ -54,6 +56,8 @@ export default function InventoryView({
   const [breakageQty, setBreakageQty] = useState('1')
   const [breakageReason, setBreakageReason] = useState('Broken')
   const [breakageNote, setBreakageNote] = useState('')
+  const [breakagePhotoName, setBreakagePhotoName] = useState('')
+  const [breakagePhotoDataUrl, setBreakagePhotoDataUrl] = useState('')
 
   // Item Name / Initial / Restock Edit Modal state
   const [editInitialItem, setEditInitialItem] = useState(null)
@@ -95,7 +99,7 @@ export default function InventoryView({
   ]
   const invCategories = allInvCategories.filter((cat) => {
     if (role.id === 'bartender') return cat.id === 'Drinks'
-    if (role.id === 'chef') return cat.id === 'Food'
+    if (role.id === 'chef' || role.id === 'butchery') return cat.id === 'Food'
     // Restaurant Manager, Mohamed Noman, and Owner see all categories (Inventory + Food + Bar/Drinks)
     return true
   })
@@ -298,7 +302,7 @@ export default function InventoryView({
 
   const needsBranchPick = isOwner && !ownerBranchPicked
 
-  const isKitchenOrBar = role.id === 'chef' || role.id === 'bartender'
+  const isKitchenOrBar = role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery'
   return (
     <div>
       <div className="page-header">
@@ -796,18 +800,69 @@ export default function InventoryView({
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Note (optional):</label>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                {isAr ? 'ملاحظة (اختياري):' : 'Note (optional):'}
+              </label>
               <input
                 className="input"
                 style={{ width: '100%' }}
-                placeholder="e.g. Dropped during dinner service / expired..."
+                placeholder={isAr ? 'مثال: سقط أثناء الخدمة / منتهي الصلاحية...' : 'e.g. Dropped during dinner service / expired...'}
                 value={breakageNote}
                 onChange={(e) => setBreakageNote(e.target.value)}
               />
             </div>
 
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                {isAr ? 'إرفاق صورة للكسر / التلف (اختياري):' : 'Attach Photo of Breakage / Loss (optional):'}
+              </label>
+              <label className="btn btn-outline" style={{ width: '100%', cursor: 'pointer', justifyContent: 'center' }}>
+                <Camera size={16} />{' '}
+                {breakagePhotoName
+                  ? `📷 ${breakagePhotoName}`
+                  : isAr
+                  ? 'التقاط أو رفع صورة'
+                  : 'Upload / Take Photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    setBreakagePhotoName(file.name)
+                    const reader = new FileReader()
+                    reader.onload = () => setBreakagePhotoDataUrl(String(reader.result || ''))
+                    reader.readAsDataURL(file)
+                  }}
+                />
+              </label>
+              {breakagePhotoDataUrl && (
+                <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <img
+                    src={breakagePhotoDataUrl}
+                    alt={breakagePhotoName}
+                    style={{ maxHeight: 110, borderRadius: 8, border: '1px solid var(--border)' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ minHeight: 28, fontSize: 12 }}
+                    onClick={() => {
+                      setBreakagePhotoName('')
+                      setBreakagePhotoDataUrl('')
+                    }}
+                  >
+                    {isAr ? 'حذف' : 'Remove'}
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" className="btn btn-outline" onClick={() => setBreakageItem(null)}>Cancel</button>
+              <button type="button" className="btn btn-outline" onClick={() => setBreakageItem(null)}>
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -820,11 +875,15 @@ export default function InventoryView({
                     qtyLost: Number(breakageQty),
                     reason: breakageReason,
                     note: breakageNote.trim(),
+                    photoName: breakagePhotoName,
+                    photoDataUrl: breakagePhotoDataUrl,
                   })
+                  setBreakagePhotoName('')
+                  setBreakagePhotoDataUrl('')
                   setBreakageItem(null)
                 }}
               >
-                Save Loss (−{breakageQty} {breakageItem.unit})
+                {isAr ? `حفظ الفقد (−${breakageQty} ${breakageItem.unit})` : `Save Loss (−${breakageQty} ${breakageItem.unit})`}
               </button>
             </div>
           </div>

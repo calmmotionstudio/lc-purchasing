@@ -14,6 +14,7 @@ export function MyRequestsView({
   role,
   lang,
   onApproveNeed,
+  onRejectNeed,
   onApproveFoodBatch,
   onReturnPRForClarification,
   onRequestReport,
@@ -52,9 +53,10 @@ export function MyRequestsView({
   })
   const [clarifyPrId, setClarifyPrId] = useState(null)
   const [clarifyNote, setClarifyNote] = useState('')
+  const [zoomedReqLine, setZoomedReqLine] = useState(null)
 
-  // ULTRA-SIMPLE TWO-PANE "MY ORDERS" FOR RECIPIENTS (Chef / Bartender / Staff)
-  if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender') {
+  // ULTRA-SIMPLE TWO-PANE "MY ORDERS" FOR RECIPIENTS (Chef / Bartender / Butchery / Staff)
+  if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery') {
     const simpleCards = [
       ...prs.map((pr) => {
         const namesSummary = pr.lines.map((l) => `${l.itemName} (${l.qty} ${l.unit})`).join(', ')
@@ -549,13 +551,13 @@ export function MyRequestsView({
                 <table>
                   <thead>
                     <tr>
-                      <th>Item</th>
-                      <th>In Stock</th>
-                      <th>Order Qty</th>
-                      {canSeePrices && <th>Last paid</th>}
-                      {canSeePrices && <th>Estimate</th>}
-                      <th>Approval / Stage</th>
-                      <th>Action</th>
+                      <th>{lang === 'ar' ? 'الصنف والتفاصيل' : 'Item & Details'}</th>
+                      <th>{lang === 'ar' ? 'المخزون الحالي' : 'In Stock'}</th>
+                      <th>{lang === 'ar' ? 'الكمية المطلوبة' : 'Order Qty'}</th>
+                      {canSeePrices && <th>{lang === 'ar' ? 'آخر سعر' : 'Last paid'}</th>}
+                      {canSeePrices && <th>{lang === 'ar' ? 'التقدير' : 'Estimate'}</th>}
+                      <th>{lang === 'ar' ? 'الحالة' : 'Approval / Stage'}</th>
+                      <th>{lang === 'ar' ? 'الإجراء' : 'Action'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -563,31 +565,93 @@ export function MyRequestsView({
                       const fallbackPoster = state.posterSnapshot?.branches?.[pr.branchId]?.items?.find(
                         (p) => `POS-${pr.branchId}-${p.poster_id}` === l.itemId || p.name.toLowerCase() === l.itemName?.toLowerCase()
                       )
+                      const curatedFallback = CURATED_CATALOG.find(
+                        (c) => c.id === l.itemId || c.name.toLowerCase() === l.itemName?.toLowerCase()
+                      )
+                      const linePhoto = l.photo || curatedFallback?.branchPhotos?.[pr.branchId] || curatedFallback?.photo || null
                       const stockVal = l.inStock !== undefined && l.inStock !== null ? l.inStock : (fallbackPoster?.poster_stock ?? '—')
                       return (
                       <tr key={l.lineId}>
-                        <td><strong>{l.emoji} {lang === 'ar' ? l.itemNameAr : l.itemName}</strong></td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <button
+                              type="button"
+                              onClick={() => setZoomedReqLine({ ...l, photo: linePhoto, stockVal, branchId: pr.branchId })}
+                              title={lang === 'ar' ? 'اضغط لتكبير الصورة والتفاصيل' : 'Click to enlarge photo & item details'}
+                              style={{
+                                width: 52,
+                                height: 52,
+                                borderRadius: 10,
+                                border: '1.5px solid var(--border)',
+                                background: '#f4f7f3',
+                                padding: 0,
+                                overflow: 'hidden',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {linePhoto ? (
+                                <img src={linePhoto} alt={l.itemName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              ) : (
+                                <span style={{ fontSize: 24 }}>{l.emoji || '📦'}</span>
+                              )}
+                            </button>
+                            <div>
+                              <strong style={{ fontSize: 14 }}>{lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName}</strong>
+                              {l.priority === 'Urgent' && (
+                                <span className="pill pill-red" style={{ marginInlineStart: 6, fontSize: 10.5, padding: '1px 6px' }}>
+                                  {lang === 'ar' ? 'عاجل' : 'Urgent'}
+                                </span>
+                              )}
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                                {l.category || 'Item'}{l.spec ? ` · ${l.spec}` : ''}{l.note ? ` · 📝 ${l.note}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
                         <td><span className="pill pill-gray">{stockVal} {l.unit}</span></td>
                         <td><strong>{l.qty} {l.unit}</strong></td>
                         {canSeePrices && <td>EGP {l.lastPaid}/{l.unit}</td>}
                         {canSeePrices && <td><strong>EGP {(l.qty * l.lastPaid).toLocaleString()}</strong></td>}
                         <td>
-                          <span className={`pill ${l.needApproved ? 'pill-green' : 'pill-amber'}`}>
-                            {l.stage}
+                          <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}>
+                            {l.rejected
+                              ? lang === 'ar' ? 'مرفوض' : 'Rejected'
+                              : l.needApproved
+                              ? lang === 'ar' ? 'تمت الموافقة' : l.stage
+                              : lang === 'ar' ? 'بانتظار المراجعة' : l.stage}
                           </span>
                         </td>
                         <td>
-                          {!l.needApproved && role.canApproveNeed ? (
-                            <button
-                              className="btn btn-primary"
-                              style={{ minHeight: 32, fontSize: 12 }}
-                              onClick={() => onApproveNeed(pr.id, l.lineId)}
-                            >
-                              <CheckCircle2 size={14} /> Approve need
-                            </button>
+                          {!l.needApproved && !l.rejected && role.canApproveNeed ? (
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <button
+                                className="btn btn-primary"
+                                style={{ minHeight: 32, fontSize: 12 }}
+                                onClick={() => onApproveNeed(pr.id, l.lineId)}
+                              >
+                                <CheckCircle2 size={14} /> {lang === 'ar' ? 'موافقة' : 'Approve need'}
+                              </button>
+                              {onRejectNeed && (
+                                <button
+                                  className="btn btn-danger-outline"
+                                  style={{ minHeight: 32, fontSize: 12 }}
+                                  onClick={() => onRejectNeed(pr.id, l.lineId)}
+                                >
+                                  ✕ {lang === 'ar' ? 'رفض' : 'Reject'}
+                                </button>
+                              )}
+                            </div>
+                          ) : l.rejected ? (
+                            <span className="pill pill-red" style={{ fontSize: 12 }}>
+                              ✕ {lang === 'ar' ? 'مرفوض' : 'Rejected'}
+                            </span>
                           ) : l.needApproved ? (
                             <span className="pill pill-green" style={{ fontSize: 12 }}>
-                              <CheckCircle2 size={13} /> Approved
+                              <CheckCircle2 size={13} /> {lang === 'ar' ? 'تمت الموافقة' : 'Approved'}
                             </span>
                           ) : role.canApprovePrice && !l.priceApproved && l.needApproved ? (
                             <button
@@ -595,11 +659,11 @@ export function MyRequestsView({
                               style={{ minHeight: 32, fontSize: 12 }}
                               onClick={() => onNavigate('price_review', l.lineId)}
                             >
-                              Review price
+                              {lang === 'ar' ? 'مراجعة السعر' : 'Review price'}
                             </button>
                           ) : (
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              Awaiting approval
+                              {lang === 'ar' ? 'بانتظار الموافقة' : 'Awaiting approval'}
                             </span>
                           )}
                         </td>
@@ -650,6 +714,54 @@ export function MyRequestsView({
               >
                 Send report request
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Enlarged Photo & Item Details Modal for Mohamed Noman */}
+      {zoomedReqLine && (
+        <div className="modal-backdrop" onClick={() => setZoomedReqLine(null)}>
+          <div className="modal-box" style={{ maxWidth: 480, padding: 0, overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ width: '100%', maxHeight: 340, background: '#f4f7f3', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {zoomedReqLine.photo ? (
+                <img src={zoomedReqLine.photo} alt={zoomedReqLine.itemName} style={{ width: '100%', maxHeight: 340, objectFit: 'contain' }} />
+              ) : (
+                <span style={{ fontSize: 78, padding: 36 }}>{zoomedReqLine.emoji || '📦'}</span>
+              )}
+            </div>
+            <div style={{ padding: 18 }}>
+              <strong style={{ fontSize: 18, color: '#0e3a2a', display: 'block' }}>
+                {lang === 'ar' ? zoomedReqLine.itemNameAr || zoomedReqLine.itemName : zoomedReqLine.itemName}
+              </strong>
+              {zoomedReqLine.itemNameAr && zoomedReqLine.itemNameAr !== zoomedReqLine.itemName && (
+                <div style={{ fontSize: 13, color: '#526359', marginTop: 2 }}>
+                  {lang === 'ar' ? zoomedReqLine.itemName : zoomedReqLine.itemNameAr}
+                </div>
+              )}
+              <div style={{ fontSize: 12.5, color: '#526359', marginTop: 6 }}>
+                {zoomedReqLine.category || 'Item'} {zoomedReqLine.spec ? `· ${zoomedReqLine.spec}` : ''} · {branchName(zoomedReqLine.branchId, lang)}
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                <span className="pill pill-gray">
+                  {lang === 'ar' ? 'المخزون:' : 'In Stock:'} {zoomedReqLine.stockVal} {zoomedReqLine.unit}
+                </span>
+                <span className="pill pill-green">
+                  {lang === 'ar' ? 'المطلوب:' : 'Ordered:'} {zoomedReqLine.qty} {zoomedReqLine.unit}
+                </span>
+                {zoomedReqLine.priority === 'Urgent' && (
+                  <span className="pill pill-red">{lang === 'ar' ? 'عاجل' : 'Urgent'}</span>
+                )}
+              </div>
+              {zoomedReqLine.note && (
+                <div className="notice notice-amber" style={{ marginTop: 10, fontSize: 13 }}>
+                  📝 {zoomedReqLine.note}
+                </div>
+              )}
+              <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-primary" onClick={() => setZoomedReqLine(null)}>
+                  {lang === 'ar' ? 'إغلاق' : 'Close'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1160,8 +1272,8 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
   const [staffCount, setStaffCount] = useState('0')
   const [staffPhysicalChecked, setStaffPhysicalChecked] = useState(false)
 
-  // ULTRA-SIMPLE MONOBANK-STYLE "CHECK STOCK" FOR RECIPIENTS (Chef / Bartender / Staff)
-  if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender') {
+  // ULTRA-SIMPLE MONOBANK-STYLE "CHECK STOCK" FOR RECIPIENTS (Chef / Bartender / Butchery / Staff)
+  if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery') {
     const item = branchCheckItems.find((x) => x.id === staffItemId) || branchCheckItems[0]
     const recorded = item ? (item.posterStock[activeBranch] ?? 0) : 0
     const target = item ? (item.targetCoverage[activeBranch] ?? 20) : 20

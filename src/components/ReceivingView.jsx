@@ -15,7 +15,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const allowedReceivingTabs =
     role.id === 'bartender'
       ? [['Drinks', <Coffee size={14} key="d" />]]
-      : role.id === 'chef'
+      : role.id === 'chef' || role.id === 'butchery'
       ? [['Food', <Utensils size={14} key="f" />]]
       : role.id === 'manager'
       ? [
@@ -856,7 +856,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             </label>
             <button
               className={`btn ${hasIssue ? 'btn-danger-outline' : 'btn-primary'} btn-lg`}
-              disabled={remainingBefore <= 0 || !physicalChecked}
+              disabled={!physicalChecked}
               onClick={() => {
                 onConfirmReceipt(po.id, {
                   acceptedQty: acceptedNum,
@@ -903,9 +903,15 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             >
               <CheckCircle2 size={18} />{' '}
               {remainingBefore <= 0
-                ? 'Fully received'
+                ? lang === 'ar'
+                  ? `تحديث الاستلام (${acceptedNum} ${po.unit})`
+                  : `Update Receipt (${acceptedNum} ${po.unit})`
                 : hasIssue
-                ? `Send Claim + Invoice to Mohamed Noman (${acceptedNum}/${remainingBefore} ${po.unit} OK)`
+                ? lang === 'ar'
+                  ? `إرسال شكوى + فاتورة لمحمد نعمان (${acceptedNum}/${remainingBefore} ${po.unit})`
+                  : `Send Claim + Invoice to Mohamed Noman (${acceptedNum}/${remainingBefore} ${po.unit} OK)`
+                : lang === 'ar'
+                ? `تأكيد واستلام الكل ${acceptedNum} ${po.unit}`
                 : `Confirm & Accept All ${acceptedNum} ${po.unit}`}
             </button>
             {receivablePOs.some((p) => p.receivedQty > 0 || p.hasConditionIssue) && (

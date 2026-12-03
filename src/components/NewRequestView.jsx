@@ -102,9 +102,9 @@ export default function NewRequestView({
   const posterBranchData = state.posterSnapshot?.branches?.[activeBranch]
 
   // Role-based category restriction:
-  // Chef -> Food only | Bartender -> Drinks only | Manager, Mohamed Noman & Owner -> All
+  // Chef & Butchery -> Food only | Bartender -> Drinks only | Manager, Mohamed Noman & Owner -> All
   const allowedCategories = useMemo(() => {
-    if (role.id === 'chef') return ['Food']
+    if (role.id === 'chef' || role.id === 'butchery') return ['Food']
     if (role.id === 'bartender') return ['Drinks']
     return ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
   }, [role.id])
@@ -290,8 +290,10 @@ export default function NewRequestView({
         id: matched?.id || r.itemId || `CUSTOM-${Date.now()}`,
         name: r.name.trim(),
         nameAr: matched?.nameAr || r.name.trim(),
-        category: r.category || matched?.category || (role.id === 'bartender' ? 'Drinks' : role.id === 'chef' ? 'Food' : 'Non-food'),
+        category: r.category || matched?.category || (role.id === 'bartender' ? 'Drinks' : role.id === 'chef' || role.id === 'butchery' ? 'Food' : 'Non-food'),
         emoji: r.emoji || matched?.emoji || '📦',
+        photo: r.photo || matched?.photo || null,
+        spec: r.spec || matched?.spec || '',
         unit: r.unit || matched?.unit || 'pcs',
         qty: Number(r.qty),
         inStock: matched?.stock ?? (r.inStock !== null && r.inStock !== undefined ? Number(r.inStock) : 0),

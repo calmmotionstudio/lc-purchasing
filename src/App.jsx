@@ -442,7 +442,7 @@ export default function App() {
   }
 
   // Inventory, Rename, Custom Item & Breakage Handlers
-  const handleLogBreakage = ({ branchId, item, itemId, itemName, qtyLost, unit, reason, note }) => {
+  const handleLogBreakage = ({ branchId, item, itemId, itemName, qtyLost, unit, reason, note, photoName, photoDataUrl }) => {
     const resolvedId = item?.id || itemId
     const resolvedName = item?.name || itemName || 'Item'
     const resolvedUnit = item?.unit || unit || 'pcs'
@@ -481,6 +481,8 @@ export default function App() {
             unit: resolvedUnit,
             reason,
             note,
+            photoName: photoName || '',
+            photoDataUrl: photoDataUrl || '',
             reportedBy: role.actorName,
             date: formattedDate,
             time: timeStr,
@@ -627,6 +629,8 @@ export default function App() {
         itemNameAr: l.nameAr || l.name,
         category: l.category || 'Food',
         emoji: l.emoji || '📦',
+        photo: l.photo || null,
+        spec: l.spec || '',
         qty: l.qty,
         inStock: l.inStock ?? 0,
         unit: l.unit,
@@ -665,13 +669,31 @@ export default function App() {
           : {
               ...pr,
               lines: pr.lines.map((l) =>
-                l.lineId === lineId ? { ...l, needApproved: true, stage: 'Need approved', owner: 'Mohamed Noman' } : l
+                l.lineId === lineId ? { ...l, needApproved: true, rejected: false, stage: 'Need approved', owner: 'Mohamed Noman' } : l
               ),
             }
       ),
       auditLog: appendAudit(prev, branchFilter, `${prId} line ${lineId} need-approved`),
     }))
     notify('Line need approved & routed to Purchasing')
+  }
+
+  const handleRejectNeed = (prId, lineId) => {
+    setState((prev) => ({
+      ...prev,
+      prs: prev.prs.map((pr) =>
+        pr.id !== prId
+          ? pr
+          : {
+              ...pr,
+              lines: pr.lines.map((l) =>
+                l.lineId === lineId ? { ...l, needApproved: false, rejected: true, stage: 'Rejected', owner: 'Mohamed Noman' } : l
+              ),
+            }
+      ),
+      auditLog: appendAudit(prev, branchFilter, `${prId} line ${lineId} rejected by Mohamed Noman`),
+    }))
+    notify('Line rejected')
   }
 
   const handleSendQuoteToCostControl = (prId, lineId, { supplier, price }) => {
@@ -1022,7 +1044,10 @@ export default function App() {
     const flaggedIssue = stillDue > 0 || Boolean(hasConditionIssue)
     setState((prev) => {
       const targetPo = prev.pos.find((p) => p.id === poId)
-      const newReceived = Number(((targetPo?.receivedQty || 0) + acceptedQty).toFixed(3))
+      const isUpdatingExisting = (targetPo?.receivedQty || 0) >= (targetPo?.orderedQty || 0)
+      const newReceived = isUpdatingExisting
+        ? Number(acceptedQty.toFixed(3))
+        : Number(((targetPo?.receivedQty || 0) + acceptedQty).toFixed(3))
       const fully = newReceived >= (targetPo?.orderedQty || 0) && !hasConditionIssue
       const issueLabel =
         stillDue > 0 && hasConditionIssue
@@ -1542,7 +1567,12 @@ export default function App() {
     { id: 'overview', label: t.overview, icon: Home },
     {
       id: 'inventory',
-      label: role.id === 'chef' || role.id === 'bartender' ? (lang === 'ar' ? 'المخزون' : 'Stock') : t.inventory,
+      label:
+        role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery'
+          ? lang === 'ar'
+            ? 'المخزون'
+            : 'Stock'
+          : t.inventory,
       icon: Package,
     },
     { id: 'new_request', label: t.newRequest, icon: PlusSquare },
@@ -1576,7 +1606,7 @@ export default function App() {
           ? lang === 'ar'
             ? 'الاستلام والمخالفات'
             : 'Receive Deliveries'
-          : role.id === 'chef' || role.id === 'bartender' || role.id === 'manager'
+          : role.id === 'chef' || role.id === 'bartender' || role.id === 'manager' || role.id === 'butchery'
           ? lang === 'ar'
             ? 'الاستلام'
             : 'Receiving'
@@ -1758,6 +1788,7 @@ export default function App() {
               role={role}
               lang={lang}
               onApproveNeed={handleApproveNeed}
+              onRejectNeed={handleRejectNeed}
               onApproveFoodBatch={handleApproveFoodBatch}
               onReturnPRForClarification={handleReturnPRForClarification}
               onRequestReport={handleRequestReport}

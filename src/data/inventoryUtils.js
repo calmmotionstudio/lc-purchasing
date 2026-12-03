@@ -50,23 +50,23 @@ export function classifyPosterItem(name, posterCategory = '') {
   if (/(foam|silver plate|plate 420|microwave|cover|lid\b|straw|napkin|towel|tissue|sponge|soap|detergent|chlorine|sanitizer|foil|cling|film|\bbag\b|takeaway|container|glove|trash|garbage|clean|bleach|disposable|toothpick|skewer|paper|degreaser|dishwasher|polish|charcoal|candle|hygiene|supplies)/.test(n)) {
     return { cat: 'Consumables', foodSub: 'Packaging & Cleaning' }
   }
+  if (/(beef|chicken|steak|burger|patty|meat|lamb|duck|turkey|fish|salmon|shrimp|prawn|calamari|tuna|crab|bacon|sausage|pepperoni|bresaola|prosciutto|veal|filet|ribeye|striploin|tenderloin|brisket|minced|kofta|shawarma)/.test(n)) {
+    return { cat: 'Food', foodSub: 'Meat & Seafood' }
+  }
+  if (/(tomato|onion|garlic|lettuce|potato|carrot|cucumber|pepper|lemon|lime|orange|apple|banana|berry|strawberry|mango|avocado|mushroom|spinach|arugula|rocca|basil|mint|parsley|coriander|cilantro|ginger|chili|zucchini|eggplant|cabbage|broccoli|corn|pineapple|watermelon|melon|grape|pear|peach|kiwi|celery|leek|radish|beet|herb|jalapeno|rucola|green beans|red beans|batavia|oakleaf)/.test(n)) {
+    return { cat: 'Food', foodSub: 'Produce (Veg & Fruit)' }
+  }
   if (/(beer|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|stella|sakara|heineken|desperados|corona|alcohol|ouzo|arak|sake|soju|jagermeister|baileys|kahlua|amaretto|triple sec|bitters|sangria)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Alcohol' }
   }
-  if (/(coffee|espresso|beans|nescafe|\btea\b|matcha|chai|cocoa|hot chocolate)/.test(n)) {
+  if (/(coffee|espresso|coffee beans|espresso beans|nescafe|\btea\b|matcha|chai|cocoa|hot chocolate)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Coffee & Tea' }
   }
-  if (/(syrup|monin|puree|juice|cordial|nectar|grenadine|mix\b|mojito|daiquiri)/.test(n)) {
+  if (/(syrup|monin|puree|juice|cordial|nectar|grenadine|sour mix|cocktail mix|margarita mix|mojito|daiquiri)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Syrups & Juices' }
   }
   if (/(soda|cola|pepsi|sprite|fanta|schweppes|tonic|red bull|water|dasani|aquafina|kombucha|beverage|drink|soft|ginger ale|7up|mirinda|sparkling)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Beverages' }
-  }
-  if (/(beef|chicken|steak|burger|patty|meat|lamb|duck|turkey|fish|salmon|shrimp|prawn|calamari|tuna|crab|bacon|sausage|pepperoni|bresaola|prosciutto|veal|filet|ribeye|striploin|tenderloin)/.test(n)) {
-    return { cat: 'Food', foodSub: 'Meat & Seafood' }
-  }
-  if (/(tomato|onion|garlic|lettuce|potato|carrot|cucumber|pepper|lemon|lime|orange|apple|banana|berry|strawberry|mango|avocado|mushroom|spinach|arugula|rocca|basil|mint|parsley|coriander|cilantro|ginger|chili|zucchini|eggplant|cabbage|broccoli|corn|pineapple|watermelon|melon|grape|pear|peach|kiwi|celery|leek|radish|beet|herb|jalapeno|rucola)/.test(n)) {
-    return { cat: 'Food', foodSub: 'Produce (Veg & Fruit)' }
   }
   if (/(milk|cheese|mozzarella|cheddar|parmesan|feta|cream|butter|yogurt|egg|ricotta|mascarpone|brie|gouda|emmental|halloumi|labneh|ghee)/.test(n)) {
     return { cat: 'Food', foodSub: 'Dairy & Eggs' }
@@ -112,7 +112,7 @@ export function isCategoryAllowedForRole(category, roleId) {
   if (roleId === 'bartender') {
     return ['drinks', 'beverages', 'alcohol', 'coffee & tea', 'syrups & juices', 'bar'].includes(c)
   }
-  if (roleId === 'chef') {
+  if (roleId === 'chef' || roleId === 'butchery') {
     return ['food', 'meat & seafood', 'produce (veg & fruit)', 'dairy & eggs', 'dry, sauces & bakery'].includes(c)
   }
   if (roleId === 'manager') {

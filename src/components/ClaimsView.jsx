@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, MessageSquare, PlusCircle, Upload } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
+import { translateStatus } from '../data/i18n'
 
 export default function ClaimsView({
   state,
@@ -115,15 +116,16 @@ export default function ClaimsView({
           className="btn btn-primary btn-lg"
           onClick={() => openClaimEditor(null)}
         >
-          <PlusCircle size={16} /> New Discrepancy &amp; Invoice Form
+          <PlusCircle size={16} />{' '}
+          {lang === 'ar' ? 'نموذج مخالفة وفاتورة جديد' : 'New Discrepancy & Invoice Form'}
         </button>
       </div>
 
       <div className="card" style={{ border: openClaims.length > 0 ? '1.5px solid #fecdd3' : '1px solid var(--border)' }}>
         <div className="card-title">
-          <span>Problematic Deliveries &amp; Claims</span>
+          <span>{lang === 'ar' ? 'التوصيلات المتضررة والشكاوى' : 'Problematic Deliveries & Claims'}</span>
           <span className={`pill ${openClaims.length > 0 ? 'pill-red' : 'pill-green'}`}>
-            {openClaims.length} open
+            {openClaims.length} {lang === 'ar' ? 'مفتوحة' : 'open'}
           </span>
         </div>
 
@@ -149,19 +151,24 @@ export default function ClaimsView({
                     {iss.id} · {iss.refDoc} · {branchName(iss.branchId)} · {iss.itemName}
                     {' '}
                     <span className={`pill ${iss.status === 'Resent to Supplier (WhatsApp)' ? 'pill-blue' : 'pill-red'}`}>
-                      {iss.status}
+                      {translateStatus(iss.status, lang)}
                     </span>
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
-                    Ordered: <strong>{iss.expectedQty} {iss.unit}</strong> → Received: <strong>{iss.actualQty} {iss.unit}</strong> · Issue: <strong>{iss.condition || iss.type}</strong> · Invoice: <strong>{iss.deliveryNoteNo || 'Pending'}</strong>
+                    {lang === 'ar' ? 'المطلوب:' : 'Ordered:'} <strong>{iss.expectedQty} {iss.unit}</strong> →{' '}
+                    {lang === 'ar' ? 'المستلم:' : 'Received:'} <strong>{iss.actualQty} {iss.unit}</strong> ·{' '}
+                    {lang === 'ar' ? 'المشكلة:' : 'Issue:'} <strong>{translateStatus(iss.condition || iss.type, lang)}</strong> ·{' '}
+                    {lang === 'ar' ? 'الفاتورة:' : 'Invoice:'} <strong>{iss.deliveryNoteNo || (lang === 'ar' ? 'معلق' : 'Pending')}</strong>
                   </div>
                   {iss.reportedBy && (
                     <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                      Reported by: {iss.reportedBy}
+                      {lang === 'ar' ? 'بواسطة:' : 'Reported by:'} {iss.reportedBy}
                     </div>
                   )}
                   {iss.chefNote && (
-                    <div style={{ fontSize: 12.5, marginTop: 3 }}>Note: &quot;{iss.chefNote}&quot;</div>
+                    <div style={{ fontSize: 12.5, marginTop: 3 }}>
+                      {lang === 'ar' ? 'ملاحظة:' : 'Note:'} &quot;{iss.chefNote}&quot;
+                    </div>
                   )}
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

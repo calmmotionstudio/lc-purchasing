@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench, Truck, Clock, MessageSquare, Copy, ExternalLink, Coffee, FileText, Send } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
 import { isCategoryAllowedForRole } from '../data/inventoryUtils'
+import { translateCategory, translateStatus } from '../data/i18n'
 
 export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier, onSaveReceivingReport }) {
   const canSeePrices = role.canViewPrices
@@ -433,15 +434,23 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
         <div>
           <h1 className="page-title">
             <Truck size={22} style={{ verticalAlign: 'middle', marginInlineEnd: 8 }} />
-            Check Arriving Order · {po.id}
+            {lang === 'ar' ? `فحص الطلب الواصل · ${po.id}` : `Check Arriving Order · ${po.id}`}
           </h1>
           <p className="page-subtitle">
-            Sent by Mohamed Noman via WhatsApp · Supplier: <strong>{po.supplier}</strong> · Restaurant: <strong>{branchName(po.branchId)}</strong> · Expected: <strong>{po.expectedDate}</strong>
+            {lang === 'ar' ? (
+              <>
+                أُرسل بواسطة محمد نعمان عبر واتساب · المورد: <strong>{po.supplier}</strong> · المطعم: <strong>{branchName(po.branchId)}</strong> · المتوقع: <strong>{po.expectedDate}</strong>
+              </>
+            ) : (
+              <>
+                Sent by Mohamed Noman via WhatsApp · Supplier: <strong>{po.supplier}</strong> · Restaurant: <strong>{branchName(po.branchId)}</strong> · Expected: <strong>{po.expectedDate}</strong>
+              </>
+            )}
           </p>
         </div>
 
         <div className="select-pill">
-          <span>Expected PO:</span>
+          <span>{lang === 'ar' ? 'أمر الشراء:' : 'Expected PO:'}</span>
           <select
             value={po.id}
             onChange={(e) => {
@@ -456,7 +465,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
           >
             {receivablePOs.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.id} · {p.itemName} ({p.status})
+                {p.id} · {lang === 'ar' ? p.itemNameAr || p.itemName : p.itemName} ({translateStatus(p.status, lang)})
               </option>
             ))}
           </select>
@@ -467,10 +476,14 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
       <div className="card" style={{ marginBottom: 14, padding: '12px 14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
           <strong style={{ fontSize: 13.5, color: 'var(--sidebar-bg)' }}>
-            Arriving Items Queue ({receivablePOs.filter((p) => p.receivedQty >= p.orderedQty).length} / {receivablePOs.length} confirmed)
+            {lang === 'ar'
+              ? `قائمة الأصناف الواصلة (${receivablePOs.filter((p) => p.receivedQty >= p.orderedQty).length} / ${receivablePOs.length} تم تأكيدها)`
+              : `Arriving Items Queue (${receivablePOs.filter((p) => p.receivedQty >= p.orderedQty).length} / ${receivablePOs.length} confirmed)`}
           </strong>
           {receivablePOs.every((p) => p.receivedQty >= p.orderedQty) && (
-            <span className="pill pill-green">✓ All arriving items checked</span>
+            <span className="pill pill-green">
+              ✓ {lang === 'ar' ? 'تم فحص جميع الأصناف الواصلة' : 'All arriving items checked'}
+            </span>
           )}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -539,7 +552,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 }
               }}
             >
-              {icon} <span style={{ marginInlineStart: 5 }}>{cat}</span>
+              {icon} <span style={{ marginInlineStart: 5 }}>{translateCategory(cat, lang)}</span>
             </button>
           ))}
         </div>
@@ -640,28 +653,36 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
 
           {/* Category-Specific Checklist (RCV02) */}
           <div className="notice notice-green" style={{ marginBottom: 12, fontWeight: 600 }}>
-            {categoryTab}: Actual quality & specification checks (RCV02)
+            {lang === 'ar'
+              ? `${translateCategory(categoryTab, lang)}: فحص الجودة والمواصفات الفعلية`
+              : `${categoryTab}: Actual quality & specification checks (RCV02)`}
           </div>
 
           {categoryTab === 'Food' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginBottom: 14 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Measured temp °C *</label>
+                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  {lang === 'ar' ? 'درجة الحرارة °C *' : 'Measured temp °C *'}
+                </label>
                 <input className="input" style={{ width: '100%' }} value={tempC} onChange={(e) => setTempC(e.target.value)} />
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Condition *</label>
+                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  {lang === 'ar' ? 'الحالة *' : 'Condition *'}
+                </label>
                 <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => setCondition(e.target.value)}>
-                  <option value="Accepted">Accepted (Good condition)</option>
-                  <option value="Chilled OK">Chilled OK</option>
-                  <option value="Damaged / Bad condition">Damaged / Bad condition</option>
-                  <option value="Spoiled / Expired">Spoiled / Expired</option>
-                  <option value="Wrong temperature">Wrong temperature</option>
-                  <option value="Wrong item / spec">Wrong item / spec</option>
+                  <option value="Accepted">{lang === 'ar' ? 'مقبول (حالة سليمة)' : 'Accepted (Good condition)'}</option>
+                  <option value="Chilled OK">{lang === 'ar' ? 'مبرد سليم' : 'Chilled OK'}</option>
+                  <option value="Damaged / Bad condition">{lang === 'ar' ? 'تالف / حالة سيئة' : 'Damaged / Bad condition'}</option>
+                  <option value="Spoiled / Expired">{lang === 'ar' ? 'فاسد / منتهي الصلاحية' : 'Spoiled / Expired'}</option>
+                  <option value="Wrong temperature">{lang === 'ar' ? 'درجة حرارة خاطئة' : 'Wrong temperature'}</option>
+                  <option value="Wrong item / spec">{lang === 'ar' ? 'صنف أو مواصفات خاطئة' : 'Wrong item / spec'}</option>
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Expiry checked *</label>
+                <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  {lang === 'ar' ? 'تاريخ الصلاحية *' : 'Expiry checked *'}
+                </label>
                 <input type="date" className="input" style={{ width: '100%' }} value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
               </div>
             </div>
@@ -861,27 +882,33 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
         {/* Right: Invoice Match & Claim Routing to Mohamed Noman */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card">
-            <div className="card-title">Invoice & Match Status (INV01)</div>
+            <div className="card-title">
+              {lang === 'ar' ? 'حالة الفاتورة والمطابقة' : 'Invoice & Match Status (INV01)'}
+            </div>
             {canSeePrices ? (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 14 }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Invoice amount</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{lang === 'ar' ? 'مبلغ الفاتورة' : 'Invoice amount'}</span>
                   <strong>EGP {po.invoiceAmount.toLocaleString()}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 14 }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Accepted this receipt</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{lang === 'ar' ? 'المقبول في هذا الاستلام' : 'Accepted this receipt'}</span>
                   <strong>EGP {acceptedValue.toLocaleString()}</strong>
                 </div>
                 {unmatchedEgp > 0 && (
                   <div className="notice notice-amber" style={{ justifyContent: 'space-between', fontWeight: 700, marginBottom: 8 }}>
-                    <span>Unmatched</span>
-                    <span>EGP {unmatchedEgp.toLocaleString()} · Pending review</span>
+                    <span>{lang === 'ar' ? 'غير مطابق' : 'Unmatched'}</span>
+                    <span>EGP {unmatchedEgp.toLocaleString()} · {lang === 'ar' ? 'بانتظار المراجعة' : 'Pending review'}</span>
                   </div>
                 )}
               </>
             ) : (
               <div className="notice notice-gray">
-                <span>Monetary totals hidden for Kitchen / Bar (ACC02). Any shortage or bad condition goes straight to Mohamed Noman with the invoice.</span>
+                <span>
+                  {lang === 'ar'
+                    ? 'الإجماليات المالية مخفية للمطبخ والبار. أي نقص أو تلف يُرسل مباشرة لمحمد نعمان مع الفاتورة.'
+                    : 'Monetary totals hidden for Kitchen / Bar (ACC02). Any shortage or bad condition goes straight to Mohamed Noman with the invoice.'}
+                </span>
               </div>
             )}
           </div>
@@ -891,18 +918,37 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: '#be123c', marginBottom: 8 }}>
                 <AlertTriangle size={18} />
                 {stillDue > 0
-                  ? `Shortage: ${stillDue} ${po.unit} (${condition})`
+                  ? lang === 'ar'
+                    ? `نقص: ${stillDue} ${po.unit}`
+                    : `Shortage: ${stillDue} ${po.unit} (${condition})`
+                  : lang === 'ar'
+                  ? `بلاغ حالة سيئة: ${translateStatus(condition, lang)}`
                   : `Bad Condition Reported: ${condition}`}
               </div>
               <div style={{ fontSize: 13, marginBottom: 10 }}>
-                <div>Sent to: <strong>Mohamed Noman</strong></div>
-                <div>Next step: <strong>Resend claim + Invoice {deliveryNoteNo} to Supplier ({po.supplier})</strong></div>
+                <div>{lang === 'ar' ? 'يُرسل إلى:' : 'Sent to:'} <strong>{lang === 'ar' ? 'محمد نعمان' : 'Mohamed Noman'}</strong></div>
+                <div>
+                  {lang === 'ar' ? 'الخطوة التالية:' : 'Next step:'}{' '}
+                  <strong>
+                    {lang === 'ar'
+                      ? `إعادة إرسال الشكوى والفاتورة للمورد (${po.supplier})`
+                      : `Resend claim + Invoice ${deliveryNoteNo} to Supplier (${po.supplier})`}
+                  </strong>
+                </div>
               </div>
-              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>Requested action for Mohamed Noman *</label>
+              <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                {lang === 'ar' ? 'الإجراء المطلوب من محمد نعمان *' : 'Requested action for Mohamed Noman *'}
+              </label>
               <select className="input" style={{ width: '100%' }} value={missingAction} onChange={(e) => setMissingAction(e.target.value)}>
-                <option value="Resend shortage / damaged claim + invoice to supplier">Resend shortage / damaged claim + invoice to supplier</option>
-                <option value="Request supplier credit note">Request supplier credit note</option>
-                <option value="Demand immediate replacement from supplier">Demand immediate replacement from supplier</option>
+                <option value="Resend shortage / damaged claim + invoice to supplier">
+                  {lang === 'ar' ? 'إرسال شكوى النقص/التلف + الفاتورة للمورد' : 'Resend shortage / damaged claim + invoice to supplier'}
+                </option>
+                <option value="Request supplier credit note">
+                  {lang === 'ar' ? 'طلب إشعار دائن من المورد' : 'Request supplier credit note'}
+                </option>
+                <option value="Demand immediate replacement from supplier">
+                  {lang === 'ar' ? 'طلب استبدال فوري من المورد' : 'Demand immediate replacement from supplier'}
+                </option>
               </select>
             </div>
           )}
@@ -910,7 +956,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
               <Database size={14} style={{ verticalAlign: 'middle', marginInlineEnd: 6 }} />
-              Poster posting: <strong>{po.postingStatus}</strong>
+              {lang === 'ar' ? 'الترحيل لبوستر:' : 'Poster posting:'} <strong>{translateStatus(po.postingStatus, lang)}</strong>
             </div>
             <label
               style={{

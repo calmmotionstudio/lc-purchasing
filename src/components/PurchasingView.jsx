@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { FileText, CheckCircle2, Truck, AlertTriangle, Copy, Send, MessageSquare, Lock, ExternalLink, Upload, PlusCircle } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
+import { translateCategory, translateStatus } from '../data/i18n'
 
 export default function PurchasingView({
   state,
@@ -193,21 +194,21 @@ export default function PurchasingView({
         <div className="kpi-card">
           <div className="kpi-icon"><CheckCircle2 size={20} /></div>
           <div>
-            <div className="kpi-label">Approved to send</div>
+            <div className="kpi-label">{lang === 'ar' ? 'معتمد للإرسال' : 'Approved to send'}</div>
             <div className="kpi-value">{approvedToSendCount}</div>
           </div>
         </div>
         <div className="kpi-card">
           <div className="kpi-icon"><Truck size={20} /></div>
           <div>
-            <div className="kpi-label">Active POs</div>
+            <div className="kpi-label">{lang === 'ar' ? 'أوامر شراء نشطة' : 'Active POs'}</div>
             <div className="kpi-value">{supplierDueCount}</div>
           </div>
         </div>
         <div className="kpi-card amber">
           <div className="kpi-icon"><AlertTriangle size={20} /></div>
           <div>
-            <div className="kpi-label">Late deliveries</div>
+            <div className="kpi-label">{lang === 'ar' ? 'توصيلات متأخرة' : 'Late deliveries'}</div>
             <div className="kpi-value">{lateCount}</div>
           </div>
         </div>
@@ -218,12 +219,14 @@ export default function PurchasingView({
         <div className="seg-group">
           {['All', 'Food', 'Non-food'].map((tab) => (
             <button key={tab} className={`seg-btn ${catTab === tab ? 'active' : ''}`} onClick={() => setCatTab(tab)}>
-              {tab}
+              {translateCategory(tab, lang)}
             </button>
           ))}
         </div>
         <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600 }}>
-          Selected to send: <strong style={{ color: 'var(--primary)' }}>{checkedLines.length}</strong> / {filteredLines.length} item(s)
+          {lang === 'ar' ? 'محدد للإرسال:' : 'Selected to send:'}{' '}
+          <strong style={{ color: 'var(--primary)' }}>{checkedLines.length}</strong> / {filteredLines.length}{' '}
+          {lang === 'ar' ? 'صنف' : 'item(s)'}
         </div>
       </div>
 
@@ -234,18 +237,20 @@ export default function PurchasingView({
             <thead>
               <tr>
                 <th style={{ width: 38 }}>✓</th>
-                <th>Item</th>
+                <th>{lang === 'ar' ? 'الصنف' : 'Item'}</th>
                 <th>{t.restaurant}</th>
-                <th>In Stock</th>
-                <th>Order Qty</th>
-                {canSeePrices && <th>Est. Total</th>}
+                <th>{lang === 'ar' ? 'المخزون' : 'In Stock'}</th>
+                <th>{lang === 'ar' ? 'الكمية' : 'Order Qty'}</th>
+                {canSeePrices && <th>{lang === 'ar' ? 'الإجمالي التقديري' : 'Est. Total'}</th>}
               </tr>
             </thead>
             <tbody>
               {filteredLines.length === 0 ? (
                 <tr>
                   <td colSpan={canSeePrices ? 6 : 5} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>
-                    No pending items to order right now. Approve items in Requests first.
+                    {lang === 'ar'
+                      ? 'لا توجد أصناف جاهزة للشراء حالياً. اعتمد الأصناف من شاشة الطلبات أولاً.'
+                      : 'No pending items to order right now. Approve items in Requests first.'}
                   </td>
                 </tr>
               ) : filteredLines.map((line) => {
@@ -342,7 +347,7 @@ export default function PurchasingView({
 
               <div>
                 <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 4 }}>
-                  Expected Delivery Date
+                  {lang === 'ar' ? 'تاريخ التوصيل المتوقع' : 'Expected Delivery Date'}
                 </label>
                 <input
                   type="date"
@@ -355,7 +360,9 @@ export default function PurchasingView({
 
               {canSeePrices && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: 10, background: '#f2f7f3', border: '1px solid #d4dfd7' }}>
-                  <span style={{ fontWeight: 700, fontSize: 13.5 }}>Total Order Cost</span>
+                  <span style={{ fontWeight: 700, fontSize: 13.5 }}>
+                    {lang === 'ar' ? 'إجمالي تكلفة الطلب' : 'Total Order Cost'}
+                  </span>
                   <strong style={{ fontSize: 18, color: 'var(--sidebar-bg)' }}>
                     EGP {batchTotal.toLocaleString()}
                   </strong>
@@ -376,7 +383,8 @@ export default function PurchasingView({
                   }
                 }}
               >
-                <MessageSquare size={16} /> Send Request to Supplier (WhatsApp)
+                <MessageSquare size={16} />{' '}
+                {lang === 'ar' ? 'إرسال الطلب للمورد (واتساب)' : 'Send Request to Supplier (WhatsApp)'}
               </button>
             </div>
           )}
@@ -386,8 +394,8 @@ export default function PurchasingView({
       {/* Active Supplier Orders (POs) */}
       <div className="card">
         <div className="card-title">
-          <span>Supplier Purchase Orders (POs) & WhatsApp Evidence</span>
-          <span className="pill pill-gray">{state.pos.length} POs</span>
+          <span>{lang === 'ar' ? 'أوامر شراء الموردين وسجل واتساب' : 'Supplier Purchase Orders (POs) & WhatsApp Evidence'}</span>
+          <span className="pill pill-gray">{state.pos.length} {lang === 'ar' ? 'أمر شراء' : 'POs'}</span>
         </div>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table>

@@ -136,3 +136,71 @@ export const LABELS = {
     resetDemo: 'إعادة ضبط',
   },
 }
+
+const AR_CATEGORIES = {
+  All: 'الكل',
+  Food: 'الأكل والمطبخ',
+  Drinks: 'المشروبات والبار',
+  'Non-food': 'غير غذائي',
+  'Non-Food Supplies': 'مستلزمات غير غذائية',
+  'Packaging & Cleaning': 'التغليف والنظافة',
+  'Packaging & Hygiene': 'التغليف والنظافة',
+  'Tableware & Glassware': 'الأواني والزجاجيات',
+  Tableware: 'الأواني والزجاجيات',
+  'Equipment & Tools': 'المعدات والأدوات',
+  Equipment: 'المعدات',
+  Uniforms: 'الزي الرسمي',
+  'Meat & Seafood': 'اللحوم والمأكولات البحرية',
+  'Produce (Veg & Fruit)': 'الخضار والفاكهة',
+  'Dairy & Eggs': 'الألبان والبيض',
+  'Dry, Sauces & Bakery': 'الجاف والصوصات والمخبوزات',
+  Alcohol: 'الكحوليات والبيرة',
+  'Alcohol & Bar': 'الكحوليات والبار',
+  Beverages: 'المشروبات والمياه',
+  'Coffee & Tea': 'القهوة والشاي',
+  'Syrups & Juices': 'العصائر والسيرب',
+  Consumables: 'التغليف والنظافة',
+  Cleaning: 'النظافة',
+  Overpaying: 'الأعلى سعراً',
+}
+
+const AR_STATUSES = {
+  'Need review': 'بانتظار المراجعة',
+  'Need approved': 'تمت الموافقة',
+  Approved: 'معتمد',
+  Rejected: 'مرفوض',
+  'PO Created': 'تم إنشاء أمر شراء',
+  'PO Sent (WhatsApp)': 'تم الإرسال للمورد',
+  'Not sent': 'لم يُرسل',
+  Sent: 'تم الإرسال',
+  Confirmed: 'مؤكد',
+  Received: 'تم الاستلام',
+  'Part received': 'استلام جزئي',
+  'Not received': 'لم يصل',
+  'Pending validation': 'بانتظار التحقق',
+  'Pending authorized review': 'بانتظار المراجعة',
+  Posted: 'مُرحّل لبوستر',
+  'Claim Sent to Mohamed Noman': 'تم إرسال شكوى لمحمد نعمان',
+  'Resent to Supplier (WhatsApp)': 'أُعيد إرساله للمورد (واتساب)',
+  'Open Claim': 'شكوى مفتوحة',
+  Closed: 'تم الحل',
+  Resolved: 'تم الحل',
+  Normal: 'عادي',
+  Urgent: 'عاجل',
+  Accepted: 'مقبول (حالة سليمة)',
+  'Chilled OK': 'مبرد سليم',
+  'Damaged / Bad condition': 'تالف / حالة سيئة',
+  'Spoiled / Expired': 'فاسد / منتهي الصلاحية',
+  'Wrong temperature': 'درجة حرارة غير مناسبة',
+  'Wrong item / spec': 'صنف أو مواصفات خاطئة',
+}
+
+export function translateCategory(cat, lang) {
+  if (lang !== 'ar' || !cat) return cat
+  return AR_CATEGORIES[cat] || cat
+}
+
+export function translateStatus(status, lang) {
+  if (lang !== 'ar' || !status) return status
+  return AR_STATUSES[status] || status
+}

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import { classifyPosterItem, getBranchItemPhoto, getSmartItemEmoji, normalizeSearchText } from '../data/inventoryUtils'
+import { translateCategory } from '../data/i18n'
 
 function getPosterEmoji(cat, foodSub, posterId, name) {
   const curated = CURATED_CATALOG.find(
@@ -355,7 +356,7 @@ export default function NewRequestView({
                 setShowAddOrderItem(true)
               }}
             >
-              <PlusCircle size={15} /> New Catalog Item
+              <PlusCircle size={15} /> {lang === 'ar' ? 'صنف جديد للكتالوج' : 'New Catalog Item'}
             </button>
           )}
         </div>
@@ -394,7 +395,9 @@ export default function NewRequestView({
             <div key={row.rowKey} className={`per-row-grid ${canSeePrices ? 'with-pricing' : ''}`}>
               <div className="item-num-desktop">#{idx + 1}</div>
               <div className="item-card-top-bar">
-                <strong style={{ color: 'var(--sidebar-bg)', fontSize: 13.5 }}>Item #{idx + 1}</strong>
+                <strong style={{ color: 'var(--sidebar-bg)', fontSize: 13.5 }}>
+                  {lang === 'ar' ? `صنف #${idx + 1}` : `Item #${idx + 1}`}
+                </strong>
                 {rows.length > 1 && (
                   <button
                     type="button"
@@ -402,19 +405,23 @@ export default function NewRequestView({
                     style={{ minHeight: 30, fontSize: 12, padding: '0 10px' }}
                     onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}
                   >
-                    ✕ Remove
+                    ✕ {lang === 'ar' ? 'حذف' : 'Remove'}
                   </button>
                 )}
               </div>
 
               {/* Column 1: Empty Autocomplete Item Input + Dropdown */}
               <div>
-                <div className="per-cell-label">Item Name</div>
+                <div className="per-cell-label">{lang === 'ar' ? 'اسم الصنف' : 'Item Name'}</div>
                 <div className="combo-wrap">
                   <div className="combo-input-row">
                     <input
                       type="text"
-                      placeholder={`Type or pick item #${idx + 1} from ${catalogItems.length} catalog items...`}
+                      placeholder={
+                        lang === 'ar'
+                          ? `اكتب أو اختر الصنف #${idx + 1} من ${catalogItems.length} صنف...`
+                          : `Type or pick item #${idx + 1} from ${catalogItems.length} catalog items...`
+                      }
                       value={row.name}
                       onFocus={() => setOpenComboIdx(idx)}
                       onBlur={() => setTimeout(() => setOpenComboIdx((cur) => (cur === idx ? null : cur)), 180)}
@@ -526,14 +533,14 @@ export default function NewRequestView({
 
               {/* Column 2: Photo Thumbnail */}
               <div>
-                <div className="per-cell-label">Photo</div>
+                <div className="per-cell-label">{lang === 'ar' ? 'صورة' : 'Photo'}</div>
                 {row.photo ? (
                   <img
                     src={row.photo}
                     alt={row.name}
                     className="per-photo-thumb"
                     onClick={() => setZoomPhoto({ name: row.name, src: row.photo })}
-                    title="Click to enlarge"
+                    title={lang === 'ar' ? 'اضغط للتكبير' : 'Click to enlarge'}
                   />
                 ) : (
                   <div className="per-photo-placeholder">{row.name ? row.emoji : '📷'}</div>
@@ -542,7 +549,7 @@ export default function NewRequestView({
 
               {/* Column 3: In Stock */}
               <div>
-                <div className="per-cell-label">In Stock Now</div>
+                <div className="per-cell-label">{lang === 'ar' ? 'المخزون الحالي' : 'In Stock Now'}</div>
                 <span className="per-stock-badge">
                   {row.inStock !== null ? `${row.inStock} ${row.unit}` : '—'}
                 </span>
@@ -552,7 +559,7 @@ export default function NewRequestView({
               <div className="per-pair-row">
                 {canSeePrices && (
                   <div>
-                    <div className="per-cell-label">Price / {row.unit}</div>
+                    <div className="per-cell-label">{lang === 'ar' ? `السعر / ${row.unit}` : `Price / ${row.unit}`}</div>
                     <input
                       type="number"
                       min="0"
@@ -568,7 +575,7 @@ export default function NewRequestView({
                 )}
 
                 <div>
-                  <div className="per-cell-label">Order Qty ({row.unit})</div>
+                  <div className="per-cell-label">{lang === 'ar' ? `الكمية (${row.unit})` : `Order Qty (${row.unit})`}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <div className="stepper-box" style={{ flex: 1 }}>
                       <button
@@ -616,7 +623,7 @@ export default function NewRequestView({
               {/* Column 6: Line Total (if canSeePrices) */}
               {canSeePrices && (
                 <div>
-                  <div className="per-cell-label">Line Total</div>
+                  <div className="per-cell-label">{lang === 'ar' ? 'الإجمالي' : 'Line Total'}</div>
                   <strong style={{ fontSize: 13.5, color: 'var(--sidebar-bg)', whiteSpace: 'nowrap' }}>
                     {lineTotal > 0 ? `EGP ${lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
                   </strong>
@@ -708,7 +715,7 @@ export default function NewRequestView({
       {canSeePrices && validOrderLines.length > 0 && (
         <div className="per-total-bar">
           <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--sidebar-bg)' }}>
-            Total Order Cost (Price × Qty):
+            {lang === 'ar' ? 'إجمالي تكلفة الطلب (السعر × الكمية):' : 'Total Order Cost (Price × Qty):'}
           </span>
           <strong style={{ fontSize: 18, color: 'var(--sidebar-bg)' }}>
             EGP {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -858,7 +865,7 @@ export default function NewRequestView({
                       className={`visual-cat-pill ${activeBrowseTab === cat ? 'active' : ''}`}
                       onClick={() => setBrowseCat(cat)}
                     >
-                      {cat} ({count})
+                      {translateCategory(cat, lang)} ({count})
                     </button>
                   )
                 })}

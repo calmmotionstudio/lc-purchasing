@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { Scale, Search, Lock, TrendingDown, TrendingUp, Minus } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import { classifyPosterItem } from '../data/inventoryUtils'
+import { translateCategory } from '../data/i18n'
 
 function defaultNearbyPrice(item, ourPrice) {
   // Deterministic realistic benchmark around +/- 8% for initial presentation;
@@ -174,7 +175,7 @@ export default function PriceCompareView({
               className={`seg-btn ${catFilter === tab ? 'active' : ''}`}
               onClick={() => setCatFilter(tab)}
             >
-              {tab === 'Overpaying' ? (lang === 'ar' ? 'الأعلى سعراً' : 'We Pay More') : tab}
+              {tab === 'Overpaying' ? (lang === 'ar' ? 'الأعلى سعراً' : 'We Pay More') : translateCategory(tab, lang)}
             </button>
           ))}
         </div>
@@ -194,7 +195,7 @@ export default function PriceCompareView({
       <div className="card">
         <div className="card-title">
           <span>{lang === 'ar' ? 'مقارنة السعرين: سعرنا مقابل المطاعم المجاورة' : '2-Price Comparison: Our Order Price vs Nearby Restaurants'}</span>
-          <span className="pill pill-gray">{filtered.length} items</span>
+          <span className="pill pill-gray">{filtered.length} {lang === 'ar' ? 'صنف' : 'items'}</span>
         </div>
 
         <div className="table-wrap" style={{ border: 'none' }}>
@@ -217,7 +218,7 @@ export default function PriceCompareView({
                     <div style={{ fontWeight: 700 }}>{lang === 'ar' ? r.nameAr || r.name : r.name}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{r.subType}</div>
                   </td>
-                  <td><span className="pill pill-gray">{r.category}</span></td>
+                  <td><span className="pill pill-gray">{translateCategory(r.category, lang)}</span></td>
                   <td>{r.unit}</td>
                   <td>
                     <strong style={{ color: 'var(--sidebar-bg)' }}>

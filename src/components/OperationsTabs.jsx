@@ -974,8 +974,14 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Transfers, Loans & Transport (TRF01–TRF08)</h1>
-          <p className="page-subtitle">Source custodian dispatches; destination receiver independently confirms actual arrival.</p>
+          <h1 className="page-title">
+            {lang === 'ar' ? 'التحويلات والإعارات بين الفروع' : 'Transfers, Loans & Transport (TRF01–TRF08)'}
+          </h1>
+          <p className="page-subtitle">
+            {lang === 'ar'
+              ? 'الفرع المرسل يُسجل الخروج، والفرع المستلم يؤكد الاستلام الفعلي.'
+              : 'Source custodian dispatches; destination receiver independently confirms actual arrival.'}
+          </p>
         </div>
       </div>
 
@@ -1280,14 +1286,14 @@ export function HistoryView({ state, branchFilter, role, lang }) {
         <div className="kpi-card">
           <div className="kpi-icon" style={{ color: '#15803d', background: '#dcfce7' }}><CheckCircle2 size={20} /></div>
           <div>
-            <div className="kpi-label">Fully Received</div>
+            <div className="kpi-label">{lang === 'ar' ? 'تم الاستلام بالكامل' : 'Fully Received'}</div>
             <div className="kpi-value">{fullyReceived}</div>
           </div>
         </div>
         <div className="kpi-card amber">
           <div className="kpi-icon"><AlertTriangle size={20} /></div>
           <div>
-            <div className="kpi-label">Shortages / Issues</div>
+            <div className="kpi-label">{lang === 'ar' ? 'نواقص / مشاكل' : 'Shortages / Issues'}</div>
             <div className="kpi-value">{issueCount}</div>
           </div>
         </div>
@@ -1295,7 +1301,7 @@ export function HistoryView({ state, branchFilter, role, lang }) {
           <div className="kpi-card">
             <div className="kpi-icon"><Database size={20} /></div>
             <div>
-              <div className="kpi-label">Total Ordered Value</div>
+              <div className="kpi-label">{lang === 'ar' ? 'إجمالي قيمة الطلبات' : 'Total Ordered Value'}</div>
               <div className="kpi-value" style={{ fontSize: 19 }}>EGP {totalSpend.toLocaleString()}</div>
             </div>
           </div>
@@ -1304,21 +1310,21 @@ export function HistoryView({ state, branchFilter, role, lang }) {
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-title">
-          <span>Orders vs Actual Received</span>
-          <span className="pill pill-gray">{pos.length} orders</span>
+          <span>{lang === 'ar' ? 'الطلبات مقابل الاستلام الفعلي' : 'Orders vs Actual Received'}</span>
+          <span className="pill pill-gray">{pos.length} {lang === 'ar' ? 'طلب' : 'orders'}</span>
         </div>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table>
             <thead>
               <tr>
-                <th>Date / PO #</th>
-                <th>Restaurant</th>
-                <th>Item</th>
-                <th>Ordered</th>
-                <th>Received</th>
-                <th>Variance / Notes</th>
-                {canSeePrices && <th>Supplier &amp; Cost</th>}
-                <th>Status</th>
+                <th>{lang === 'ar' ? 'التاريخ / رقم الأمر' : 'Date / PO #'}</th>
+                <th>{lang === 'ar' ? 'المطعم والمرسل' : 'Restaurant'}</th>
+                <th>{lang === 'ar' ? 'الصنف' : 'Item'}</th>
+                <th>{lang === 'ar' ? 'المطلوب' : 'Ordered'}</th>
+                <th>{lang === 'ar' ? 'المستلم' : 'Received'}</th>
+                <th>{lang === 'ar' ? 'الفرق / الملاحظات' : 'Variance / Notes'}</th>
+                {canSeePrices && <th>{lang === 'ar' ? 'المورد والتكلفة' : 'Supplier & Cost'}</th>}
+                <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
               </tr>
             </thead>
             <tbody>

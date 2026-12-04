@@ -162,6 +162,7 @@ export default function App() {
   const [authSession, setAuthSession] = useState(loadSession)
   const [pendingRoleId, setPendingRoleId] = useState(null)
   const [pinVerified, setPinVerified] = useState(false)
+  const [verifiedBranchIds, setVerifiedBranchIds] = useState(null)
   const [pinInput, setPinInput] = useState('')
   const [pinError, setPinError] = useState('')
 
@@ -377,11 +378,13 @@ export default function App() {
   }
 
   const completeLogin = (targetRole, chosenBranchId) => {
-    const session = { roleId: targetRole.id, inspectedRoleId: null, branchId: chosenBranchId }
+    const allowedBranches = verifiedBranchIds || BRANCHES.map((b) => b.id)
+    const session = { roleId: targetRole.id, inspectedRoleId: null, branchId: chosenBranchId, allowedBranches }
     setAuthSession(session)
     setBranchFilter(chosenBranchId)
     setPendingRoleId(null)
     setPinVerified(false)
+    setVerifiedBranchIds(null)
     setPinInput('')
     setPinError('')
     setNavHistory([])
@@ -394,6 +397,7 @@ export default function App() {
   const handleSelectEntryRole = (r) => {
     setPinError('')
     setPinInput('')
+    setVerifiedBranchIds(null)
     setPendingRoleId(r.id)
     // Owner has no PIN -> proceeds straight to Restaurant Picker screen; others verify PIN first
     setPinVerified(!r.pin)
@@ -403,11 +407,24 @@ export default function App() {
     e.preventDefault()
     const targetRole = ROLES.find((r) => r.id === pendingRoleId)
     if (!targetRole) return
-    if (targetRole.pin && pinInput.trim() !== targetRole.pin) {
-      setPinError(`Wrong PIN. Demo PIN for ${targetRole.labelEn}: ${targetRole.pin}`)
+    const entered = pinInput.trim()
+    if (targetRole.pinAccess) {
+      const match = targetRole.pinAccess[entered]
+      if (!match) {
+        setPinError(lang === 'ar' ? 'الرقم السري غير صحيح' : 'Wrong PIN. Please check your assigned PIN.')
+        return
+      }
+      setPinError('')
+      setVerifiedBranchIds(match.branches)
+      setPinVerified(true)
+      return
+    }
+    if (targetRole.pin && entered !== targetRole.pin) {
+      setPinError(lang === 'ar' ? 'الرقم السري غير صحيح' : 'Wrong PIN. Please check your assigned PIN.')
       return
     }
     setPinError('')
+    setVerifiedBranchIds(null)
     setPinVerified(true)
   }
 
@@ -1535,8 +1552,8 @@ export default function App() {
                     </h2>
                     <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginBottom: 20 }}>
                       {lang === 'ar'
-                        ? `أدخل الرمز السري المكون من ٤ أرقام (الديمو: ${selectedPendingRole.pin})`
-                        : <>Enter 4-digit PIN (Demo: <strong>{selectedPendingRole.pin}</strong>)</>}
+                        ? 'أدخل الرمز السري المكون من ٤ أرقام'
+                        : 'Enter your 4-digit PIN'}
                     </p>
                     <div className="auth-pin-controls">
                       <input
@@ -1580,7 +1597,7 @@ export default function App() {
                     </p>
 
                     <div className="branch-pick-grid">
-                      {BRANCHES.map((b) => (
+                      {BRANCHES.filter((b) => !verifiedBranchIds || verifiedBranchIds.includes(b.id)).map((b) => (
                         <button
                           key={b.id}
                           type="button"
@@ -1730,30 +1747,34 @@ export default function App() {
             <button className="mobile-menu-btn" onClick={() => setSidebarOpen((v) => !v)}>
               <Menu size={20} />
             </button>
-            {isOwnerSession ? (
-              <div className="select-pill" title="Owner / Admin can switch restaurants anytime">
-                <Store size={15} color="var(--primary)" />
-                <span>{t.restaurant}:</span>
-                <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
-                  {BRANCHES.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {lang === 'ar' ? b.nameAr : b.name} {b.pilot ? '★' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="select-pill" style={{ background: '#f5f7f5' }} title="Locked to signed-in restaurant (only Owner / Admin can switch)">
-                <Lock size={13} color="var(--text-muted)" />
-                <span>{t.restaurant}:</span>
-                <strong>
-                  {(() => {
-                    const b = BRANCHES.find((x) => x.id === branchFilter) || BRANCHES[0]
-                    return lang === 'ar' ? b.nameAr : b.name
-                  })()}
-                </strong>
-              </div>
-            )}
+            {(() => {
+              const allowedBranchList = authSession?.allowedBranches
+                ? BRANCHES.filter((b) => authSession.allowedBranches.includes(b.id))
+                : BRANCHES
+              if (isOwnerSession || allowedBranchList.length > 1) {
+                return (
+                  <div className="select-pill" title="Switch accessible restaurant">
+                    <Store size={15} color="var(--primary)" />
+                    <span>{t.restaurant}:</span>
+                    <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+                      {allowedBranchList.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {lang === 'ar' ? b.nameAr : b.name} {b.pilot ? '★' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              }
+              const b = BRANCHES.find((x) => x.id === branchFilter) || allowedBranchList[0] || BRANCHES[0]
+              return (
+                <div className="select-pill" style={{ background: '#f5f7f5' }} title="Locked to signed-in restaurant">
+                  <Lock size={13} color="var(--text-muted)" />
+                  <span>{t.restaurant}:</span>
+                  <strong>{lang === 'ar' ? b.nameAr : b.name}</strong>
+                </div>
+              )
+            })()}
           </div>
 
           <div className="topbar-right">

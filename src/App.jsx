@@ -43,7 +43,7 @@ import {
   StockChecksView,
 } from './components/OperationsTabs'
 
-const STORAGE_KEY = 'lc_purchasing_v2_5_clean_roles'
+const STORAGE_KEY = 'lc_purchasing_v3_prod_live'
 const SESSION_KEY = 'lc_purchasing_v2_3_session_r1'
 const API_BASE = (import.meta.env.VITE_API_URL || 'https://lcpurchasing.duckdns.org').replace(/\/+$/, '')
 
@@ -292,6 +292,13 @@ export default function App() {
         if (res.ok) {
           const data = await res.json()
           if (data?.version) serverVersionRef.current = data.version
+          if (data?.state && typeof data.state === 'object') {
+            skipNextPushRef.current = true
+            setState((prev) => ({
+              ...mergeRemoteState(data.state),
+              posterSnapshot: prev.posterSnapshot || latestPosterRef.current,
+            }))
+          }
         }
       } catch (e) {
         // Ignore network errors; localStorage retains state
@@ -1775,10 +1782,6 @@ export default function App() {
 
             <button className="btn btn-outline" style={{ minHeight: 38 }} onClick={handleLockSession} title="Switch account">
               <LogOut size={14} /> {lang === 'ar' ? 'تبديل' : 'Switch Role'}
-            </button>
-
-            <button className="btn btn-outline" style={{ minHeight: 38 }} onClick={handleResetDemo}>
-              <RotateCcw size={14} /> {t.resetDemo}
             </button>
           </div>
         </header>

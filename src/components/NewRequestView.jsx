@@ -13,19 +13,14 @@ import {
   ArrowUp,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
-import { classifyPosterItem, getBranchItemPhoto, normalizeSearchText } from '../data/inventoryUtils'
+import { classifyPosterItem, getBranchItemPhoto, getSmartItemEmoji, normalizeSearchText } from '../data/inventoryUtils'
 
 function getPosterEmoji(cat, foodSub, posterId, name) {
   const curated = CURATED_CATALOG.find(
     (c) => (c.posterId && c.posterId === posterId) || c.name.toLowerCase() === (name || '').toLowerCase()
   )
   if (curated?.emoji) return curated.emoji
-  if (cat === 'Drinks') return '🥤'
-  if (cat === 'Consumables') return '📦'
-  if (foodSub === 'Meat & Seafood') return '🥩'
-  if (foodSub === 'Produce (Veg & Fruit)') return '🥬'
-  if (foodSub === 'Dairy & Eggs') return '🧀'
-  return '🍽️'
+  return getSmartItemEmoji(cat, foodSub, name)
 }
 
 function createEmptyRow() {

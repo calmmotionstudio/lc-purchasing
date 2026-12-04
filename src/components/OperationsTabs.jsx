@@ -45,6 +45,7 @@ export function MyRequestsView({
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectPreset, setRejectPreset] = useState('Not needed / sufficient stock')
   const [rejectCustom, setRejectCustom] = useState('')
+  const [reqBranchFilter, setReqBranchFilter] = useState('all')
   const [checkedFoodIds, setCheckedFoodIds] = useState(() => {
     const map = {}
     prs.forEach((pr) =>
@@ -481,6 +482,19 @@ export function MyRequestsView({
     )
   }
 
+  const approvedReadyCount = prs.reduce(
+    (sum, pr) => sum + pr.lines.filter((l) => l.needApproved && !l.rejected).length,
+    0
+  )
+
+  const sortedFilteredPrs = [...prs]
+    .filter((pr) => !isBuyerRole || reqBranchFilter === 'all' || pr.branchId === reqBranchFilter)
+    .sort((a, b) => {
+      const aPending = a.lines.some((l) => !l.needApproved && !l.rejected) ? 1 : 0
+      const bPending = b.lines.some((l) => !l.needApproved && !l.rejected) ? 1 : 0
+      return bPending - aPending
+    })
+
   return (
     <div>
       <div className="page-header">
@@ -498,9 +512,50 @@ export function MyRequestsView({
               : 'Review stock vs requested quantities, approve items, then open Purchasing to send to suppliers.'}
           </p>
         </div>
+        {isBuyerRole && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ minHeight: 36, fontSize: 13 }}
+            onClick={() => onNavigate('purchasing')}
+          >
+            {lang === 'ar'
+              ? `فتح المشتريات (${approvedReadyCount}) ←`
+              : `Open Purchasing (${approvedReadyCount}) →`}
+          </button>
+        )}
       </div>
 
-      {prs.length === 0 && (
+      {isBuyerRole && (
+        <div className="seg-group" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`seg-btn ${reqBranchFilter === 'all' ? 'active' : ''}`}
+            onClick={() => setReqBranchFilter('all')}
+          >
+            {lang === 'ar' ? 'كل المطاعم' : 'All Restaurants'} ({prs.length})
+          </button>
+          {BRANCHES.map((b) => {
+            const count = prs.filter((p) => p.branchId === b.id).length
+            const pending = prs
+              .filter((p) => p.branchId === b.id)
+              .reduce((s, p) => s + p.lines.filter((l) => !l.needApproved && !l.rejected).length, 0)
+            return (
+              <button
+                key={b.id}
+                type="button"
+                className={`seg-btn ${reqBranchFilter === b.id ? 'active' : ''}`}
+                onClick={() => setReqBranchFilter(b.id)}
+              >
+                {lang === 'ar' ? b.nameAr : b.name} ({count}
+                {pending > 0 ? ` · ${pending} new` : ''})
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {sortedFilteredPrs.length === 0 && (
         <div className="card">
           <div className="notice notice-green">
             <CheckCircle2 size={18} />
@@ -514,7 +569,7 @@ export function MyRequestsView({
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {prs.map((pr) => {
+        {sortedFilteredPrs.map((pr) => {
           const foodTotal = pr.lines.filter((l) => l.category === 'Food').reduce((s, l) => s + l.qty * l.lastPaid, 0)
           const nonFoodTotal = pr.lines.filter((l) => l.category !== 'Food').reduce((s, l) => s + l.qty * l.lastPaid, 0)
           return (

@@ -1537,7 +1537,7 @@ export default function App() {
                         inputMode="numeric"
                         maxLength={4}
                         className="input auth-pin-input"
-                        placeholder="••••"
+                        placeholder=""
                         value={pinInput}
                         onChange={(e) => {
                           setPinInput(e.target.value)
@@ -1587,11 +1587,6 @@ export default function App() {
                             <span style={{ fontWeight: 800, color: 'var(--primary)' }}>Open →</span>
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{b.entity} · {b.city}</div>
-                          {b.id === 'cairo' && (
-                            <div style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700, marginTop: 5 }}>
-                              Inventory Added: {CAIRO_ADDED_DATE}
-                            </div>
-                          )}
                         </button>
                       ))}
                     </div>
@@ -1611,6 +1606,15 @@ export default function App() {
   const openClaimsCount = state.discrepancies.filter(
     (d) => (branchFilter === 'all' || d.branchId === branchFilter) && d.status !== 'Closed'
   ).length
+
+  const pendingRequestsCount = state.prs.reduce(
+    (sum, pr) =>
+      sum +
+      (pr.lines || []).filter(
+        (l) => !l.needApproved && !l.rejected && l.stage !== 'Rejected' && l.stage !== 'PO Sent (WhatsApp)'
+      ).length,
+    0
+  )
 
   const allNavItems = [
     { id: 'overview', label: t.overview, icon: Home },
@@ -1638,6 +1642,7 @@ export default function App() {
             : 'Requests & Orders'
           : t.myRequests,
       icon: FileText,
+      badge: role.id === 'receiving' && pendingRequestsCount > 0 ? pendingRequestsCount : 0,
     },
     { id: 'purchasing', label: t.purchasing, icon: ShoppingCart },
     {

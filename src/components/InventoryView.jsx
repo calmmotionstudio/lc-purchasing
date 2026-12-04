@@ -7,6 +7,7 @@ import {
   formatPosterDate,
   getBranchItemPhoto,
   getItemAddedDate,
+  getSmartItemEmoji,
   isItemPendingName,
   normalizeSearchText,
 } from '../data/inventoryUtils'
@@ -130,7 +131,7 @@ export default function InventoryView({
         subType: cls.cat === 'Food' ? cls.foodSub : cls.cat,
         foodSub: cls.foodSub,
         unit: p.unit,
-        emoji: cls.cat === 'Consumables' ? '🧤' : cls.cat === 'Drinks' ? '🍸' : '🥬',
+        emoji: getSmartItemEmoji(cls.cat, cls.foodSub, p.name),
         posterStock: { [bId]: p.poster_stock },
         stockFallback: p.poster_stock,
         isPoster: true,

@@ -67,8 +67,11 @@ export function classifyPosterItem(name, posterCategory = '') {
     return { cat: 'Food', foodSub: 'Dry, Sauces & Bakery' }
   }
 
-  if (/(foam|silver plate|plate 420|microwave|\bcover\b|\blid\b|\bstraw\b|\bplastic\b.*straw|napkin|towel|tissue|sponge|sponsh|soap|detergent|chlorine|sanitizer|foil|\bcling\b|\bfilm\b|\bbag\b|\bbags\b|takeaway|take away|container|glove|gloves|trash|garbage|cleaner|cleaning|bleach|disposable|toothpick|skewer|\bpaper\b|degreaser|dishwasher|polish|spolish|charcoal|candle|hygiene|supplies|broom|mop|moub|duster|squeegee|squazer|wiper|apron|hairnet|disinfectant|antiseptic|freshner|freshener|shemex|drain|filter)/.test(n)) {
+  if (/(foam|silver plate|plate 420|microwave|\bcover\b|\blid\b|\bstraw\b|\bplastic\b.*straw|napkin|towel|tissue|sponge|sponsh|soap|detergent|chlorine|sanitizer|foil|\bcling\b|\bfilm\b|\bbag\b|\bbags\b|takeaway|take away|container|glove|gloves|trash|garbage|cleaner|cleaning|bleach|disposable|tooth\s*pick|skewer|kebab\s*stick|\bpaper\b|degreaser|dishwasher|polish|spolish|charcoal|candle|hygiene|supplies|broom|mop|moub|duster|squeegee|squazer|wiper|apron|hairnet|disinfectant|antiseptic|freshner|freshener|shemex|drain|filter|gas\s*cyl[ie]nder)/.test(n)) {
     return { cat: 'Consumables', foodSub: 'Packaging & Cleaning' }
+  }
+  if (/(sauce\s*bowel|sauce\s*bowl)/.test(n)) {
+    return { cat: 'Non-food', foodSub: 'Tableware & Glassware' }
   }
   if (/(beer|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|stella|sakara|heineken|desperados|corona|alcohol|ouzo|arak|sake|soju|jagermeister|baileys|kahlua|amaretto|triple sec|bitters|sangria)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Alcohol' }
@@ -207,6 +210,132 @@ const STOCK_PHOTO_RULES = [
   [/\b(bay\s*leaf|cardamom|oregano)\b/, './items/stock-pics/pic-65.jpg'],
   [/\b(arosa|black\s*tea)\b/, './items/stock-pics/pic-70.jpg'],
 ]
+
+export function getSmartItemEmoji(cat, foodSub, name = '') {
+  const n = (name || '').toLowerCase()
+  // Packaging, Cleaning, Hygiene & Tools (diverse recognizable icons)
+  if (/sponge|sponsh/.test(n)) return '🧽'
+  if (/hand\s*soap|liquid\s*soap|soap/.test(n)) return '🧼'
+  if (/sanitizer|antiseptic|disinfectant|gel/.test(n)) return '🧴'
+  if (/broom|sweeper/.test(n)) return '🧹'
+  if (/mop|moub|bucket/.test(n)) return '🪣'
+  if (/garbage|trash|bin/.test(n)) return '🗑️'
+  if (/glove/.test(n)) return '🧤'
+  if (/apron|hairnet/.test(n)) return '🥼'
+  if (/toilet|tissue|napkin|napken|wipe|wip|paper\s*towel|hand\s*paper/.test(n)) return '🧻'
+  if (/tooth\s*pick|skewer|kebab\s*stick/.test(n)) return '🍢'
+  if (/straw\b/.test(n)) return '🧋'
+  if (/cup\b/.test(n)) return '🥤'
+  if (/take\s*away|foam|container|box/.test(n)) return '🥡'
+  if (/\bbag\b|\bbags\b/.test(n)) return '🛍️'
+  if (/foil|cling|film|wrap/.test(n)) return '🎞️'
+  if (/gas\s*cyl|charcoal|lighter|match/.test(n)) return '🔥'
+  if (/candle/.test(n)) return '🕯️'
+  if (/brush/.test(n)) return '🪥'
+  if (/bleach|chlorine|cleaner|degreaser|polish|spolish|chemical|drain|freshener|shemex/.test(n)) return '🧪'
+  if (/filter|machine|blender|grinder/.test(n)) return '⚙️'
+  if (/roll\s*cashier|receipt/.test(n)) return '🧾'
+  if (/towel|duster/.test(n)) return '🧺'
+
+  // Tableware & Equipment
+  if (/knife|knives/.test(n)) return '🔪'
+  if (/fork|spoon|cutlery/.test(n)) return '🍴'
+  if (/bowl|bowel/.test(n)) return '🥣'
+  if (/wine\s*glass/.test(n)) return '🍷'
+  if (/champagne|flute|prosecco/.test(n)) return '🥂'
+  if (/glass|goblet|tumbler/.test(n)) return '🥛'
+  if (/teapot|kettle/.test(n)) return '🫖'
+  if (/pan\b|skillet/.test(n)) return '🍳'
+  if (/pot\b/.test(n)) return '🍲'
+  if (/plate|dish|platter/.test(n)) return '🍽️'
+
+  // Meat, Poultry & Seafood
+  if (/duck/.test(n)) return '🦆'
+  if (/chicken|wings|breast|thigh|drumstick/.test(n)) return '🍗'
+  if (/turkey/.test(n)) return '🦃'
+  if (/shrimp|prawn|gambas/.test(n)) return '🦐'
+  if (/crab/.test(n)) return '🦀'
+  if (/lobster/.test(n)) return '🦞'
+  if (/squid|calamari|octopus/.test(n)) return '🦑'
+  if (/salmon|fish|tuna|cod|sea\s*bass/.test(n)) return '🐟'
+  if (/bacon/.test(n)) return '🥓'
+  if (/sausage|hot\s*dog/.test(n)) return '🌭'
+  if (/burger|patty/.test(n)) return '🍔'
+  if (/beef|steak|veal|lamb|meat|fillet|ribeye|tenderloin|striploin/.test(n)) return '🥩'
+
+  // Dairy & Eggs
+  if (/\begg/.test(n)) return '🥚'
+  if (/cheese|cheddar|mozzarella|feta|brie|parmesan|grana|kiri|gouda|halloumi|blue/.test(n)) return '🧀'
+  if (/butter|ghee|fern/.test(n)) return '🧈'
+  if (/milk/.test(n)) return '🥛'
+  if (/ice\s*cream/.test(n)) return '🍨'
+  if (/cream|yogurt|labneh/.test(n)) return '🥣'
+
+  // Produce (Veggies & Fruits)
+  if (/tomato/.test(n)) return '🍅'
+  if (/sweet\s*potato/.test(n)) return '🍠'
+  if (/potato|fries|frites/.test(n)) return '🥔'
+  if (/onion|shallot/.test(n)) return '🧅'
+  if (/garlic/.test(n)) return '🧄'
+  if (/carrot/.test(n)) return '🥕'
+  if (/corn/.test(n)) return '🌽'
+  if (/cucumber|pickle|gherkin/.test(n)) return '🥒'
+  if (/broccoli/.test(n)) return '🥦'
+  if (/mushroom/.test(n)) return '🍄'
+  if (/avocado/.test(n)) return '🥑'
+  if (/eggplant/.test(n)) return '🍆'
+  if (/chili|jalapeno/.test(n)) return '🌶️'
+  if (/bell\s*pepper|pepper/.test(n)) return '🫑'
+  if (/olive/.test(n)) return '🫒'
+  if (/bean|pea|lentil|chickpea/.test(n)) return '🫘'
+  if (/lemon/.test(n)) return '🍋'
+  if (/lime/.test(n)) return '🍈'
+  if (/orange/.test(n)) return '🍊'
+  if (/apple/.test(n)) return '🍎'
+  if (/banana/.test(n)) return '🍌'
+  if (/strawberr|strawbery/.test(n)) return '🍓'
+  if (/blueberr|blackberr|berry/.test(n)) return '🫐'
+  if (/mango/.test(n)) return '🥭'
+  if (/pineapple/.test(n)) return '🍍'
+  if (/watermelon/.test(n)) return '🍉'
+  if (/grape/.test(n)) return '🍇'
+  if (/peach/.test(n)) return '🍑'
+  if (/kiwi/.test(n)) return '🥝'
+  if (/coconut/.test(n)) return '🥥'
+  if (/cherry/.test(n)) return '🍒'
+  if (/lettuce|rocca|arugula|spinach|cabbage|batavia|oakleaf|parsley|coriander|basil|mint|herb|molokhia/.test(n)) return '🥬'
+
+  // Bakery, Dry Pantry & Drinks
+  if (/croissant/.test(n)) return '🥐'
+  if (/baguette/.test(n)) return '🥖'
+  if (/tortilla|pita/.test(n)) return '🫓'
+  if (/bread|bun\b|brioche|toast/.test(n)) return '🍞'
+  if (/rice/.test(n)) return '🍚'
+  if (/pasta|spaghetti|macaroni|noodle|vermicelli|orzo|penne/.test(n)) return '🍝'
+  if (/flour|oat/.test(n)) return '🌾'
+  if (/honey/.test(n)) return '🍯'
+  if (/chocolate|nutella|cocoa/.test(n)) return '🍫'
+  if (/cookie|biscuit/.test(n)) return '🍪'
+  if (/sugar|salt|spice|paprika|cumin|turmeric|cinnamon|thyme|oregano|pepper/.test(n)) return '🧂'
+  if (/oil\b/.test(n)) return '🫙'
+  if (/sauce|ketchup|mayo|mustard|vinegar|balsamic|paste|tahina/.test(n)) return '🥫'
+  if (/coffee|espresso|nescafe|latte|cappuccino/.test(n)) return '☕'
+  if (/\btea\b|matcha|chai/.test(n)) return '🍵'
+  if (/beer|stella|sakara|heineken|desperados|corona/.test(n)) return '🍺'
+  if (/wine|merlot|cabernet|chardonnay|sauvignon|shahrazad|beausoleil|omar/.test(n)) return '🍷'
+  if (/champagne|prosecco/.test(n)) return '🥂'
+  if (/whisky|whiskey|rum|vodka|gin|tequila|brandy|cognac/.test(n)) return '🥃'
+  if (/cocktail|mojito|aperol|campari|daiquiri/.test(n)) return '🍹'
+  if (/juice|puree|syrup|monin/.test(n)) return '🧃'
+  if (/ice\b/.test(n)) return '🧊'
+
+  if (cat === 'Drinks') return '🥤'
+  if (cat === 'Consumables') return '🧴'
+  if (foodSub === 'Meat & Seafood') return '🥩'
+  if (foodSub === 'Produce (Veg & Fruit)') return '🥬'
+  if (foodSub === 'Dairy & Eggs') return '🧀'
+  return '🍽️'
+}
 
 export function getStockPhotoByName(name) {
   const n = (name || '').toLowerCase()

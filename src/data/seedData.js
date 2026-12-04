@@ -24,8 +24,9 @@ export const ROLES = [
     actorName: 'Restaurant Manager',
     pin: '4819',
     pinAccess: {
-      '4819': { branches: ['boho', 'saigon'], labelEn: 'Boho Café & Saigon', labelAr: 'بوهو كافيه وسايغون' },
-      '5937': { branches: ['gouna', 'cairo'], labelEn: 'Le Garage (El Gouna & Cairo)', labelAr: 'لو غاراج (الجونة والقاهرة)' },
+      '4819': { branches: ['boho', 'saigon'], actorName: 'Anna (Restaurant Manager)', labelEn: 'Anna · Boho Café & Saigon', labelAr: 'آنا · بوهو كافيه وسايغون' },
+      '4162': { branches: ['boho'], actorName: 'Hossam (Restaurant Manager)', labelEn: 'Hossam · Boho Café', labelAr: 'حسام · بوهو كافيه' },
+      '5937': { branches: ['gouna', 'cairo'], actorName: 'Restaurant Manager (Le Garage)', labelEn: 'Le Garage (El Gouna & Cairo)', labelAr: 'لو غاراج (الجونة والقاهرة)' },
     },
     canViewPrices: true,
     canApproveBudget: false,

@@ -163,6 +163,7 @@ export default function App() {
   const [pendingRoleId, setPendingRoleId] = useState(null)
   const [pinVerified, setPinVerified] = useState(false)
   const [verifiedBranchIds, setVerifiedBranchIds] = useState(null)
+  const [verifiedActorName, setVerifiedActorName] = useState(null)
   const [pinInput, setPinInput] = useState('')
   const [pinError, setPinError] = useState('')
 
@@ -188,7 +189,11 @@ export default function App() {
     authSession?.roleId === 'owner' && authSession?.inspectedRoleId
       ? authSession.inspectedRoleId
       : authSession?.roleId || 'owner'
-  const role = ROLES.find((r) => r.id === effectiveRoleId) || ROLES[0]
+  const baseRole = ROLES.find((r) => r.id === effectiveRoleId) || ROLES[0]
+  const role =
+    authSession?.actorName && !authSession?.inspectedRoleId
+      ? { ...baseRole, actorName: authSession.actorName }
+      : baseRole
   const isOwnerSession = authSession?.roleId === 'owner'
   const t = LABELS[lang]
 
@@ -379,25 +384,33 @@ export default function App() {
 
   const completeLogin = (targetRole, chosenBranchId) => {
     const allowedBranches = verifiedBranchIds || BRANCHES.map((b) => b.id)
-    const session = { roleId: targetRole.id, inspectedRoleId: null, branchId: chosenBranchId, allowedBranches }
+    const session = {
+      roleId: targetRole.id,
+      inspectedRoleId: null,
+      branchId: chosenBranchId,
+      allowedBranches,
+      actorName: verifiedActorName || targetRole.actorName,
+    }
     setAuthSession(session)
     setBranchFilter(chosenBranchId)
     setPendingRoleId(null)
     setPinVerified(false)
     setVerifiedBranchIds(null)
+    setVerifiedActorName(null)
     setPinInput('')
     setPinError('')
     setNavHistory([])
     setActiveTab(targetRole.defaultTab)
     window.history.replaceState({ tab: targetRole.defaultTab, lineId: null }, '', `#${targetRole.defaultTab}`)
     const bName = BRANCHES.find((b) => b.id === chosenBranchId)?.name || chosenBranchId
-    notify(`Signed in · ${targetRole.labelEn} (${bName})`)
+    notify(`Signed in · ${session.actorName} (${bName})`)
   }
 
   const handleSelectEntryRole = (r) => {
     setPinError('')
     setPinInput('')
     setVerifiedBranchIds(null)
+    setVerifiedActorName(null)
     setPendingRoleId(r.id)
     // Owner has no PIN -> proceeds straight to Restaurant Picker screen; others verify PIN first
     setPinVerified(!r.pin)
@@ -416,6 +429,7 @@ export default function App() {
       }
       setPinError('')
       setVerifiedBranchIds(match.branches)
+      setVerifiedActorName(match.actorName || null)
       setPinVerified(true)
       return
     }
@@ -425,6 +439,7 @@ export default function App() {
     }
     setPinError('')
     setVerifiedBranchIds(null)
+    setVerifiedActorName(null)
     setPinVerified(true)
   }
 
@@ -1792,7 +1807,7 @@ export default function App() {
             ) : (
               <div className="role-pill">
                 <UserCircle size={15} />
-                <span>{lang === 'ar' ? role.labelAr : role.labelEn}</span>
+                <span>{lang === 'ar' ? role.labelAr : (authSession?.actorName || role.labelEn)}</span>
               </div>
             )}
 

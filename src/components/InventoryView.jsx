@@ -450,7 +450,11 @@ export default function InventoryView({
                   {getCatCount(activeCatObj)} {isAr ? 'صنف مسجل' : 'items recorded'}
                 </div>
               </div>
-              <span className="inv-picker-chevron">{invCatOpen ? '▲ Close' : 'Choose Category ▾'}</span>
+              <span className="inv-picker-chevron">
+                {invCatOpen
+                  ? isAr ? '▲ إغلاق' : '▲ Close'
+                  : isAr ? 'اختر الفئة ▾' : 'Choose Category ▾'}
+              </span>
             </button>
 
             {invCatOpen && (
@@ -599,7 +603,7 @@ export default function InventoryView({
                         <div>
                           {item.pendingName && (
                             <span className="pill pill-amber" style={{ fontSize: 10.5, marginBottom: 4, display: 'inline-flex' }}>
-                              ⚠️ Needs Name (Manager to fill)
+                              ⚠️ {isAr ? 'بانتظار التسمية (المدير)' : 'Needs Name (Manager to fill)'}
                             </span>
                           )}
                           <strong style={{ fontSize: 14, color: '#0e3a2a', display: 'block' }}>
@@ -611,21 +615,21 @@ export default function InventoryView({
                         {/* Added Date Badge */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#3f5749', fontWeight: 600 }}>
                           <Calendar size={12} />
-                          <span>Added: <b>{stats.addedDate}</b></span>
+                          <span>{isAr ? 'تاريخ الإضافة:' : 'Added:'} <b>{stats.addedDate}</b></span>
                         </div>
 
                         {/* 3-Column Inventory Accounting: Initial | Lost | Available */}
                         <div className="inv-accounting-row">
                           <div className="inv-acc-cell">
-                            <span>Initial</span>
+                            <span>{isAr ? 'الأصلي' : 'Initial'}</span>
                             <strong>{stats.initialQty}</strong>
                           </div>
                           <div className={`inv-acc-cell ${stats.lostQty > 0 ? 'lost' : ''}`}>
-                            <span>Lost</span>
+                            <span>{isAr ? 'مفقود' : 'Lost'}</span>
                             <strong>{stats.lostQty > 0 ? `−${stats.lostQty}` : '0'}</strong>
                           </div>
                           <div className="inv-acc-cell avail">
-                            <span>Available</span>
+                            <span>{isAr ? 'المتاح' : 'Available'}</span>
                             <strong>{stats.availableQty} {item.unit}</strong>
                           </div>
                         </div>
@@ -646,7 +650,7 @@ export default function InventoryView({
                               setBreakageNote('')
                             }}
                           >
-                            ⚠️ Log Breakage / Loss
+                            ⚠️ {isAr ? 'تسجيل كسر / فقد' : 'Log Breakage / Loss'}
                           </button>
                         )}
                         {canEditInitial && (
@@ -661,9 +665,12 @@ export default function InventoryView({
                               setEditInitialQty(String(stats.initialQty))
                               setEditInitialDate(stats.addedDate)
                             }}
-                            title="Edit Item Name, Stock & Date"
+                            title={isAr ? 'تعديل الاسم والرصيد والتاريخ' : 'Edit Item Name, Stock & Date'}
                           >
-                            <Edit3 size={13} /> {item.pendingName ? 'Set Name' : 'Edit'}
+                            <Edit3 size={13} />{' '}
+                            {item.pendingName
+                              ? isAr ? 'تسمية' : 'Set Name'
+                              : isAr ? 'تعديل' : 'Edit'}
                           </button>
                         )}
                       </div>
@@ -677,26 +684,28 @@ export default function InventoryView({
           {/* Period Breakage & Spoilage Ledger */}
           <div className="card" style={{ marginTop: 18 }}>
             <div className="card-title">
-              <span>⚠️ {isAr ? 'سجل التوالف والمكسورات للفترة' : `Period Breakage, Spoilage & Loss Log · ${branchTitle}`}</span>
+              <span>⚠️ {isAr ? `سجل التوالف والمكسورات للفترة · ${branchTitle}` : `Period Breakage, Spoilage & Loss Log · ${branchTitle}`}</span>
               <span className={`pill ${branchBreakageLog.length > 0 ? 'pill-amber' : 'pill-gray'}`}>
-                {branchBreakageLog.length} records
+                {branchBreakageLog.length} {isAr ? 'سجل' : 'records'}
               </span>
             </div>
             {branchBreakageLog.length === 0 ? (
               <div style={{ fontSize: 13, color: '#526359' }}>
-                No breakage, spoilage or loss recorded for this period yet. Use "Log Breakage / Loss" on any item above.
+                {isAr
+                  ? 'لا توجد سجلات كسر أو تلف لهذه الفترة بعد. استخدم زر «تسجيل كسر / فقد» على أي صنف أعلاه.'
+                  : 'No breakage, spoilage or loss recorded for this period yet. Use "Log Breakage / Loss" on any item above.'}
               </div>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Date / Time</th>
-                      <th>Item</th>
-                      <th>Lost Qty</th>
-                      <th>Reason</th>
-                      <th>Note</th>
-                      <th>Reported By</th>
+                      <th>{isAr ? 'التاريخ / الوقت' : 'Date / Time'}</th>
+                      <th>{isAr ? 'الصنف' : 'Item'}</th>
+                      <th>{isAr ? 'الكمية المفقودة' : 'Lost Qty'}</th>
+                      <th>{isAr ? 'السبب' : 'Reason'}</th>
+                      <th>{isAr ? 'ملاحظة' : 'Note'}</th>
+                      <th>{isAr ? 'بواسطة' : 'Reported By'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -730,28 +739,30 @@ export default function InventoryView({
               )}
             </div>
             <div style={{ padding: 18 }}>
-              <strong style={{ fontSize: 18, color: '#0e3a2a', display: 'block' }}>{zoomedItem.name}</strong>
+              <strong style={{ fontSize: 18, color: '#0e3a2a', display: 'block' }}>
+                {isAr ? zoomedItem.nameAr || zoomedItem.name : zoomedItem.name}
+              </strong>
               <div style={{ fontSize: 13, color: '#526359', marginTop: 4 }}>{zoomedItem.spec}</div>
               <div style={{ fontSize: 12.5, color: '#3f5749', marginTop: 8, fontWeight: 600 }}>
-                📅 Added to Inventory: <b>{zoomedItem.stats.addedDate}</b>
+                📅 {isAr ? 'تاريخ الإضافة للمخزون:' : 'Added to Inventory:'} <b>{zoomedItem.stats.addedDate}</b>
               </div>
               <div className="inv-accounting-row" style={{ marginTop: 12 }}>
                 <div className="inv-acc-cell">
-                  <span>Initial</span>
+                  <span>{isAr ? 'الأصلي' : 'Initial'}</span>
                   <strong>{zoomedItem.stats.initialQty}</strong>
                 </div>
                 <div className={`inv-acc-cell ${zoomedItem.stats.lostQty > 0 ? 'lost' : ''}`}>
-                  <span>Lost / Broken</span>
+                  <span>{isAr ? 'مفقود / مكسور' : 'Lost / Broken'}</span>
                   <strong>{zoomedItem.stats.lostQty > 0 ? `−${zoomedItem.stats.lostQty}` : '0'}</strong>
                 </div>
                 <div className="inv-acc-cell avail">
-                  <span>Available Now</span>
+                  <span>{isAr ? 'المتاح الآن' : 'Available Now'}</span>
                   <strong>{zoomedItem.stats.availableQty} {zoomedItem.unit}</strong>
                 </div>
               </div>
               <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
                 <button type="button" className="btn btn-outline" onClick={() => setZoomedItem(null)}>
-                  ✕ Close
+                  ✕ {isAr ? 'إغلاق' : 'Close'}
                 </button>
               </div>
             </div>

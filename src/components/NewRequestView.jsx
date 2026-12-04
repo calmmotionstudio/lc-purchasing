@@ -142,6 +142,8 @@ export default function NewRequestView({
       let uiCat =
         classified.cat === 'Consumables'
           ? 'Packaging & Cleaning'
+          : classified.cat === 'Non-food'
+          ? 'Non-Food Supplies'
           : classified.cat === 'Drinks'
           ? 'Drinks'
           : 'Food'
@@ -758,7 +760,7 @@ export default function NewRequestView({
             </p>
           </div>
           <span className="pill pill-green" style={{ fontSize: 13, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <ShoppingBag size={14} /> Basket · {validOrderLines.length}
+            <ShoppingBag size={14} /> {lang === 'ar' ? 'السلة' : 'Basket'} · {validOrderLines.length}
           </span>
         </div>
 
@@ -892,11 +894,11 @@ export default function NewRequestView({
 
                         <div className="visual-item-meta">
                           <div>
-                            📦 In stock: <strong>{item.stock} {item.unit}</strong>
+                            📦 {lang === 'ar' ? 'المخزون:' : 'In stock:'} <strong>{item.stock} {item.unit}</strong>
                           </div>
                           {canSeePrices && item.lastPaid > 0 && (
                             <div>
-                              💵 Last price: <strong>EGP {item.lastPaid.toFixed(2)}</strong>
+                              💵 {lang === 'ar' ? 'آخر سعر:' : 'Last price:'} <strong>EGP {item.lastPaid.toFixed(2)}</strong>
                             </div>
                           )}
                         </div>

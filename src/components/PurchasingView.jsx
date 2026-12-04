@@ -97,7 +97,7 @@ export default function PurchasingView({
   const filteredLines = allLines.filter((l) => {
     if (l.rejected || l.stage === 'Rejected') return false
     if (l.stage === 'PO Sent (WhatsApp)') return false
-    if (branchFilter !== 'all' && l.branchId !== branchFilter) return false
+    if (role.id !== 'receiving' && branchFilter !== 'all' && l.branchId !== branchFilter) return false
     if (catTab === 'Food' && l.category !== 'Food') return false
     if (catTab === 'Non-food' && l.category === 'Food') return false
     return true

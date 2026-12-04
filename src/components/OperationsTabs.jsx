@@ -25,7 +25,7 @@ export function MyRequestsView({
   const canSeePrices = role.canViewPrices
   const isBuyerRole = role.id === 'receiving' || role.id === 'purchasing'
   const prs = state.prs
-    .filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
+    .filter((p) => isBuyerRole || branchFilter === 'all' || p.branchId === branchFilter)
     .map((p) => ({
       ...p,
       lines: (p.lines || []).filter(

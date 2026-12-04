@@ -6,11 +6,19 @@ import { isCategoryAllowedForRole } from '../data/inventoryUtils'
 export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier, onSaveReceivingReport }) {
   const canSeePrices = role.canViewPrices
   const isPurchasing = role.id === 'purchasing' || role.id === 'receiving'
-  const receivablePOs = state.pos.filter(
+  const allBranchPOs = state.pos.filter(
     (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role.id)
   )
-  const [selectedPoId, setSelectedPoId] = useState(receivablePOs[0]?.id || '')
-  const po = receivablePOs.find((p) => p.id === selectedPoId) || receivablePOs[0]
+  const firstPendingPo = allBranchPOs.find((p) => p.receivedQty < p.orderedQty) || allBranchPOs[0]
+  const [selectedPoId, setSelectedPoId] = useState(firstPendingPo?.id || '')
+  const po = allBranchPOs.find((p) => p.id === selectedPoId) || firstPendingPo
+  // Scope the arriving items queue strictly to the CURRENT order (same PR batch),
+  // never mixing old already-received items from previous orders.
+  const receivablePOs = po
+    ? po.prId
+      ? allBranchPOs.filter((p) => p.prId === po.prId)
+      : [po]
+    : []
 
   const allowedReceivingTabs =
     role.id === 'bartender'

@@ -7,10 +7,15 @@ export default function ClaimsView({
   branchFilter,
   lang,
   onResendClaimToSupplier,
+  onResolveDiscrepancy,
 }) {
   const [claimModalIss, setClaimModalIss] = useState(null)
   const [claimForm, setClaimForm] = useState(null)
   const [claimCopiedId, setClaimCopiedId] = useState(null)
+  const [resolveModalIss, setResolveModalIss] = useState(null)
+  const [resolveOutcome, setResolveOutcome] = useState('Replacement delivered')
+  const [resolveDocRef, setResolveDocRef] = useState('')
+  const [resolveNote, setResolveNote] = useState('')
 
   const branchName = (id) => {
     const b = BRANCHES.find((x) => x.id === id)
@@ -159,13 +164,38 @@ export default function ClaimsView({
                     <div style={{ fontSize: 12.5, marginTop: 3 }}>Note: &quot;{iss.chefNote}&quot;</div>
                   )}
                 </div>
-                <button
-                  className="btn btn-primary"
-                  style={{ minHeight: 34, fontSize: 12.5 }}
-                  onClick={() => openClaimEditor(iss)}
-                >
-                  <MessageSquare size={14} /> Edit / Attach Invoice &amp; Send WhatsApp
-                </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    className="btn btn-primary"
+                    style={{ minHeight: 34, fontSize: 12.5 }}
+                    onClick={() => openClaimEditor(iss)}
+                  >
+                    <MessageSquare size={14} />{' '}
+                    {lang === 'ar' ? 'تعديل / إرسال واتساب' : 'Edit / Attach Invoice & Send WhatsApp'}
+                  </button>
+                  {onResolveDiscrepancy && (
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{
+                        minHeight: 34,
+                        fontSize: 12.5,
+                        color: '#15803d',
+                        borderColor: '#86efac',
+                        background: '#f0fdf4',
+                      }}
+                      onClick={() => {
+                        setResolveOutcome('Replacement delivered')
+                        setResolveDocRef('')
+                        setResolveNote('')
+                        setResolveModalIss(iss)
+                      }}
+                    >
+                      <CheckCircle2 size={14} />{' '}
+                      {lang === 'ar' ? 'تم الحل' : 'Mark as Resolved'}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -421,6 +451,97 @@ export default function ClaimsView({
                 }}
               >
                 <CheckCircle2 size={15} /> Save &amp; Mark Sent to Supplier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mark as Resolved Modal */}
+      {resolveModalIss && (
+        <div className="modal-backdrop" onClick={() => setResolveModalIss(null)}>
+          <div className="modal-box" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0, color: '#15803d', fontSize: 19 }}>
+              ✓ {lang === 'ar' ? 'إغلاق وحل المشكلة' : 'Mark Claim as Resolved'} — {resolveModalIss.id}
+            </h2>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>
+              <strong>{resolveModalIss.itemName}</strong> · {branchName(resolveModalIss.branchId)} · {resolveModalIss.refDoc}
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 5 }}>
+                {lang === 'ar' ? 'طريقة الحل *' : 'Resolution Outcome *'}
+              </label>
+              <select
+                className="input"
+                style={{ width: '100%' }}
+                value={resolveOutcome}
+                onChange={(e) => setResolveOutcome(e.target.value)}
+              >
+                <option value="Replacement delivered">
+                  {lang === 'ar' ? 'تم توريد البديل' : 'Replacement delivered'}
+                </option>
+                <option value="Supplier credit note">
+                  {lang === 'ar' ? 'إشعار دائن من المورد (Credit Note)' : 'Supplier credit note'}
+                </option>
+                <option value="Invoice deduction / refund">
+                  {lang === 'ar' ? 'خصم من الفاتورة / استرداد' : 'Invoice deduction / refund'}
+                </option>
+                <option value="Accepted with adjustment">
+                  {lang === 'ar' ? 'مقبول بعد التسوية' : 'Accepted with adjustment'}
+                </option>
+                <option value="Other">
+                  {lang === 'ar' ? 'أخرى' : 'Other'}
+                </option>
+              </select>
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 5 }}>
+                {lang === 'ar' ? 'رقم إشعار الدائن / إذن البديل *' : 'Credit Note / Replacement Doc Ref # *'}
+              </label>
+              <input
+                className="input"
+                style={{ width: '100%' }}
+                placeholder={lang === 'ar' ? 'مثال: CN-2026-041 أو DN-8890' : 'e.g. CN-2026-041 or DN-8890'}
+                value={resolveDocRef}
+                onChange={(e) => setResolveDocRef(e.target.value)}
+              />
+            </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ fontSize: 12.5, fontWeight: 700, display: 'block', marginBottom: 5 }}>
+                {lang === 'ar' ? 'ملاحظات الحل' : 'Resolution Note'}
+              </label>
+              <textarea
+                className="input"
+                rows={3}
+                style={{ width: '100%' }}
+                placeholder={lang === 'ar' ? 'اكتب تفاصيل التسوية هنا...' : 'Enter settlement / replacement details...'}
+                value={resolveNote}
+                onChange={(e) => setResolveNote(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setResolveModalIss(null)}>
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  if (onResolveDiscrepancy) {
+                    onResolveDiscrepancy(resolveModalIss.id, {
+                      outcome: resolveOutcome,
+                      docRef: resolveDocRef.trim() || 'Resolved',
+                      note: resolveNote.trim(),
+                    })
+                  }
+                  setResolveModalIss(null)
+                }}
+              >
+                <CheckCircle2 size={15} /> {lang === 'ar' ? 'تأكيد الحل' : 'Confirm Resolved'}
               </button>
             </div>
           </div>

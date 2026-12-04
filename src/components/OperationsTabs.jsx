@@ -64,6 +64,10 @@ export function MyRequestsView({
     const simpleCards = [
       ...prs.map((pr) => {
         const namesSummary = pr.lines.map((l) => `${l.itemName} (${l.qty} ${l.unit})`).join(', ')
+        const allRejected = pr.lines.length > 0 && pr.lines.every((l) => l.rejected)
+        const someRejected = pr.lines.some((l) => l.rejected)
+        const allApproved = pr.lines.length > 0 && pr.lines.every((l) => l.needApproved)
+        const firstRejectReason = pr.lines.find((l) => l.rejected && l.rejectionReason)?.rejectionReason
         return {
           id: pr.id,
           title:
@@ -71,14 +75,22 @@ export function MyRequestsView({
               ? `${pr.createdAt.slice(5, 10)} · ${pr.lines.length} items: ${pr.lines.map((l) => l.itemName).join(', ')}`
               : `${pr.createdAt.slice(5, 10)} · ${pr.lines[0]?.itemName || 'Order'}`,
           emoji: pr.lines[0]?.emoji || '🛒',
-          status: pr.lines.every((l) => l.needApproved)
+          status: allRejected
+            ? lang === 'ar'
+              ? 'مرفوض'
+              : 'Rejected'
+            : someRejected
+            ? lang === 'ar'
+              ? 'مرفوض جزئياً'
+              : 'Partially Rejected'
+            : allApproved
             ? lang === 'ar'
               ? 'اتوافق عليه'
               : 'Approved'
             : lang === 'ar'
             ? 'مستني موافقة'
             : 'Waiting approval',
-          pillClass: pr.lines.every((l) => l.needApproved) ? 'pill-green' : 'pill-amber',
+          pillClass: allRejected || someRejected ? 'pill-red' : allApproved ? 'pill-green' : 'pill-amber',
           ordered: pr.lines.reduce((s, l) => s + Number(l.qty || 0), 0),
           received: 0,
           unit: pr.lines.length > 1 ? 'items total' : pr.lines[0]?.unit || '',
@@ -87,9 +99,26 @@ export function MyRequestsView({
           lines: pr.lines,
           namesSummary,
           buyer: 'Mohamed Noman',
-          note: lang === 'ar' ? 'في انتظار المراجعة والشراء' : 'Waiting for Manager & Purchasing',
-          nextTask: lang === 'ar' ? 'متابعة التوريد' : 'Wait for delivery confirmation',
+          note: allRejected
+            ? lang === 'ar'
+              ? `تم رفض الطلب${firstRejectReason ? `: ${firstRejectReason}` : ''}`
+              : `Request rejected${firstRejectReason ? `: ${firstRejectReason}` : ''}`
+            : someRejected
+            ? lang === 'ar'
+              ? `بعض الأصناف مرفوضة${firstRejectReason ? ` (${firstRejectReason})` : ''}`
+              : `Some items rejected${firstRejectReason ? ` (${firstRejectReason})` : ''}`
+            : lang === 'ar'
+            ? 'في انتظار المراجعة والشراء'
+            : 'Waiting for Manager & Purchasing',
+          nextTask: allRejected
+            ? lang === 'ar'
+              ? 'مغلق (مرفوض)'
+              : 'Closed (Rejected)'
+            : lang === 'ar'
+            ? 'متابعة التوريد'
+            : 'Wait for delivery confirmation',
           isShort: false,
+          isRejected: allRejected || someRejected,
         }
       }),
       ...branchPOs.map((po) => {
@@ -217,11 +246,22 @@ export function MyRequestsView({
                             <span className="pill pill-red" style={{ marginInlineStart: 6, fontSize: 10.5, padding: '1px 6px' }}>Urgent</span>
                           )}
                           {l.note && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{l.note}</div>}
+                          {l.rejected && (
+                            <div style={{ fontSize: 12, color: '#b42318', fontWeight: 600, marginTop: 3 }}>
+                              ✕ {lang === 'ar' ? 'سبب الرفض:' : 'Rejection reason:'}{' '}
+                              {l.rejectionReason || (lang === 'ar' ? 'تم الرفض من المشتريات' : 'Rejected by Purchasing')}
+                            </div>
+                          )}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
                           <strong>{l.qty} {l.unit}</strong>
-                          <span className={`pill ${l.needApproved ? 'pill-green' : 'pill-amber'}`} style={{ fontSize: 11 }}>
-                            {l.stage}
+                          <span
+                            className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}
+                            style={{ fontSize: 11 }}
+                          >
+                            {l.rejected
+                              ? lang === 'ar' ? 'مرفوض' : 'Rejected'
+                              : l.stage}
                           </span>
                         </div>
                       </div>

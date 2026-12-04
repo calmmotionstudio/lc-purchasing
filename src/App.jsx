@@ -1872,9 +1872,10 @@ export default function App() {
           {activeTab === 'claims' && (
             <ClaimsView
               state={state}
-              branchFilter={branchFilter}
+              branchFilter={role.id === 'receiving' ? 'all' : branchFilter}
               lang={lang}
               onResendClaimToSupplier={handleResendClaimToSupplier}
+              onResolveDiscrepancy={handleResolveDiscrepancy}
             />
           )}
 

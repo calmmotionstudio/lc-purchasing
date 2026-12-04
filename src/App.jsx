@@ -1500,11 +1500,6 @@ export default function App() {
                           {lang === 'ar' ? r.scopeNoteAr : r.scopeNoteEn}
                         </div>
                       </div>
-                      {r.pin && (
-                        <div style={{ fontSize: 11.5, color: r.id === 'owner' ? '#15803d' : 'var(--primary)', fontWeight: 700, marginTop: 12 }}>
-                          PIN: {r.pin}
-                        </div>
-                      )}
                     </button>
                   ))}
                 </div>

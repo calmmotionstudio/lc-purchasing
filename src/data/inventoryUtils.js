@@ -392,8 +392,12 @@ export function isCategoryAllowedForRole(category, roleId) {
   return true
 }
 
+export function normalizeArabicDigits(str) {
+  return String(str || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+}
+
 export function normalizeSearchText(str) {
-  return String(str || '')
+  return normalizeArabicDigits(str)
     .toLowerCase()
     .replace(/[\u064B-\u065F\u0670]/g, '') // strip Arabic diacritics
     .replace(/[أإآ]/g, 'ا')
@@ -401,6 +405,275 @@ export function normalizeSearchText(str) {
     .replace(/ى/g, 'ي')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+// Comprehensive Egyptian & Standard Arabic -> English culinary, bar, packaging & equipment search terms
+const AR_SEARCH_SYNONYMS = [
+  ['طماطم', ['tomato']],
+  ['قوطه', ['tomato']],
+  ['صلصه', ['tomato paste', 'sauce', 'paste']],
+  ['بطاطس', ['potato', 'fries', 'frites']],
+  ['بطاطا', ['sweet potato', 'potato']],
+  ['بصل', ['onion', 'shallot']],
+  ['ثوم', ['garlic']],
+  ['توم', ['garlic']],
+  ['فلفل', ['pepper', 'chili', 'jalapeno']],
+  ['شطه', ['chili', 'tabasco', 'sriracha', 'hot']],
+  ['هالوبينو', ['jalapeno']],
+  ['خيار', ['cucumber', 'pickle', 'gherkin']],
+  ['مخلل', ['pickle', 'gherkin']],
+  ['خس', ['lettuce', 'batavia', 'oakleaf', 'iceberg']],
+  ['كابوتشا', ['iceberg', 'lettuce']],
+  ['جرجير', ['rocca', 'arugula', 'rucola']],
+  ['سبانخ', ['spinach']],
+  ['ملوخيه', ['molokhia']],
+  ['باميه', ['okra', 'bamia']],
+  ['كوسه', ['zucchini']],
+  ['باذنجان', ['eggplant']],
+  ['بتنجان', ['eggplant']],
+  ['قرع', ['pumpkin', 'squash']],
+  ['بروكلي', ['broccoli']],
+  ['قرنبيط', ['cauliflower']],
+  ['كرنب', ['cabbage']],
+  ['جزر', ['carrot']],
+  ['بنجر', ['beetroot', 'beet']],
+  ['فجل', ['radish']],
+  ['كرفس', ['celery']],
+  ['كرات', ['leek']],
+  ['اسباراجوس', ['asparagus']],
+  ['مشروم', ['mushroom']],
+  ['عيش غراب', ['mushroom']],
+  ['ذره', ['corn', 'sweet corn']],
+  ['دره', ['corn', 'sweet corn']],
+  ['فاصوليا', ['beans', 'kidney beans', 'green beans']],
+  ['بسله', ['peas']],
+  ['فول', ['foul', 'ful', 'fava']],
+  ['حمص', ['chickpea']],
+  ['عدس', ['lentil']],
+  ['زيتون', ['olive']],
+  ['كابري', ['capers']],
+  ['بقدونس', ['parsley']],
+  ['كزبره', ['coriander', 'cilantro']],
+  ['شبت', ['dill']],
+  ['نعناع', ['mint']],
+  ['ريحان', ['basil']],
+  ['روزماري', ['rosemary']],
+  ['زعتر', ['thyme', 'zaatar', 'oregano']],
+  ['ليمون', ['lemon', 'lime']],
+  ['برتقال', ['orange']],
+  ['تفاح', ['apple']],
+  ['موز', ['banana']],
+  ['فراوله', ['strawberry', 'strawbery', 'strawberries']],
+  ['توت', ['blueberry', 'blueberries', 'blackberry', 'blackberries', 'berry', 'berries']],
+  ['مانجو', ['mango']],
+  ['مانجا', ['mango']],
+  ['اناناس', ['pineapple']],
+  ['بطيخ', ['watermelon']],
+  ['شمام', ['melon', 'cantaloupe']],
+  ['كانتالوب', ['cantaloupe']],
+  ['عنب', ['grape']],
+  ['خوخ', ['peach']],
+  ['برقوق', ['plum']],
+  ['كمثري', ['pear']],
+  ['كيوي', ['kiwi']],
+  ['افوكادو', ['avocado']],
+  ['رمان', ['pomegranate']],
+  ['تين', ['fig']],
+  ['جوز هند', ['coconut']],
+  ['كريز', ['cherry']],
+  ['لحم', ['beef', 'meat', 'veal', 'lamb', 'steak']],
+  ['لحمه', ['beef', 'meat', 'veal', 'lamb', 'steak']],
+  ['بتلو', ['veal']],
+  ['ضاني', ['lamb']],
+  ['موزة', ['shank']],
+  ['فيليه', ['fillet', 'fille', 'tenderloin']],
+  ['ستيك', ['steak', 'ribeye', 'rib eye', 'striploin', 'tenderloin']],
+  ['برجر', ['burger', 'patty']],
+  ['مفروم', ['minced', 'ground']],
+  ['سجق', ['sausage']],
+  ['سوسيس', ['sausage', 'hot dog']],
+  ['بيكون', ['bacon']],
+  ['سلامي', ['salami']],
+  ['بيبروني', ['pepperoni', 'peproni']],
+  ['فراخ', ['chicken']],
+  ['دجاج', ['chicken']],
+  ['صدور', ['breast']],
+  ['وراك', ['thigh', 'leg', 'drumstick']],
+  ['أجنحه', ['wings']],
+  ['اجنحه', ['wings']],
+  ['بط', ['duck']],
+  ['سمان', ['quail']],
+  ['رومي', ['turkey']],
+  ['سمك', ['fish', 'salmon', 'cod', 'sea bass', 'tuna']],
+  ['سلمون', ['salmon']],
+  ['تونه', ['tuna']],
+  ['انشوجه', ['anchov']],
+  ['جمبري', ['shrimp', 'prawn', 'gambas']],
+  ['كاليماري', ['calamari', 'squid']],
+  ['سبيط', ['calamari', 'squid']],
+  ['اخطبوط', ['octopus']],
+  ['كابوريا', ['crab']],
+  ['استاكوزا', ['lobster']],
+  ['بلح البحر', ['mussel']],
+  ['بيض', ['egg']],
+  ['لبن', ['milk']],
+  ['حليب', ['milk']],
+  ['كريمه', ['cream', 'whipping', 'wipping', 'sour cream']],
+  ['زبده', ['butter', 'fern']],
+  ['سمنه', ['ghee', 'fern']],
+  ['جبن', ['cheese', 'feta', 'cheddar', 'mozzarella', 'parmesan', 'brie', 'kiri', 'gouda', 'halloumi', 'camembert', 'burrata']],
+  ['جبنه', ['cheese', 'feta', 'cheddar', 'mozzarella', 'parmesan', 'brie', 'kiri', 'gouda', 'halloumi', 'camembert', 'burrata']],
+  ['فيتا', ['feta', 'obour']],
+  ['شيدر', ['cheddar', 'chedar']],
+  ['موتزاريلا', ['mozzarella']],
+  ['بارميزان', ['parmesan', 'grana']],
+  ['كيري', ['kiri']],
+  ['زبادي', ['yoghurt', 'yogurt', 'youghert']],
+  ['عيش', ['bread', 'bun', 'brioche', 'toast', 'pita', 'tortilla']],
+  ['خبز', ['bread', 'bun', 'brioche', 'toast', 'pita', 'tortilla']],
+  ['رز', ['rice', 'risotto']],
+  ['ارز', ['rice', 'risotto']],
+  ['مكرونه', ['pasta', 'spaghetti', 'macaroni', 'penne', 'orzo', 'vermicelli', 'noodle']],
+  ['باستا', ['pasta', 'spaghetti', 'macaroni', 'penne']],
+  ['شعريه', ['vermicelli']],
+  ['لسان عصفور', ['orzo', 'risoni']],
+  ['دقيق', ['flour', 'tempura']],
+  ['بقسماط', ['bread crumb', 'panko']],
+  ['بانكو', ['panko']],
+  ['نشا', ['corn starch', 'cornstarch']],
+  ['بيكنج بودر', ['baking powder']],
+  ['فانيليا', ['vanilla', 'vanillin']],
+  ['خميره', ['yeast']],
+  ['سكر', ['sugar']],
+  ['ملح', ['salt']],
+  ['زيت', ['oil']],
+  ['خل', ['vinegar', 'balsamic']],
+  ['كاتشب', ['ketchup']],
+  ['مايونيز', ['mayonnaise', 'mayo']],
+  ['مسترده', ['mustard']],
+  ['باربكيو', ['bbq']],
+  ['صويا', ['soy']],
+  ['عسل', ['honey']],
+  ['طحينه', ['tahina', 'tahini']],
+  ['نوتيلا', ['nutella']],
+  ['شوكولاته', ['chocolate', 'nutella', 'cocoa']],
+  ['مربي', ['jam']],
+  ['قرفه', ['cinnamon']],
+  ['كمون', ['cumin']],
+  ['بابريكا', ['paprika']],
+  ['كركم', ['turmeric']],
+  ['حبهان', ['cardamom']],
+  ['ورق لورا', ['bay leaf']],
+  ['قرنفل', ['clove', 'glove']],
+  ['مرقه', ['stock', 'broth', 'knorr']],
+  ['مكعبات', ['stock', 'knorr']],
+  ['مكسرات', ['walnut', 'cashew', 'almond', 'pistachio', 'hazelnut']],
+  ['عين جمل', ['walnut']],
+  ['كاجو', ['cashew']],
+  ['مياه', ['water', 'puvana', 'mineral', 'sparkling']],
+  ['ميه', ['water', 'puvana', 'mineral', 'sparkling']],
+  ['بيبسي', ['pepsi']],
+  ['كولا', ['cola']],
+  ['كوكاكولا', ['cola']],
+  ['سبرايت', ['sprite', 'sprit']],
+  ['فانتا', ['fanta']],
+  ['سفن', ['7up']],
+  ['ريد بول', ['red bull']],
+  ['صودا', ['soda', 'tonic', 'schweppes']],
+  ['قهوه', ['coffee', 'espresso', 'nescafe', 'latte']],
+  ['اسبريسو', ['espresso']],
+  ['بن', ['coffee', 'espresso']],
+  ['شاي', ['tea', 'arosa']],
+  ['كركديه', ['hibiscus']],
+  ['ينسون', ['anise', 'anis']],
+  ['عصير', ['juice', 'nectar']],
+  ['سيرب', ['syrup', 'monin']],
+  ['بيوريه', ['puree']],
+  ['بيره', ['beer', 'stella', 'sakara', 'sakkara', 'heineken', 'desperados', 'corona', 'birel']],
+  ['نبيذ', ['wine', 'granville', 'jardin', 'baila', 'nala', 'le baron', 'cape bay', 'shahrazad', 'beausoleil', 'omar']],
+  ['واين', ['wine', 'granville', 'jardin', 'baila', 'nala', 'le baron', 'cape bay', 'shahrazad', 'beausoleil', 'omar']],
+  ['شمبانيا', ['champagne', 'prosecco', 'champenoise']],
+  ['فودكا', ['vodka']],
+  ['جن', ['gin']],
+  ['رم', ['rum']],
+  ['ويسكي', ['whisky', 'whiskey']],
+  ['تيكيلا', ['tequila']],
+  ['تلج', ['ice']],
+  ['ثلج', ['ice']],
+  ['منديل', ['napkin', 'tissue', 'wipes', 'toilet']],
+  ['مناديل', ['napkin', 'tissue', 'wipes', 'toilet']],
+  ['صابون', ['soap']],
+  ['معقم', ['sanitizer', 'antiseptic', 'bactrojell', 'dettol']],
+  ['ديتول', ['dettol']],
+  ['كلور', ['chlorine', 'bleach']],
+  ['سفنجه', ['sponge', 'sponsh']],
+  ['اسبونج', ['sponge', 'sponsh']],
+  ['مقشه', ['broom', 'sweeper']],
+  ['مساحه', ['squeegee', 'squazer', 'wiper']],
+  ['شرشوبه', ['mop', 'moub']],
+  ['جوانتي', ['glove']],
+  ['قفازات', ['glove']],
+  ['كيس', ['bag', 'garbage']],
+  ['اكياس', ['bag', 'bags', 'garbage']],
+  ['زباله', ['garbage', 'trash']],
+  ['فويل', ['foil', 'silver']],
+  ['سترتش', ['stretch', 'cling', 'film']],
+  ['ورق', ['paper', 'roll']],
+  ['شفاطه', ['straw']],
+  ['شاليموه', ['straw']],
+  ['كوبايه', ['cup', 'glass']],
+  ['اكواب', ['cup', 'glass']],
+  ['كاس', ['glass', 'goblet', 'flute']],
+  ['طبق', ['plate', 'foam', 'silver plate']],
+  ['اطباق', ['plate', 'foam', 'silver plate']],
+  ['بوله', ['bowl', 'bowel']],
+  ['شوكه', ['fork']],
+  ['سكينه', ['knife']],
+  ['معلقه', ['spoon']],
+  ['خله', ['tooth']],
+  ['شيش', ['skewer', 'kebab']],
+  ['غاز', ['gas']],
+  ['انبوبه', ['gas']],
+  ['فحم', ['charcoal']],
+  ['مريله', ['apron']],
+  ['شبكه شعر', ['hairnet']],
+]
+
+export function expandArabicQuery(rawQuery) {
+  const norm = normalizeSearchText(rawQuery)
+  if (!norm) return []
+  const out = new Set([norm])
+  const cleaned = norm.replace(/^(ال)/, '')
+  if (cleaned && cleaned !== norm) out.add(cleaned)
+  for (const [arKey, enList] of AR_SEARCH_SYNONYMS) {
+    const arNoAl = arKey.replace(/^ال/, '')
+    if (norm.includes(arKey) || norm.includes(arNoAl) || arKey.includes(norm)) {
+      for (const en of enList) out.add(en.toLowerCase())
+    }
+  }
+  const tokens = norm.split(' ').filter((t) => t.length >= 2)
+  for (const tok of tokens) {
+    const tokNoAl = tok.replace(/^ال/, '')
+    for (const [arKey, enList] of AR_SEARCH_SYNONYMS) {
+      if (tok === arKey || tokNoAl === arKey || arKey.startsWith(tokNoAl)) {
+        for (const en of enList) out.add(en.toLowerCase())
+      }
+    }
+  }
+  return [...out]
+}
+
+export function matchesSearchQuery(item, rawQuery) {
+  const norm = normalizeSearchText(rawQuery)
+  if (!norm) return true
+  const hay = normalizeSearchText(
+    [item?.name, item?.nameAr, item?.posterId, item?.id, item?.spec, item?.category, item?.subCategory, item?.subType]
+      .filter(Boolean)
+      .join(' ')
+  )
+  if (hay.includes(norm)) return true
+  const expanded = expandArabicQuery(norm)
+  return expanded.some((term) => term.length >= 2 && hay.includes(term))
 }
 
 export function buildInitialInventoryRecords(branches, catalog) {

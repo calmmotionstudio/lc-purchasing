@@ -13,7 +13,15 @@ import {
   ArrowUp,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
-import { classifyPosterItem, getBranchItemPhoto, getSmartItemEmoji, normalizeSearchText } from '../data/inventoryUtils'
+import {
+  classifyPosterItem,
+  expandArabicQuery,
+  getBranchItemPhoto,
+  getSmartItemEmoji,
+  matchesSearchQuery,
+  normalizeArabicDigits,
+  normalizeSearchText,
+} from '../data/inventoryUtils'
 import { translateCategory } from '../data/i18n'
 
 function getPosterEmoji(cat, foodSub, posterId, name) {
@@ -86,6 +94,11 @@ export default function NewRequestView({
   const [newOrderPhysicalChecked, setNewOrderPhysicalChecked] = useState(false)
   const [showScrollTop, setShowScrollTop] = useState(false)
   const topOrderRef = useRef(null)
+  const [showOrderListModal, setShowOrderListModal] = useState(false)
+  const [orderListPhotoName, setOrderListPhotoName] = useState('')
+  const [orderListPhotoUrl, setOrderListPhotoUrl] = useState('')
+  const [orderListText, setOrderListText] = useState('')
+  const [parsedOrderRows, setParsedOrderRows] = useState([])
 
   useEffect(() => {
     const onScroll = () => {
@@ -359,6 +372,20 @@ export default function NewRequestView({
               <PlusCircle size={15} /> {lang === 'ar' ? 'صنف جديد للكتالوج' : 'New Catalog Item'}
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: 700 }}
+            onClick={() => {
+              setOrderListText('')
+              setOrderListPhotoName('')
+              setOrderListPhotoUrl('')
+              setParsedOrderRows([])
+              setShowOrderListModal(true)
+            }}
+          >
+            📋 {lang === 'ar' ? 'قائمة طلب سريعة (نص أو صورة)' : 'Smart Order List (Text / Photo)'}
+          </button>
         </div>
       </div>
 
@@ -380,14 +407,7 @@ export default function NewRequestView({
           const exactMatch = catalogItems.some((s) => normalizeSearchText(s.name) === q || normalizeSearchText(s.nameAr) === q)
           const dropdownMatches = !q || exactMatch
             ? catalogItems.slice(0, 60)
-            : catalogItems
-                .filter(
-                  (s) =>
-                    normalizeSearchText(s.name).includes(q) ||
-                    normalizeSearchText(s.nameAr).includes(q) ||
-                    normalizeSearchText(s.posterId).includes(q)
-                )
-                .slice(0, 60)
+            : catalogItems.filter((s) => matchesSearchQuery(s, row.name)).slice(0, 60)
 
           const lineTotal = Number(row.unitPrice || 0) * Number(row.qty || 0)
 
@@ -800,12 +820,7 @@ export default function NewRequestView({
           const visibleCards = catalogItems.filter((item) => {
             if (!bq && activeBrowseTab && getBrowseTab(item) !== activeBrowseTab) return false
             if (!bq) return true
-            return (
-              normalizeSearchText(item.name).includes(bq) ||
-              normalizeSearchText(item.nameAr).includes(bq) ||
-              normalizeSearchText(item.posterId || item.id).includes(bq) ||
-              normalizeSearchText(item.spec).includes(bq)
-            )
+            return matchesSearchQuery(item, browseSearch)
           })
 
           const adjustFromCard = (item, delta) => {
@@ -1159,6 +1174,274 @@ export default function NewRequestView({
               : 'Top'}
           </span>
         </button>
+      )}
+
+      {/* Smart Order List (Text / Photo) Modal */}
+      {showOrderListModal && (
+        <div className="modal-backdrop" onClick={() => setShowOrderListModal(false)}>
+          <div className="modal-box" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 19, color: '#0e3a2a' }}>
+                📋 {lang === 'ar' ? 'تحويل قائمة الطلب (نص أو صورة) إلى بطاقات' : 'Smart Order List (Text / Photo)'}
+              </h2>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ minHeight: 32, padding: '4px 10px' }}
+                onClick={() => setShowOrderListModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <p className="page-subtitle" style={{ marginBottom: 12 }}>
+              {lang === 'ar'
+                ? 'الصق قائمة اليوم (بالعربية أو الإنجليزية) أو أرفق صورة القائمة المكتوبة — سيتم تحويل كل سطر تلقائياً إلى بطاقة طلب منفصلة.'
+                : 'Paste your accumulated daily list (in Arabic or English) and/or attach a photo of your handwritten list — each line becomes an individual order card.'}
+            </p>
+
+            <div className="card" style={{ marginBottom: 12, padding: 12, background: 'var(--bg-subtle)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div>
+                  <strong style={{ fontSize: 13.5 }}>
+                    {lang === 'ar' ? '١. صورة القائمة (اختياري)' : '1. Handwritten List Photo (Optional)'}
+                  </strong>
+                </div>
+                <label className="btn btn-outline" style={{ cursor: 'pointer', minHeight: 34 }}>
+                  <Camera size={15} />{' '}
+                  {orderListPhotoName
+                    ? `📷 ${orderListPhotoName}`
+                    : lang === 'ar'
+                    ? 'إرفاق صورة القائمة'
+                    : 'Upload List Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setOrderListPhotoName(file.name)
+                      const reader = new FileReader()
+                      reader.onload = () => setOrderListPhotoUrl(String(reader.result || ''))
+                      reader.readAsDataURL(file)
+                    }}
+                  />
+                </label>
+              </div>
+              {orderListPhotoUrl && (
+                <div style={{ marginTop: 10 }}>
+                  <img
+                    src={orderListPhotoUrl}
+                    alt={orderListPhotoName}
+                    style={{ maxHeight: 150, borderRadius: 8, border: '1px solid var(--border)' }}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+                {lang === 'ar'
+                  ? '٢. اكتب أو الصق أصناف اليوم (صنف في كل سطر):'
+                  : '2. Write or paste your daily items (one per line):'}
+              </label>
+              <textarea
+                className="textarea"
+                rows={5}
+                style={{ width: '100%', padding: '10px 12px', fontSize: 14, lineHeight: 1.5 }}
+                placeholder={
+                  lang === 'ar'
+                    ? 'أمثلة:\nطماطم 5 كيلو\nلبن 10 لتر\nبيض 2\nBeef Fillet 3 kg'
+                    : 'Examples:\n5 kg tomato\n10 L milk\nطماطم 4 كيلو\nBeef Fillet 3 kg'
+                }
+                value={orderListText}
+                onChange={(e) => setOrderListText(e.target.value)}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={!orderListText.trim()}
+                  onClick={() => {
+                    const lines = String(orderListText || '')
+                      .split(/\r?\n|[;،]+/)
+                      .map((l) => l.trim())
+                      .filter(Boolean)
+                    const parsed = lines.map((rawLine, idx) => {
+                      const asciiLine = normalizeArabicDigits(rawLine)
+                      const qtyMatch = asciiLine.match(/(\d+(?:[.,]\d+)?)/)
+                      const qty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
+                      const cleaned = asciiLine
+                        .toLowerCase()
+                        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
+                        .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles)\b/gi, ' ')
+                        .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|كيس|زجاجه|عبوه)/g, ' ')
+                        .replace(/[-:–—•*.,/()]+/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                      const expanded = expandArabicQuery(cleaned)
+                      let bestItem = null
+                      let bestScore = 0
+                      for (const it of catalogItems) {
+                        const nameLow = normalizeSearchText(it.name)
+                        if (nameLow === normalizeSearchText(cleaned)) {
+                          bestItem = it
+                          bestScore = 100
+                          break
+                        }
+                        let score = 0
+                        if (cleaned && nameLow.includes(normalizeSearchText(cleaned))) score += 50
+                        for (const term of expanded) {
+                          if (term.length >= 2 && nameLow.includes(term)) score += 35
+                        }
+                        if (score > bestScore) {
+                          bestScore = score
+                          bestItem = it
+                        }
+                      }
+                      const fallback = bestItem || catalogItems[0]
+                      return {
+                        key: `ORDL-${idx}-${Date.now()}`,
+                        rawLine,
+                        itemId: fallback?.id || '',
+                        qty: String(qty || 1),
+                        matched: Boolean(bestItem && bestScore > 0),
+                      }
+                    })
+                    setParsedOrderRows(parsed)
+                  }}
+                >
+                  🔍 {lang === 'ar' ? 'تحليل القائمة ومعاينة البطاقات' : 'Parse List & Preview Order Cards'}
+                </button>
+              </div>
+            </div>
+
+            {parsedOrderRows.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6, color: '#0e3a2a' }}>
+                  {lang === 'ar'
+                    ? `٣. الأصناف المطابقة (${parsedOrderRows.length}):`
+                    : `3. Matched Order Cards (${parsedOrderRows.length}):`}
+                </div>
+                <div className="table-wrap" style={{ maxHeight: 240, overflowY: 'auto' }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{lang === 'ar' ? 'النص' : 'Input'}</th>
+                        <th>{lang === 'ar' ? 'الصنف في النظام' : 'Catalog Item'}</th>
+                        <th style={{ width: 95 }}>{lang === 'ar' ? 'الكمية' : 'Qty'}</th>
+                        <th style={{ width: 42 }}></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {parsedOrderRows.map((pr, i) => (
+                        <tr key={pr.key}>
+                          <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                            {pr.rawLine}
+                            {!pr.matched && (
+                              <div style={{ color: '#b45309', fontWeight: 600 }}>
+                                {lang === 'ar' ? 'تحقق من الاختيار' : 'Verify match'}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <select
+                              className="input"
+                              style={{ width: '100%', fontSize: 12.5, padding: '4px 8px' }}
+                              value={pr.itemId}
+                              onChange={(e) =>
+                                setParsedOrderRows((prev) =>
+                                  prev.map((r, ri) => (ri === i ? { ...r, itemId: e.target.value, matched: true } : r))
+                                )
+                              }
+                            >
+                              {catalogItems.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.emoji} {lang === 'ar' ? c.nameAr || c.name : c.name} ({c.unit})
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              min="0.01"
+                              step="any"
+                              className="input"
+                              style={{ width: '100%', padding: '4px 6px', fontWeight: 700 }}
+                              value={pr.qty}
+                              onChange={(e) =>
+                                setParsedOrderRows((prev) =>
+                                  prev.map((r, ri) => (ri === i ? { ...r, qty: e.target.value } : r))
+                                )
+                              }
+                            />
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ minHeight: 28, padding: '2px 8px' }}
+                              onClick={() => setParsedOrderRows((prev) => prev.filter((_, ri) => ri !== i))}
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setShowOrderListModal(false)}>
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={parsedOrderRows.length === 0}
+                onClick={() => {
+                  const newRows = parsedOrderRows
+                    .map((pr, idx) => {
+                      const item = catalogItems.find((c) => c.id === pr.itemId)
+                      if (!item) return null
+                      return {
+                        rowKey: `ROW-BULK-${Date.now()}-${idx}`,
+                        itemId: item.id,
+                        name: item.name,
+                        spec: item.spec || '',
+                        category: item.category || '',
+                        unit: item.unit || 'pcs',
+                        emoji: item.emoji || '📦',
+                        photo: item.photo || null,
+                        inStock: item.stock,
+                        unitPrice: item.lastPaid > 0 ? String(item.lastPaid) : '',
+                        qty: String(pr.qty || '1'),
+                        priority: 'Normal',
+                        note: orderListPhotoName ? `List photo: ${orderListPhotoName}` : '',
+                        defaultSupplier: item.defaultSupplier || 'Approved Supplier',
+                      }
+                    })
+                    .filter(Boolean)
+
+                  setRows((prev) => {
+                    const nonEmpty = prev.filter((r) => r.itemId && (r.name || '').trim())
+                    return [...nonEmpty, ...newRows]
+                  })
+                  setShowOrderListModal(false)
+                }}
+              >
+                <CheckCircle2 size={15} />{' '}
+                {lang === 'ar'
+                  ? `إضافة ${parsedOrderRows.length} صنف للطلب`
+                  : `Add ${parsedOrderRows.length} Items to Order`}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

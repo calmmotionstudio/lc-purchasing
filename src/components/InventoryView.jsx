@@ -4,11 +4,13 @@ import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
   CAIRO_ADDED_DATE,
   classifyPosterItem,
+  expandArabicQuery,
   formatPosterDate,
   getBranchItemPhoto,
   getItemAddedDate,
   getSmartItemEmoji,
   isItemPendingName,
+  matchesSearchQuery,
   normalizeSearchText,
 } from '../data/inventoryUtils'
 
@@ -194,13 +196,7 @@ export default function InventoryView({
     const stats = getItemStats(c)
     if (stats.initialQty <= 0 && stats.lostQty <= 0 && !sq) return false
     if (!sq) return true
-    return (
-      normalizeSearchText(c.name).includes(sq) ||
-      normalizeSearchText(c.nameAr).includes(sq) ||
-      normalizeSearchText(c.spec).includes(sq) ||
-      normalizeSearchText(c.subType).includes(sq) ||
-      normalizeSearchText(c.category).includes(sq)
-    )
+    return matchesSearchQuery(c, invSearch)
   })
 
   const getCatCount = (cat) => {
@@ -247,6 +243,7 @@ export default function InventoryView({
         .replace(/\s+/g, ' ')
         .trim()
 
+      const expandedTerms = expandArabicQuery(cleaned)
       const tokens = cleaned.split(' ').filter((t) => t.length >= 2)
       let bestItem = null
       let bestScore = 0
@@ -262,6 +259,11 @@ export default function InventoryView({
         let score = 0
         if (nameLow.includes(cleaned) || cleaned.includes(nameLow)) {
           score += 50
+        }
+        for (const term of expandedTerms) {
+          if (term !== cleaned && nameLow.includes(term)) {
+            score += 40
+          }
         }
         for (const tok of tokens) {
           if (nameLow.includes(tok)) score += 15

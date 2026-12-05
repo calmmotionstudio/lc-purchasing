@@ -1786,7 +1786,7 @@ export default function App() {
     {
       id: 'inventory',
       label:
-        role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery'
+        role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery' || Boolean(role.allowedCategories?.length)
           ? lang === 'ar'
             ? 'المخزون'
             : 'Stock'

@@ -318,7 +318,7 @@ export default function InventoryView({
 
   const needsBranchPick = isOwner && !ownerBranchPicked
 
-  const isKitchenOrBar = role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery'
+  const isKitchenOrBar = role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery' || Boolean(role.allowedCategories?.length)
   return (
     <div>
       <div className="page-header">

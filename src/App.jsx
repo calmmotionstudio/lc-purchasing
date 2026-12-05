@@ -20,6 +20,7 @@ import {
   Lock,
   LogOut,
   ArrowLeft,
+  ArrowUp,
   Scale,
   AlertTriangle,
   Crown,
@@ -235,6 +236,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [installPrompt, setInstallPrompt] = useState(null)
+  const [showScrollTop, setShowScrollTop] = useState(false)
   const serverVersionRef = useRef(0)
   const hydratedFromServerRef = useRef(false)
   const skipNextPushRef = useRef(false)
@@ -256,6 +258,16 @@ export default function App() {
       : baseRole
   const isOwnerSession = authSession?.roleId === 'owner'
   const t = LABELS[lang]
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0
+      setShowScrollTop(y > 220)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [activeTab])
 
   useEffect(() => {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
@@ -2215,6 +2227,18 @@ export default function App() {
           )
         })}
       </nav>
+
+      {showScrollTop && activeTab !== 'new_request' && (
+        <button
+          type="button"
+          className="scroll-top-fab"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label={lang === 'ar' ? 'العودة للأعلى' : 'Back to top'}
+        >
+          <ArrowUp size={16} />
+          <span>{lang === 'ar' ? 'العودة للأعلى' : 'Back to top'}</span>
+        </button>
+      )}
 
       {toast && (
         <div

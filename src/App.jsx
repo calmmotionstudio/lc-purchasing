@@ -136,20 +136,16 @@ function loadState() {
 
 function loadSession() {
   try {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('start') === '1') {
-      localStorage.removeItem(SESSION_KEY)
-      return null
-    }
-    if (params.get('demo') === '1') {
-      return { roleId: 'owner', inspectedRoleId: null, branchId: 'boho' }
-    }
     const raw = localStorage.getItem(SESSION_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
       if (parsed && ROLES.some((r) => r.id === parsed.roleId)) {
         return parsed
       }
+    }
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('demo') === '1') {
+      return { roleId: 'owner', inspectedRoleId: null, branchId: 'boho' }
     }
   } catch (e) {
     // ignore
@@ -168,10 +164,15 @@ export default function App() {
   const [pinError, setPinError] = useState('')
 
   const [branchFilter, setBranchFilter] = useState(() => loadSession()?.branchId || 'boho')
-  const [lang, setLang] = useState('en')
+  const [lang, setLang] = useState(() => loadSession()?.lang || 'en')
   const [activeTab, setActiveTab] = useState(() => {
     const s = loadSession()
     const r = ROLES.find((x) => x.id === (s?.inspectedRoleId || s?.roleId)) || ROLES[0]
+    const hashTab = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : ''
+    const candidate = hashTab || s?.activeTab
+    if (candidate && (r.navTabs.includes(candidate) || (r.id === 'receiving' && candidate === 'purchasing'))) {
+      return candidate
+    }
     return r.defaultTab || 'overview'
   })
   const [navHistory, setNavHistory] = useState([])
@@ -317,14 +318,22 @@ export default function App() {
   useEffect(() => {
     try {
       if (authSession) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(authSession))
+        localStorage.setItem(
+          SESSION_KEY,
+          JSON.stringify({
+            ...authSession,
+            branchId: branchFilter,
+            lang,
+            activeTab,
+          })
+        )
       } else {
         localStorage.removeItem(SESSION_KEY)
       }
     } catch (e) {
       // ignore
     }
-  }, [authSession])
+  }, [authSession, branchFilter, lang, activeTab])
 
   const notify = (msg) => {
     setToast(msg)
@@ -401,7 +410,11 @@ export default function App() {
     setPinError('')
     setNavHistory([])
     setActiveTab(targetRole.defaultTab)
-    window.history.replaceState({ tab: targetRole.defaultTab, lineId: null }, '', `#${targetRole.defaultTab}`)
+    window.history.replaceState(
+      { tab: targetRole.defaultTab, lineId: null },
+      '',
+      `${window.location.pathname}#${targetRole.defaultTab}`
+    )
     const bName = BRANCHES.find((b) => b.id === chosenBranchId)?.name || chosenBranchId
     notify(`Signed in · ${session.actorName} (${bName})`)
   }

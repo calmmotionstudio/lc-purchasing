@@ -399,20 +399,30 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   if (!po) {
     const scopeText =
       role.allowedCategories?.length
-        ? 'Food & Bar Drinks'
+        ? lang === 'ar'
+          ? 'الأكل والمشروبات'
+          : 'Food & Bar Drinks'
         : role.id === 'bartender'
-        ? 'Bar & Drinks'
+        ? lang === 'ar'
+          ? 'البار والمشروبات'
+          : 'Bar & Drinks'
         : role.id === 'chef'
-        ? 'Food'
+        ? lang === 'ar'
+          ? 'الأكل والمطبخ'
+          : 'Food'
         : role.id === 'manager'
-        ? 'Tableware, Equipment & Non-Food'
+        ? lang === 'ar'
+          ? 'الأواني والمعدات والمستلزمات'
+          : 'Tableware, Equipment & Non-Food'
+        : lang === 'ar'
+        ? 'جميع الأقسام'
         : 'All Categories'
     return (
       <div className="card">
         <div className="card-title">
           <span>
             <Truck size={18} style={{ verticalAlign: 'middle', marginInlineEnd: 8 }} />
-            Check Arriving Orders ({scopeText})
+            {lang === 'ar' ? `مراجعة الطلبيات الواردة (${scopeText})` : `Check Arriving Orders (${scopeText})`}
           </span>
         </div>
         <div className="notice notice-blue">

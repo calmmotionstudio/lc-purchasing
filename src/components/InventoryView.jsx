@@ -338,6 +338,8 @@ export default function InventoryView({
               ? isAr
                 ? 'تابع الرصيد الأصلي والتالف والمكسور والمتاح حالياً مع تاريخ الإضافة.'
                 : 'Track Initial stock, Period Breakage/Spoilage/Loss, Available Now, and exact Added Date.'
+              : isAr
+              ? `استعرض مخزون المطاعم الأربعة · الرصيد الأصلي والتالف والمتاح وتاريخ الإضافة (إضافات القاهرة: ${CAIRO_ADDED_DATE}).`
               : `Inspect restaurant stock across all 4 locations · Initial vs Lost vs Available + Added Dates (Cairo additions: ${CAIRO_ADDED_DATE}).`}
           </p>
         </div>
@@ -383,7 +385,9 @@ export default function InventoryView({
       {needsBranchPick ? (
         <div>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#0e3a2a', marginBottom: 10 }}>
-            Step 1: Choose a restaurant to inspect its inventory &amp; breakage log
+            {isAr
+              ? 'الخطوة ١: اختر المطعم لعرض المخزون وسجل التوالف'
+              : 'Step 1: Choose a restaurant to inspect its inventory & breakage log'}
           </div>
           <div className="inv-branch-grid">
             {BRANCHES.map((b) => {
@@ -406,7 +410,9 @@ export default function InventoryView({
                     <span style={{ color: '#0e3a2a', fontWeight: 700 }}>→</span>
                   </div>
                   <div style={{ fontSize: 12, color: '#526359', marginTop: 5 }}>
-                    📍 {b.city} · {bNonFoodCount} equipment/supplies + {bPosterCount} food/bar
+                    {isAr
+                      ? `📍 ${b.city} · ${bNonFoodCount} مستلزمات ومعدات + ${bPosterCount} أكل ومشروبات`
+                      : `📍 ${b.city} · ${bNonFoodCount} equipment/supplies + ${bPosterCount} food/bar`}
                   </div>
                   <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {b.id === 'cairo' && (

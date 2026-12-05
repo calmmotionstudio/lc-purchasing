@@ -22,7 +22,21 @@ import {
   ArrowLeft,
   Scale,
   AlertTriangle,
+  Crown,
+  Briefcase,
+  ChefHat,
+  Wine,
+  Beef,
 } from 'lucide-react'
+
+const ROLE_ICON_META = {
+  owner: { Icon: Crown, bg: '#dcfce7', color: '#15803d', border: '#bbf7d0' },
+  manager: { Icon: Briefcase, bg: '#e0f2fe', color: '#0369a1', border: '#bae6fd' },
+  chef: { Icon: ChefHat, bg: '#ffedd5', color: '#c2410c', border: '#fed7aa' },
+  bartender: { Icon: Wine, bg: '#f3e8ff', color: '#7e22ce', border: '#e9d5ff' },
+  butchery: { Icon: Beef, bg: '#ffe4e6', color: '#be123c', border: '#fecdd3' },
+  receiving: { Icon: ShoppingCart, bg: '#ccfbf1', color: '#0f766e', border: '#99f6e4' },
+}
 import { INITIAL_STATE, ROLES, BRANCHES, CURATED_CATALOG } from './data/seedData'
 import { LABELS } from './data/i18n'
 import { buildInitialInventoryRecords, CAIRO_ADDED_DATE } from './data/inventoryUtils'
@@ -201,7 +215,10 @@ export default function App() {
   const [pinError, setPinError] = useState('')
 
   const [branchFilter, setBranchFilter] = useState(() => loadSession()?.branchId || 'boho')
-  const [lang, setLang] = useState(() => loadSession()?.lang || 'en')
+  const [lang, setLang] = useState(() => {
+    const saved = loadSession()?.lang || localStorage.getItem('lc_purchasing_lang')
+    return saved === 'ar' ? 'ar' : 'en'
+  })
   const [activeTab, setActiveTab] = useState(() => {
     const s = loadSession()
     const r = ROLES.find((x) => x.id === (s?.inspectedRoleId || s?.roleId)) || ROLES[0]
@@ -243,6 +260,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
     document.documentElement.lang = lang
+    try {
+      localStorage.setItem('lc_purchasing_lang', lang)
+    } catch (e) {
+      // ignore
+    }
   }, [lang])
 
   // Initial hydration + 4s background polling from Hetzner backend
@@ -1628,26 +1650,48 @@ export default function App() {
                 </h2>
 
                 <div className="auth-grid">
-                  {ROLES.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className={`auth-role-card ${r.id === 'owner' ? 'owner-card' : ''}`}
-                      onClick={() => handleSelectEntryRole(r)}
-                    >
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
-                          <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-main)' }}>
-                            {lang === 'ar' ? r.labelAr : r.labelEn}
-                          </span>
-                          <Lock size={15} color={r.id === 'owner' ? '#16a34a' : 'var(--text-muted)'} />
+                  {ROLES.map((r) => {
+                    const meta = ROLE_ICON_META[r.id] || ROLE_ICON_META.manager
+                    const RoleIcon = meta.Icon
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        className={`auth-role-card ${r.id === 'owner' ? 'owner-card' : ''}`}
+                        onClick={() => handleSelectEntryRole(r)}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 10 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <span
+                                style={{
+                                  width: 42,
+                                  height: 42,
+                                  borderRadius: 12,
+                                  background: meta.bg,
+                                  color: meta.color,
+                                  border: `1px solid ${meta.border}`,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <RoleIcon size={21} strokeWidth={2.2} />
+                              </span>
+                              <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-main)' }}>
+                                {lang === 'ar' ? r.labelAr : r.labelEn}
+                              </span>
+                            </div>
+                            <Lock size={15} color={r.id === 'owner' ? '#16a34a' : 'var(--text-muted)'} />
+                          </div>
+                          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                            {lang === 'ar' ? r.scopeNoteAr : r.scopeNoteEn}
+                          </div>
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                          {lang === 'ar' ? r.scopeNoteAr : r.scopeNoteEn}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             ) : (
@@ -1682,9 +1726,18 @@ export default function App() {
                 {!pinVerified && selectedPendingRole.pin ? (
                   /* SCREEN 2: CENTERED DEDICATED PASSWORD / PIN SCREEN */
                   <form onSubmit={handleVerifyPinOnly} className="auth-pin-box">
-                    <div className="auth-pin-icon">
-                      <Lock size={22} />
-                    </div>
+                    {(() => {
+                      const meta = ROLE_ICON_META[selectedPendingRole.id] || ROLE_ICON_META.manager
+                      const RoleIcon = meta.Icon
+                      return (
+                        <div
+                          className="auth-pin-icon"
+                          style={{ background: meta.bg, color: meta.color, border: `1px solid ${meta.border}` }}
+                        >
+                          <RoleIcon size={24} strokeWidth={2.2} />
+                        </div>
+                      )
+                    })()}
                     <div className="auth-pin-badge">
                       {lang === 'ar' ? 'الخطوة ٢ من ٣ · التحقق الأمني' : 'Step 2 of 3 · Security Verification'}
                     </div>
@@ -1724,7 +1777,13 @@ export default function App() {
                   /* SCREEN 3: DEDICATED ACCESSIBLE RESTAURANTS SCREEN AFTER PIN */
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--green-text)', textTransform: 'uppercase', marginBottom: 4 }}>
-                      {selectedPendingRole.pin ? 'Step 3 of 3 · Access Verified' : 'Step 2 of 2 · Owner / Admin Access'}
+                      {selectedPendingRole.pin
+                        ? lang === 'ar'
+                          ? 'الخطوة ٣ من ٣ · تم التحقق'
+                          : 'Step 3 of 3 · Access Verified'
+                        : lang === 'ar'
+                        ? 'الخطوة ٢ من ٢ · صلاحية المالكة'
+                        : 'Step 2 of 2 · Owner / Admin Access'}
                     </div>
                     <h2 style={{ fontSize: 19, fontWeight: 800 }}>
                       {lang === 'ar'
@@ -1749,7 +1808,9 @@ export default function App() {
                             <strong style={{ fontSize: 15, color: 'var(--text-main)' }}>
                               🏪 {lang === 'ar' ? b.nameAr : b.name} {b.pilot ? '★' : ''}
                             </strong>
-                            <span style={{ fontWeight: 800, color: 'var(--primary)' }}>Open →</span>
+                            <span style={{ fontWeight: 800, color: 'var(--primary)' }}>
+                              {lang === 'ar' ? 'دخول ←' : 'Open →'}
+                            </span>
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{b.entity} · {b.city}</div>
                         </button>

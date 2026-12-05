@@ -342,11 +342,19 @@ export default function NewRequestView({
           <p className="page-subtitle">
             {lang === 'ar' ? branchObj.nameAr : branchObj.name} ·{' '}
             {role.allowedCategories?.length
-              ? 'Food & Bar Drinks from Poster POS — enter items row by row'
+              ? lang === 'ar'
+                ? 'الأكل والمشروبات من بوستر — أضف الأصناف صفاً بصف'
+                : 'Food & Bar Drinks from Poster POS — enter items row by row'
               : role.id === 'chef'
-              ? 'Food items only from Poster POS — enter items row by row'
+              ? lang === 'ar'
+                ? 'أصناف الأكل فقط من بوستر — أضف الأصناف صفاً بصف'
+                : 'Food items only from Poster POS — enter items row by row'
               : role.id === 'bartender'
-              ? 'Bar & Drinks only from Poster POS — enter items row by row'
+              ? lang === 'ar'
+                ? 'مشروبات البار فقط من بوستر — أضف الأصناف صفاً بصف'
+                : 'Bar & Drinks only from Poster POS — enter items row by row'
+              : lang === 'ar'
+              ? 'التغليف والنظافة والمعدات والمستلزمات — أضف الأصناف صفاً بصف'
               : 'Packaging, Cleaning, Equipment & Non-Food Supplies first — enter items row by row'}
           </p>
         </div>

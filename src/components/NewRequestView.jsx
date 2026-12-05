@@ -361,20 +361,6 @@ export default function NewRequestView({
               style={{ border: 'none', outline: 'none', fontWeight: 600, background: 'transparent' }}
             />
           </div>
-          {canEditCatalog && (
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => {
-                setNewOrderItemName('')
-                setNewOrderItemUnit('pcs')
-                setNewOrderItemCat('Packaging & Cleaning')
-                setShowAddOrderItem(true)
-              }}
-            >
-              <PlusCircle size={15} /> {lang === 'ar' ? 'صنف جديد للكتالوج' : 'New Catalog Item'}
-            </button>
-          )}
           <button
             type="button"
             className="btn btn-outline"

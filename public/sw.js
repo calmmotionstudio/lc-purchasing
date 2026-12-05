@@ -8,7 +8,6 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('fetch', (event) => {
-  // Always use network for API calls and live data
-  if (event.request.url.includes('/api/')) return
+  if (event.request.method !== 'GET' || event.request.url.includes('/api/')) return
   event.respondWith(fetch(event.request))
 })

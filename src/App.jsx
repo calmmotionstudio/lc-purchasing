@@ -247,6 +247,14 @@ export default function App() {
 
     syncFromServer(true)
     const interval = setInterval(() => syncFromServer(false), 4000)
+    const onResume = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromServer(false)
+      }
+    }
+    window.addEventListener('focus', onResume)
+    window.addEventListener('pageshow', onResume)
+    document.addEventListener('visibilitychange', onResume)
 
     const syncPosterSnapshot = async () => {
       try {
@@ -269,6 +277,9 @@ export default function App() {
       active = false
       clearInterval(interval)
       clearInterval(posterInterval)
+      window.removeEventListener('focus', onResume)
+      window.removeEventListener('pageshow', onResume)
+      document.removeEventListener('visibilitychange', onResume)
     }
   }, [])
 

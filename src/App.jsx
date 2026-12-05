@@ -134,14 +134,49 @@ function loadState() {
   return defaults
 }
 
+function hydrateSessionFromRoles(parsed) {
+  const roleDef = ROLES.find((r) => r.id === parsed?.roleId)
+  if (!roleDef) return null
+  if (roleDef.pinAccess) {
+    let matchedPin = parsed.pin && roleDef.pinAccess[parsed.pin] ? parsed.pin : null
+    if (!matchedPin && parsed.actorName) {
+      matchedPin = Object.keys(roleDef.pinAccess).find((k) => roleDef.pinAccess[k].actorName === parsed.actorName) || null
+    }
+    if (!matchedPin && Array.isArray(parsed.allowedBranches)) {
+      const targetKey = [...parsed.allowedBranches].sort().join(',')
+      const branchMatches = Object.keys(roleDef.pinAccess).filter(
+        (k) => [...roleDef.pinAccess[k].branches].sort().join(',') === targetKey
+      )
+      if (branchMatches.length === 1) matchedPin = branchMatches[0]
+    }
+    if (matchedPin) {
+      const entry = roleDef.pinAccess[matchedPin]
+      return {
+        ...parsed,
+        pin: matchedPin,
+        allowedBranches: entry.branches,
+        actorName: entry.actorName || roleDef.actorName,
+        allowedCategories: entry.categories || null,
+        branchId: entry.branches.includes(parsed.branchId) ? parsed.branchId : entry.branches[0],
+      }
+    }
+    return parsed
+  }
+  return {
+    ...parsed,
+    allowedBranches: BRANCHES.map((b) => b.id),
+    actorName: roleDef.actorName,
+    allowedCategories: null,
+  }
+}
+
 function loadSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && ROLES.some((r) => r.id === parsed.roleId)) {
-        return parsed
-      }
+      const hydrated = hydrateSessionFromRoles(parsed)
+      if (hydrated) return hydrated
     }
     const params = new URLSearchParams(window.location.search)
     if (params.get('demo') === '1') {
@@ -161,6 +196,7 @@ export default function App() {
   const [verifiedBranchIds, setVerifiedBranchIds] = useState(null)
   const [verifiedActorName, setVerifiedActorName] = useState(null)
   const [verifiedCategories, setVerifiedCategories] = useState(null)
+  const [verifiedPin, setVerifiedPin] = useState(null)
   const [pinInput, setPinInput] = useState('')
   const [pinError, setPinError] = useState('')
 
@@ -253,9 +289,32 @@ export default function App() {
 
     syncFromServer(true)
     const interval = setInterval(() => syncFromServer(false), 4000)
+    let lastUpdateCheck = 0
+    const checkForAppUpdate = async () => {
+      const now = Date.now()
+      if (now - lastUpdateCheck < 15000) return
+      lastUpdateCheck = now
+      try {
+        navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {})
+        const currentScript = document.querySelector('script[type="module"][src*="assets/index-"]')?.getAttribute('src')
+        if (!currentScript) return
+        const res = await fetch('./index.html', { cache: 'no-store' })
+        if (!res.ok) return
+        const html = await res.text()
+        const match = html.match(/src=["']([^"']*assets\/index-[^"']+\.js)["']/)
+        if (match && match[1] && match[1] !== currentScript) {
+          window.location.reload()
+        }
+      } catch (e) {
+        // ignore offline update checks
+      }
+    }
+    checkForAppUpdate()
+
     const onResume = () => {
       if (document.visibilityState === 'visible') {
         syncFromServer(false)
+        checkForAppUpdate()
       }
     }
     window.addEventListener('focus', onResume)
@@ -437,6 +496,7 @@ export default function App() {
       allowedBranches,
       actorName: verifiedActorName || targetRole.actorName,
       allowedCategories: verifiedCategories || null,
+      pin: verifiedPin || null,
     }
     setAuthSession(session)
     setBranchFilter(chosenBranchId)
@@ -445,6 +505,7 @@ export default function App() {
     setVerifiedBranchIds(null)
     setVerifiedActorName(null)
     setVerifiedCategories(null)
+    setVerifiedPin(null)
     setPinInput('')
     setPinError('')
     setNavHistory([])
@@ -464,6 +525,7 @@ export default function App() {
     setVerifiedBranchIds(null)
     setVerifiedActorName(null)
     setVerifiedCategories(null)
+    setVerifiedPin(null)
     setPendingRoleId(r.id)
     // Owner has no PIN -> proceeds straight to Restaurant Picker screen; others verify PIN first
     setPinVerified(!r.pin)
@@ -484,6 +546,7 @@ export default function App() {
       setVerifiedBranchIds(match.branches)
       setVerifiedActorName(match.actorName || null)
       setVerifiedCategories(match.categories || null)
+      setVerifiedPin(entered)
       setPinVerified(true)
       return
     }
@@ -495,6 +558,7 @@ export default function App() {
     setVerifiedBranchIds(null)
     setVerifiedActorName(null)
     setVerifiedCategories(null)
+    setVerifiedPin(entered || null)
     setPinVerified(true)
   }
 

@@ -180,6 +180,7 @@ export default function App() {
   const [prefillOrderQty, setPrefillOrderQty] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [toast, setToast] = useState(null)
+  const [installPrompt, setInstallPrompt] = useState(null)
   const serverVersionRef = useRef(0)
   const hydratedFromServerRef = useRef(false)
   const skipNextPushRef = useRef(false)
@@ -282,6 +283,26 @@ export default function App() {
       document.removeEventListener('visibilitychange', onResume)
     }
   }, [])
+
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault()
+      setInstallPrompt(e)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return
+    installPrompt.prompt()
+    try {
+      await installPrompt.userChoice
+    } catch (e) {
+      // ignore
+    }
+    setInstallPrompt(null)
+  }
 
   useEffect(() => {
     let rest
@@ -1495,7 +1516,18 @@ export default function App() {
                 L&amp;C Purchasing
               </div>
             </div>
-            <div className="lang-toggle" style={{ background: 'rgba(255,255,255,0.12)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {installPrompt && (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ background: '#ffffff', color: 'var(--sidebar-bg)', fontWeight: 700, minHeight: 34, fontSize: 12.5 }}
+                  onClick={handleInstallPwa}
+                >
+                  📲 {lang === 'ar' ? 'تثبيت التطبيق' : 'Install App'}
+                </button>
+              )}
+              <div className="lang-toggle" style={{ background: 'rgba(255,255,255,0.12)' }}>
               <button
                 className={lang === 'en' ? 'active' : ''}
                 style={lang !== 'en' ? { color: '#fff' } : {}}
@@ -1510,6 +1542,7 @@ export default function App() {
               >
                 مصري
               </button>
+            </div>
             </div>
           </div>
 
@@ -1838,6 +1871,16 @@ export default function App() {
             <button className="btn btn-outline" style={{ minHeight: 38 }} onClick={handleLockSession} title="Switch account">
               <LogOut size={14} /> {lang === 'ar' ? 'تبديل' : 'Switch Role'}
             </button>
+            {installPrompt && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ minHeight: 38, fontSize: 12.5 }}
+                onClick={handleInstallPwa}
+              >
+                📲 {lang === 'ar' ? 'تثبيت التطبيق' : 'Install App'}
+              </button>
+            )}
           </div>
         </header>
 

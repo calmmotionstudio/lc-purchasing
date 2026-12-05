@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "L&C Purchasing",
   "short_name": "L&C Purchasing",
   "description": "L&C Restaurant Group — Daily Purchasing, Receiving & Inventory",
@@ -13,13 +14,19 @@
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

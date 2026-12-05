@@ -113,10 +113,11 @@ export default function NewRequestView({
   // Role-based category restriction:
   // Chef & Butchery -> Food only | Bartender -> Drinks only | Manager, Mohamed Noman & Owner -> All
   const allowedCategories = useMemo(() => {
+    if (role.allowedCategories?.length) return role.allowedCategories
     if (role.id === 'chef' || role.id === 'butchery') return ['Food']
     if (role.id === 'bartender') return ['Drinks']
     return ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
-  }, [role.id])
+  }, [role.id, role.allowedCategories])
 
   // Build unified catalog strictly from Poster POS + branch non-food inventory + custom items
   const catalogItems = useMemo(() => {
@@ -301,7 +302,7 @@ export default function NewRequestView({
         id: matched?.id || r.itemId || `CUSTOM-${Date.now()}`,
         name: r.name.trim(),
         nameAr: matched?.nameAr || r.name.trim(),
-        category: r.category || matched?.category || (role.id === 'bartender' ? 'Drinks' : role.id === 'chef' || role.id === 'butchery' ? 'Food' : 'Non-food'),
+        category: r.category || matched?.category || (role.allowedCategories?.length ? role.allowedCategories[0] : role.id === 'bartender' ? 'Drinks' : role.id === 'chef' || role.id === 'butchery' ? 'Food' : 'Non-food'),
         emoji: r.emoji || matched?.emoji || '📦',
         photo: r.photo || matched?.photo || null,
         spec: r.spec || matched?.spec || '',
@@ -340,7 +341,9 @@ export default function NewRequestView({
           <h1 className="page-title">{t.newRequest}</h1>
           <p className="page-subtitle">
             {lang === 'ar' ? branchObj.nameAr : branchObj.name} ·{' '}
-            {role.id === 'chef'
+            {role.allowedCategories?.length
+              ? 'Food & Bar Drinks from Poster POS — enter items row by row'
+              : role.id === 'chef'
               ? 'Food items only from Poster POS — enter items row by row'
               : role.id === 'bartender'
               ? 'Bar & Drinks only from Poster POS — enter items row by row'

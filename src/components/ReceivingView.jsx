@@ -8,7 +8,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const canSeePrices = role.canViewPrices
   const isPurchasing = role.id === 'purchasing' || role.id === 'receiving'
   const allBranchPOs = state.pos.filter(
-    (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role.id)
+    (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role)
   )
   const firstPendingPo = allBranchPOs.find((p) => p.receivedQty < p.orderedQty) || allBranchPOs[0]
   const [selectedPoId, setSelectedPoId] = useState(firstPendingPo?.id || '')
@@ -22,7 +22,12 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
     : []
 
   const allowedReceivingTabs =
-    role.id === 'bartender'
+    role.allowedCategories?.length
+      ? [
+          ...(role.allowedCategories.includes('Food') ? [['Food', <Utensils size={14} key="f" />]] : []),
+          ...(role.allowedCategories.includes('Drinks') ? [['Drinks', <Coffee size={14} key="d" />]] : []),
+        ]
+      : role.id === 'bartender'
       ? [['Drinks', <Coffee size={14} key="d" />]]
       : role.id === 'chef' || role.id === 'butchery'
       ? [['Food', <Utensils size={14} key="f" />]]
@@ -393,7 +398,9 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   // CHEF / BARTENDER / MANAGER PHYSICAL VERIFICATION VIEW
   if (!po) {
     const scopeText =
-      role.id === 'bartender'
+      role.allowedCategories?.length
+        ? 'Food & Bar Drinks'
+        : role.id === 'bartender'
         ? 'Bar & Drinks'
         : role.id === 'chef'
         ? 'Food'

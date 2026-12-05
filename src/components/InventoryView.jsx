@@ -34,13 +34,18 @@ export default function InventoryView({
   const [ownerBranchPicked, setOwnerBranchPicked] = useState(() => !isOwner || Boolean(branchFilter && branchFilter !== 'all'))
   const [invCatOpen, setInvCatOpen] = useState(false)
   const [invCategory, setInvCategory] = useState(() => {
+    if (role.allowedCategories?.length) return role.allowedCategories.includes('Food') ? 'Food' : role.allowedCategories[0]
     if (role.id === 'bartender') return 'Drinks'
     if (role.id === 'chef' || role.id === 'butchery') return 'Food'
     return 'Tableware & Glassware'
   })
 
   useEffect(() => {
-    if (role.id === 'bartender') setInvCategory('Drinks')
+    if (role.allowedCategories?.length) {
+      const defCat = role.allowedCategories.includes('Food') ? 'Food' : role.allowedCategories[0]
+      setInvCategory(defCat)
+      if (defCat === 'Food') setInvFoodSub('Meat & Seafood')
+    } else if (role.id === 'bartender') setInvCategory('Drinks')
     else if (role.id === 'chef' || role.id === 'butchery') {
       setInvCategory('Food')
       setInvFoodSub('Meat & Seafood')
@@ -48,7 +53,7 @@ export default function InventoryView({
     setInvCatOpen(false)
     setInvSearch('')
     setOnlyNeedsNaming(false)
-  }, [role.id])
+  }, [role.id, role.allowedCategories])
   const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
   const [invDrinkSub, setInvDrinkSub] = useState('Beverages')
   const [invSearch, setInvSearch] = useState('')
@@ -102,6 +107,7 @@ export default function InventoryView({
     { id: 'Food', label: isAr ? 'مواد غذائية (بوستر)' : 'Food (Kitchen & Poster)', icon: '🥬' },
   ]
   const invCategories = allInvCategories.filter((cat) => {
+    if (role.allowedCategories?.length) return role.allowedCategories.includes(cat.id)
     if (role.id === 'bartender') return cat.id === 'Drinks'
     if (role.id === 'chef' || role.id === 'butchery') return cat.id === 'Food'
     // Restaurant Manager, Mohamed Noman, and Owner see all categories (Inventory + Food + Bar/Drinks)
@@ -177,6 +183,9 @@ export default function InventoryView({
   const allCombinedItems = [...customBranchItems, ...nonFoodCatalog, ...curatedFoodDrinks, ...posterBranchItems]
     .filter((c) => !c.onlyBranches || c.onlyBranches.includes(activeBranch))
     .filter((c) => {
+      if (role.allowedCategories?.length) {
+        return role.allowedCategories.includes(c.category) || role.allowedCategories.includes(c.subType)
+      }
       if (role.id === 'bartender') return c.category === 'Drinks' || c.subType === 'Drinks'
       if (role.id === 'chef') return c.category === 'Food'
       return true

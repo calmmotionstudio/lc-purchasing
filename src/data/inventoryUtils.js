@@ -378,8 +378,19 @@ export function isItemPendingName(item, override) {
   return Boolean(item?.needsNaming) || /^(unnamed|boho item #)/i.test((item?.name || '').trim())
 }
 
-export function isCategoryAllowedForRole(category, roleId) {
+export function isCategoryAllowedForRole(category, roleOrId) {
   const c = (category || '').toLowerCase()
+  const allowedCats = typeof roleOrId === 'object' ? roleOrId?.allowedCategories : null
+  const roleId = typeof roleOrId === 'string' ? roleOrId : roleOrId?.id
+  if (Array.isArray(allowedCats) && allowedCats.length > 0) {
+    const foodSet = ['food', 'meat & seafood', 'produce (veg & fruit)', 'dairy & eggs', 'dry, sauces & bakery']
+    const drinkSet = ['drinks', 'beverages', 'alcohol', 'coffee & tea', 'syrups & juices', 'bar']
+    return (
+      (allowedCats.includes('Food') && foodSet.includes(c)) ||
+      (allowedCats.includes('Drinks') && drinkSet.includes(c)) ||
+      allowedCats.some((a) => a.toLowerCase() === c)
+    )
+  }
   if (roleId === 'bartender') {
     return ['drinks', 'beverages', 'alcohol', 'coffee & tea', 'syrups & juices', 'bar'].includes(c)
   }

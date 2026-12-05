@@ -29,12 +29,12 @@ export function MyRequestsView({
     .map((p) => ({
       ...p,
       lines: (p.lines || []).filter(
-        (l) => isCategoryAllowedForRole(l.category, role.id) && (!isBuyerRole || l.stage !== 'PO Sent (WhatsApp)')
+        (l) => isCategoryAllowedForRole(l.category, role) && (!isBuyerRole || l.stage !== 'PO Sent (WhatsApp)')
       ),
     }))
     .filter((p) => p.lines.length > 0)
   const branchPOs = state.pos.filter(
-    (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role.id)
+    (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role)
   )
   const [reportModalPr, setReportModalPr] = useState(null)
   const [reportNote, setReportNote] = useState('')

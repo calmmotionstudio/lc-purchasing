@@ -160,6 +160,7 @@ export default function App() {
   const [pinVerified, setPinVerified] = useState(false)
   const [verifiedBranchIds, setVerifiedBranchIds] = useState(null)
   const [verifiedActorName, setVerifiedActorName] = useState(null)
+  const [verifiedCategories, setVerifiedCategories] = useState(null)
   const [pinInput, setPinInput] = useState('')
   const [pinError, setPinError] = useState('')
 
@@ -193,8 +194,12 @@ export default function App() {
       : authSession?.roleId || 'owner'
   const baseRole = ROLES.find((r) => r.id === effectiveRoleId) || ROLES[0]
   const role =
-    authSession?.actorName && !authSession?.inspectedRoleId
-      ? { ...baseRole, actorName: authSession.actorName }
+    !authSession?.inspectedRoleId && (authSession?.actorName || authSession?.allowedCategories)
+      ? {
+          ...baseRole,
+          ...(authSession.actorName ? { actorName: authSession.actorName } : {}),
+          ...(authSession.allowedCategories ? { allowedCategories: authSession.allowedCategories } : {}),
+        }
       : baseRole
   const isOwnerSession = authSession?.roleId === 'owner'
   const t = LABELS[lang]
@@ -431,6 +436,7 @@ export default function App() {
       branchId: chosenBranchId,
       allowedBranches,
       actorName: verifiedActorName || targetRole.actorName,
+      allowedCategories: verifiedCategories || null,
     }
     setAuthSession(session)
     setBranchFilter(chosenBranchId)
@@ -438,6 +444,7 @@ export default function App() {
     setPinVerified(false)
     setVerifiedBranchIds(null)
     setVerifiedActorName(null)
+    setVerifiedCategories(null)
     setPinInput('')
     setPinError('')
     setNavHistory([])
@@ -456,6 +463,7 @@ export default function App() {
     setPinInput('')
     setVerifiedBranchIds(null)
     setVerifiedActorName(null)
+    setVerifiedCategories(null)
     setPendingRoleId(r.id)
     // Owner has no PIN -> proceeds straight to Restaurant Picker screen; others verify PIN first
     setPinVerified(!r.pin)
@@ -475,6 +483,7 @@ export default function App() {
       setPinError('')
       setVerifiedBranchIds(match.branches)
       setVerifiedActorName(match.actorName || null)
+      setVerifiedCategories(match.categories || null)
       setPinVerified(true)
       return
     }
@@ -485,6 +494,7 @@ export default function App() {
     setPinError('')
     setVerifiedBranchIds(null)
     setVerifiedActorName(null)
+    setVerifiedCategories(null)
     setPinVerified(true)
   }
 

@@ -285,6 +285,7 @@ export default function App() {
 
     const syncFromServer = async (isInitial = false) => {
       if (!isInitial && saveTimerRef.current) return
+      const shouldHydrate = isInitial || !hydratedFromServerRef.current
       try {
         const res = await fetch(`${API_BASE}/api/state`, { cache: 'no-store' })
         if (!res.ok) return
@@ -292,7 +293,7 @@ export default function App() {
         if (!active || !data?.ok) return
         if (data.state && typeof data.state === 'object') {
           const remoteVer = Number(data.version || 0)
-          if (isInitial || remoteVer > serverVersionRef.current) {
+          if (shouldHydrate || remoteVer > serverVersionRef.current) {
             serverVersionRef.current = remoteVer
             skipNextPushRef.current = true
             setState((prev) => ({
@@ -300,24 +301,22 @@ export default function App() {
               posterSnapshot: prev.posterSnapshot || latestPosterRef.current,
             }))
           }
-        } else if (isInitial) {
+          if (active) hydratedFromServerRef.current = true
+        } else if (shouldHydrate) {
           const { posterSnapshot: _ps, ...rest } = state
           const initRes = await fetch(`${API_BASE}/api/state`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ state: rest }),
+            body: JSON.stringify({ baseVersion: 0, state: rest }),
           })
           if (initRes.ok) {
             const initData = await initRes.json()
             if (initData?.version) serverVersionRef.current = initData.version
+            if (active) hydratedFromServerRef.current = true
           }
         }
       } catch (e) {
-        // Fallback silently to localStorage when offline
-      } finally {
-        if (isInitial && active) {
-          hydratedFromServerRef.current = true
-        }
+        // Fallback silently to localStorage when offline; retry hydration on next poll
       }
     }
 
@@ -424,7 +423,7 @@ export default function App() {
         const res = await fetch(`${API_BASE}/api/state`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ state: rest }),
+          body: JSON.stringify({ baseVersion: serverVersionRef.current, state: rest }),
         })
         if (res.ok) {
           const data = await res.json()
@@ -827,8 +826,10 @@ export default function App() {
     notify(`Count saved for ${item.name} (Poster stock unchanged)`)
   }
 
+  const shortUid = () => Math.random().toString(36).slice(2, 5).toUpperCase()
+
   const handleSubmitPR = ({ branchId, neededBy, priority, reason, lines }) => {
-    const prId = `PR-${1043 + state.prs.length}`
+    const prId = `PR-${1043 + state.prs.length}-${shortUid()}`
     const newPR = {
       id: prId,
       branchId,
@@ -1041,7 +1042,7 @@ export default function App() {
   }
 
   const handleCreatePO = (line) => {
-    const poId = `PO-${2062 + state.pos.length}`
+    const poId = `PO-${2062 + state.pos.length}-${shortUid()}`
     const newPo = {
       id: poId,
       prId: line.prId,
@@ -1088,11 +1089,12 @@ export default function App() {
     const basePoNum = 2062 + state.pos.length
     const resolvedSupplier = supplier || selectedLines[0]?.selectedSupplier || 'Approved Supplier'
     const resolvedDate = expectedDate || selectedLines[0]?.neededBy || '2026-11-22'
+    const batchUid = shortUid()
     const createdPOs = selectedLines.map((line, i) => {
       const resolvedPrice = Number(line.proposedPrice ?? line.lastPaid ?? 0)
       const parentPr = state.prs.find((p) => p.id === line.prId)
       return {
-        id: `PO-${basePoNum + i}`,
+        id: `PO-${basePoNum + i}-${batchUid}`,
         prId: line.prId,
         branchId: line.branchId,
         requestedBy: line.requestedBy || parentPr?.requestedBy || 'Restaurant Staff',
@@ -1299,7 +1301,7 @@ export default function App() {
       const nextDiscrepancies = flaggedIssue
         ? [
             {
-              id: `ISS-${402 + prev.discrepancies.length}`,
+              id: `ISS-${402 + prev.discrepancies.length}-${shortUid()}`,
               branchId: targetPo.branchId,
               type: issueLabel,
               refDoc: poId,

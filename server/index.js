@@ -96,6 +96,138 @@ app.get('/api/state', (_req, res) => {
   })
 })
 
+const STAGE_RANK = {
+  'Need review': 1,
+  'Returned for clarification': 1,
+  'Need approved': 2,
+  'Price review': 3,
+  'Price approved': 4,
+  'PO Created': 5,
+  'PO Sent (WhatsApp)': 6,
+}
+
+const PO_STATUS_RANK = {
+  'Not sent': 1,
+  Sent: 2,
+  'Part received': 3,
+  'On hold (Tech)': 3,
+  'Claim Sent to Mohamed Noman': 4,
+  Received: 5,
+}
+
+function mergeArrayById(prevArr = [], nextArr = [], mergeSame) {
+  const prevList = Array.isArray(prevArr) ? prevArr : []
+  const nextList = Array.isArray(nextArr) ? nextArr : []
+  const prevMap = new Map()
+  for (const item of prevList) {
+    if (item && item.id) prevMap.set(item.id, item)
+  }
+  const merged = []
+  const seen = new Set()
+  for (const item of nextList) {
+    if (!item || !item.id) continue
+    seen.add(item.id)
+    const oldItem = prevMap.get(item.id)
+    merged.push(oldItem && mergeSame ? mergeSame(oldItem, item) : item)
+  }
+  for (const item of prevList) {
+    if (item && item.id && !seen.has(item.id)) {
+      merged.push(item)
+    }
+  }
+  return merged
+}
+
+function mergePR(oldPr, newPr) {
+  const oldLines = Array.isArray(oldPr.lines) ? oldPr.lines : []
+  const newLines = Array.isArray(newPr.lines) ? newPr.lines : []
+  const oldMap = new Map(oldLines.map((l) => [l.lineId, l]))
+  const mergedLines = []
+  const seen = new Set()
+  for (const nl of newLines) {
+    seen.add(nl.lineId)
+    const ol = oldMap.get(nl.lineId)
+    if (!ol) {
+      mergedLines.push(nl)
+      continue
+    }
+    const oRank = STAGE_RANK[ol.stage] || 0
+    const nRank = STAGE_RANK[nl.stage] || 0
+    const oRev = Number(ol.revision || 1)
+    const nRev = Number(nl.revision || 1)
+    if (oRank > nRank || (oRank === nRank && oRev > nRev)) {
+      mergedLines.push(ol)
+    } else {
+      mergedLines.push(nl)
+    }
+  }
+  for (const ol of oldLines) {
+    if (!seen.has(ol.lineId)) mergedLines.push(ol)
+  }
+  return { ...oldPr, ...newPr, lines: mergedLines }
+}
+
+function mergePO(oldPo, newPo) {
+  const oRank = PO_STATUS_RANK[oldPo.status] || 0
+  const nRank = PO_STATUS_RANK[newPo.status] || 0
+  const oRecv = Number(oldPo.receivedQty || 0)
+  const nRecv = Number(newPo.receivedQty || 0)
+  const oRev = Number(oldPo.revision || 1)
+  const nRev = Number(newPo.revision || 1)
+  if (oRank > nRank || (oRank === nRank && (oRecv > nRecv || oRev > nRev))) {
+    return oldPo
+  }
+  return newPo
+}
+
+function mergeAuditLog(prevLog = [], nextLog = []) {
+  const seen = new Set()
+  const out = []
+  for (const entry of [...(Array.isArray(nextLog) ? nextLog : []), ...(Array.isArray(prevLog) ? prevLog : [])]) {
+    if (!entry) continue
+    const key = entry.id || `${entry.time || ''}|${entry.branchId || ''}|${entry.action || ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(entry)
+    if (out.length >= 400) break
+  }
+  return out
+}
+
+function mergeInventoryRecords(prevRecs = {}, nextRecs = {}) {
+  const branches = new Set([...Object.keys(prevRecs || {}), ...Object.keys(nextRecs || {})])
+  const out = {}
+  for (const b of branches) {
+    out[b] = { ...(prevRecs?.[b] || {}), ...(nextRecs?.[b] || {}) }
+  }
+  return out
+}
+
+function mergeConcurrentState(prev, incoming) {
+  if (!prev || typeof prev !== 'object') return incoming
+  return {
+    ...prev,
+    ...incoming,
+    prs: mergeArrayById(prev.prs, incoming.prs, mergePR),
+    pos: mergeArrayById(prev.pos, incoming.pos, mergePO),
+    discrepancies: mergeArrayById(prev.discrepancies, incoming.discrepancies, (a, b) =>
+      a.status === 'Closed' && b.status !== 'Closed' ? a : b
+    ),
+    stockChecks: mergeArrayById(prev.stockChecks, incoming.stockChecks),
+    transfers: mergeArrayById(prev.transfers, incoming.transfers),
+    nonFoodRegister: mergeArrayById(prev.nonFoodRegister, incoming.nonFoodRegister),
+    breakageLog: mergeArrayById(prev.breakageLog, incoming.breakageLog),
+    customItems: mergeArrayById(prev.customItems, incoming.customItems),
+    receivingReports: mergeArrayById(prev.receivingReports, incoming.receivingReports),
+    dailyRequests: mergeArrayById(prev.dailyRequests, incoming.dailyRequests),
+    periodicRequests: mergeArrayById(prev.periodicRequests, incoming.periodicRequests),
+    auditLog: mergeAuditLog(prev.auditLog, incoming.auditLog),
+    itemOverrides: { ...(prev.itemOverrides || {}), ...(incoming.itemOverrides || {}) },
+    nearbyPrices: { ...(prev.nearbyPrices || {}), ...(incoming.nearbyPrices || {}) },
+    inventoryRecords: mergeInventoryRecords(prev.inventoryRecords, incoming.inventoryRecords),
+  }
+}
+
 app.put('/api/state', (req, res) => {
   const incoming = req.body?.state
   if (!incoming || typeof incoming !== 'object') {
@@ -104,11 +236,14 @@ app.put('/api/state', (req, res) => {
 
   // Never store posterSnapshot on server to keep payload light
   const { posterSnapshot: _ignored, ...cleanState } = incoming
+  const baseVersion = Number(req.body?.baseVersion)
+  const needsMerge = Boolean(store.state) && (!Number.isFinite(baseVersion) || baseVersion < store.version)
+  const finalState = needsMerge ? mergeConcurrentState(store.state, cleanState) : cleanState
 
   const nextStore = {
     version: store.version + 1,
     updatedAt: new Date().toISOString(),
-    state: cleanState,
+    state: finalState,
   }
 
   try {
@@ -118,6 +253,7 @@ app.put('/api/state', (req, res) => {
       ok: true,
       version: store.version,
       updatedAt: store.updatedAt,
+      state: store.state,
     })
   } catch (err) {
     console.error('Failed to persist state:', err)

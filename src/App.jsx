@@ -1607,7 +1607,16 @@ export default function App() {
   if (!authSession) {
     const selectedPendingRole = ROLES.find((r) => r.id === pendingRoleId)
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: '20px 16px' }}>
+      <div
+        style={{
+          minHeight: '100vh',
+          background: 'var(--bg)',
+          paddingTop: 'max(16px, env(safe-area-inset-top))',
+          paddingRight: '14px',
+          paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
+          paddingLeft: '14px',
+        }}
+      >
         <div className="auth-screen">
           <div
             style={{

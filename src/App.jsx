@@ -2043,7 +2043,7 @@ export default function App() {
         </header>
 
         <main className="page-body">
-          {navHistory.length > 0 && (
+          {navHistory.length > 0 && !role.navTabs.includes(activeTab) && (
             <div style={{ marginBottom: 14 }}>
               <button className="btn btn-outline" style={{ minHeight: 36, fontSize: 13 }} onClick={handleBack}>
                 ← {lang === 'ar' ? 'رجوع للشاشة اللي فاتت' : 'Back to previous screen'}

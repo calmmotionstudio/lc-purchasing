@@ -336,11 +336,11 @@ export default function InventoryView({
           <p className="page-subtitle">
             {canLogBreakage
               ? isAr
-                ? 'تابع الرصيد الأصلي والتالف والمكسور والمتاح حالياً مع تاريخ الإضافة.'
-                : 'Track Initial stock, Period Breakage/Spoilage/Loss, Available Now, and exact Added Date.'
+                ? `مخزون ${branchTitle} · الرصيد الأصلي والتالف والمكسور والمتاح حالياً وتاريخ الإضافة.`
+                : `${branchTitle} · Track Initial stock, Period Breakage/Spoilage/Loss, Available Now, and Added Date.`
               : isAr
-              ? `استعرض مخزون المطاعم الأربعة · الرصيد الأصلي والتالف والمتاح وتاريخ الإضافة (إضافات القاهرة: ${CAIRO_ADDED_DATE}).`
-              : `Inspect restaurant stock across all 4 locations · Initial vs Lost vs Available + Added Dates (Cairo additions: ${CAIRO_ADDED_DATE}).`}
+              ? `مخزون ${branchTitle} · الرصيد الأصلي والتالف والمتاح حالياً وتاريخ الإضافة.`
+              : `${branchTitle} · Initial vs Lost vs Available stock and Added Dates.`}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -415,9 +415,6 @@ export default function InventoryView({
                       : `📍 ${b.city} · ${bNonFoodCount} equipment/supplies + ${bPosterCount} food/bar`}
                   </div>
                   <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {b.id === 'cairo' && (
-                      <span className="pill pill-green" style={{ fontSize: 11 }}>📅 Added: {CAIRO_ADDED_DATE}</span>
-                    )}
                     {bLost > 0 && (
                       <span className="pill pill-amber" style={{ fontSize: 11 }}>⚠️ Period Lost: −{bLost}</span>
                     )}

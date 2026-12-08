@@ -966,13 +966,25 @@ tr.selected td {
   }
 }
 
+.sidebar-backdrop {
+  display: none;
+}
+
 @media (max-width: 768px) {
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(11, 24, 17, 0.42);
+    z-index: 48;
+  }
   .sidebar {
     position: fixed;
     left: -260px;
     transition: left 0.2s ease;
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
+    z-index: 50;
   }
   [dir='rtl'] .sidebar {
     left: auto;

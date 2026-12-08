@@ -362,7 +362,7 @@ export default function InventoryView({
               {isAr ? 'قائمة الهالك / الكسر اليومية (صورة أو نص)' : 'Daily Loss List (Photo / Text)'}
             </button>
           )}
-          {canEditInitial && !needsBranchPick && (
+          {role.id === 'manager' && !needsBranchPick && (
             <button
               type="button"
               className="btn btn-primary"
@@ -687,7 +687,7 @@ export default function InventoryView({
                             <Edit3 size={13} />{' '}
                             {item.pendingName
                               ? isAr ? 'تسمية' : 'Set Name'
-                              : isAr ? 'تعديل' : 'Edit'}
+                              : isAr ? 'تعديل الاسم' : 'Edit / Rename'}
                           </button>
                         )}
                       </div>

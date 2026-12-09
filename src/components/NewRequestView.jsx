@@ -34,6 +34,12 @@ function getPosterEmoji(cat, foodSub, posterId, name) {
   return getSmartItemEmoji(cat, foodSub, name)
 }
 
+function datePlusDays(days) {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
 function createEmptyRow() {
   return {
     rowKey: `ROW-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -48,6 +54,7 @@ function createEmptyRow() {
     unitPrice: '',
     qty: '',
     priority: 'Normal',
+    urgentDate: '',
     note: '',
     defaultSupplier: 'Approved Supplier',
   }
@@ -73,7 +80,6 @@ export default function NewRequestView({
 
   const [rows, setRows] = useState(() => [createEmptyRow()])
   const [openComboIdx, setOpenComboIdx] = useState(null)
-  const [neededBy, setNeededBy] = useState('2026-11-21')
   const [priority, setPriority] = useState('Normal')
   const [reason, setReason] = useState('Daily replenishment')
   const [zoomPhoto, setZoomPhoto] = useState(null)
@@ -252,7 +258,7 @@ export default function NewRequestView({
 
   const parseOrderListTextToRows = (rawText) => {
     const lines = String(rawText || '')
-      .split(/\r?\n|[;،]+/)
+      .split(/\r?\n|[;،]+|,(?!\d)/)
       .map((l) => l.trim())
       .filter(Boolean)
     return lines.map((rawLine, idx) => {
@@ -376,6 +382,7 @@ export default function NewRequestView({
         lastPaid: resolvedPrice,
         ceiling: matched?.ceiling || resolvedPrice,
         priority: r.priority || 'Normal',
+        urgentDate: r.priority === 'Urgent' ? (r.urgentDate || datePlusDays(1)) : '',
         note: (r.note || '').trim(),
         defaultSupplier: r.defaultSupplier || matched?.defaultSupplier || 'Approved Supplier',
       }
@@ -385,11 +392,16 @@ export default function NewRequestView({
 
   const handleSubmitOrder = () => {
     if (validOrderLines.length === 0) return
-    const hasUrgent = validOrderLines.some((l) => l.priority === 'Urgent')
+    const urgentDates = validOrderLines
+      .filter((l) => l.priority === 'Urgent')
+      .map((l) => l.urgentDate || datePlusDays(1))
+      .sort()
+    const hasUrgent = urgentDates.length > 0
+    const resolvedNeededBy = hasUrgent ? urgentDates[0] : datePlusDays(2)
     const combinedNotes = validOrderLines.map((l) => (l.note ? `${l.name}: ${l.note}` : '')).filter(Boolean).join(' · ')
     onSubmitPR({
       branchId: activeBranch,
-      neededBy,
+      neededBy: resolvedNeededBy,
       priority: hasUrgent ? 'Urgent' : 'Normal',
       reason: combinedNotes || reason || 'Daily replenishment',
       lines: validOrderLines,
@@ -423,16 +435,6 @@ export default function NewRequestView({
           </p>
         </div>
         <div className="order-header-controls">
-          <div className="order-date-pill">
-            <Calendar size={15} style={{ flexShrink: 0, color: 'var(--primary)' }} />
-            <span style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{t.neededBy}:</span>
-            <input
-              type="date"
-              value={neededBy}
-              onChange={(e) => setNeededBy(e.target.value)}
-              style={{ border: 'none', outline: 'none', fontWeight: 700, background: 'transparent', fontSize: 13, minWidth: 118, width: 'auto' }}
-            />
-          </div>
           <button
             type="button"
             className="btn btn-outline order-smart-btn"
@@ -816,13 +818,47 @@ export default function NewRequestView({
                     fontWeight: row.priority === 'Urgent' ? 700 : 500,
                   }}
                   value={row.priority || 'Normal'}
-                  onChange={(e) =>
-                    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, priority: e.target.value } : r)))
-                  }
+                  onChange={(e) => {
+                    const nextPriority = e.target.value
+                    setRows((prev) =>
+                      prev.map((r, i) =>
+                        i === idx
+                          ? {
+                              ...r,
+                              priority: nextPriority,
+                              urgentDate: nextPriority === 'Urgent' ? r.urgentDate || datePlusDays(1) : '',
+                            }
+                          : r
+                      )
+                    )
+                  }}
                 >
                   <option value="Normal">{lang === 'ar' ? 'عادي' : 'Normal'}</option>
                   <option value="Urgent">{lang === 'ar' ? 'عاجل' : 'Urgent'}</option>
                 </select>
+                {row.priority === 'Urgent' && (
+                  <input
+                    type="date"
+                    className="input"
+                    aria-label="Urgent needed date"
+                    value={row.urgentDate || datePlusDays(1)}
+                    min={datePlusDays(0)}
+                    onChange={(e) =>
+                      setRows((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, urgentDate: e.target.value } : r))
+                      )
+                    }
+                    style={{
+                      width: 132,
+                      height: 28,
+                      fontSize: 12,
+                      padding: '0 6px',
+                      borderColor: '#fca5a5',
+                      color: '#b91c1c',
+                      fontWeight: 600,
+                    }}
+                  />
+                )}
                 <input
                   className="input"
                   aria-label="Item note"
@@ -1319,8 +1355,8 @@ export default function NewRequestView({
             </div>
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
               {lang === 'ar'
-                ? 'الصق قائمة اليوم (بالعربية أو الإنجليزية) أو أرفق صورة القائمة المكتوبة — سيتم تحويل كل سطر تلقائياً إلى بطاقة طلب منفصلة.'
-                : 'Paste your accumulated daily list (in Arabic or English) and/or attach a photo of your handwritten list — each line becomes an individual order card.'}
+                ? 'الصق قائمة اليوم (بالعربية أو الإنجليزية، في سطور منفصلة أو مفصولة بفاصلة) أو أرفق صورة القائمة المكتوبة — سيتم تحويل كل صنف تلقائياً إلى بطاقة طلب منفصلة.'
+                : 'Paste your accumulated daily list (in Arabic or English, one per line or comma-separated) and/or attach a photo of your handwritten list — each item becomes an individual order card.'}
             </p>
 
             <div className="card" style={{ marginBottom: 12, padding: 12, background: 'var(--bg-subtle)' }}>
@@ -1366,8 +1402,8 @@ export default function NewRequestView({
             <div style={{ marginBottom: 12 }}>
               <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
                 {lang === 'ar'
-                  ? '٢. اكتب أو الصق أصناف اليوم (صنف في كل سطر):'
-                  : '2. Write or paste your daily items (one per line):'}
+                  ? '٢. اكتب أو الصق أصناف اليوم (في سطور أو مفصولة بفاصلة):'
+                  : '2. Write or paste your daily items (one per line or comma-separated):'}
               </label>
               <textarea
                 className="textarea"

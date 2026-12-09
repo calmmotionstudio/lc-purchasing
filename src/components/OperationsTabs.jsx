@@ -761,7 +761,10 @@ export function MyRequestsView({
                           ) : l.needApproved ? (
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                               <span className="pill pill-green" style={{ fontSize: 12 }}>
-                                <CheckCircle2 size={13} /> {lang === 'ar' ? 'تمت الموافقة' : 'Approved'}
+                                <CheckCircle2 size={13} />{' '}
+                                {role.id === 'owner'
+                                  ? lang === 'ar' ? 'تمت موافقة نعمان' : 'Approved by Noman'
+                                  : lang === 'ar' ? 'تمت الموافقة' : 'Approved'}
                               </span>
                               {role.canApproveNeed && onRejectNeed && (
                                 <button
@@ -777,7 +780,7 @@ export function MyRequestsView({
                                 </button>
                               )}
                             </div>
-                          ) : role.canApprovePrice && !l.priceApproved && l.needApproved ? (
+                          ) : role.canApprovePrice && !l.priceApproved && (l.stage === 'Price review' || l.escalatedToOwner) ? (
                             <button
                               className="btn btn-outline"
                               style={{ minHeight: 32, fontSize: 12 }}
@@ -787,7 +790,9 @@ export function MyRequestsView({
                             </button>
                           ) : (
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {lang === 'ar' ? 'بانتظار الموافقة' : 'Awaiting approval'}
+                              {role.id === 'owner'
+                                ? lang === 'ar' ? 'بانتظار محمد نعمان' : 'Pending Mohamed Noman'
+                                : lang === 'ar' ? 'بانتظار الموافقة' : 'Awaiting approval'}
                             </span>
                           )}
                         </td>

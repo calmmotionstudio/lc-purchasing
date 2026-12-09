@@ -22,9 +22,11 @@ export default function PriceReviewView({
       pr.lines.map((l) => ({ ...l, prId: pr.id, branchId: pr.branchId, createdAt: pr.createdAt }))
     )
 
-  const reviewable = allLines.filter((l) => !l.priceApproved && l.needApproved)
-  const [selectedId, setSelectedId] = useState(focusedLineId || reviewable[0]?.lineId || allLines[0]?.lineId)
-  const line = allLines.find((l) => l.lineId === selectedId) || reviewable[0] || allLines[0]
+  const reviewable = allLines.filter(
+    (l) => !l.priceApproved && (l.stage === 'Price review' || l.escalatedToOwner || (l.needApproved && l.quotes?.length > 1))
+  )
+  const [selectedId, setSelectedId] = useState(focusedLineId || reviewable[0]?.lineId)
+  const line = reviewable.find((l) => l.lineId === selectedId) || reviewable[0] || (focusedLineId ? allLines.find((l) => l.lineId === focusedLineId) : null)
 
   const [chosenQuoteIdx, setChosenQuoteIdx] = useState(0)
   const [reason, setReason] = useState('')
@@ -47,7 +49,11 @@ export default function PriceReviewView({
       <div className="card">
         <div className="notice notice-green">
           <CheckCircle2 size={18} />
-          <span>{lang === 'ar' ? `لا توجد أسعار للمراجعة في ${branchTitle}` : `No prices waiting for review in ${branchTitle}.`}</span>
+          <span>
+            {lang === 'ar'
+              ? `لا توجد أسعار مرسلة من محمد نعمان للمراجعة في ${branchTitle}`
+              : `No prices sent by Mohamed Noman for review in ${branchTitle}.`}
+          </span>
         </div>
       </div>
     )
@@ -64,7 +70,7 @@ export default function PriceReviewView({
   const baseForPct = line.ceiling || line.lastPaid || activeQuote.price || 1
   const driftPct = Math.round((driftEgpPerUnit / baseForPct) * 100)
   const needsJustification = activeQuote.price > lowestPrice || activeQuote.price > (line.ceiling || activeQuote.price)
-  const canAct = role.canApprovePrice && !line.priceApproved
+  const canAct = role.canApprovePrice && !line.priceApproved && (line.needApproved || line.stage === 'Price review' || line.escalatedToOwner)
 
   return (
     <div>

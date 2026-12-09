@@ -9,7 +9,7 @@ export const ROLES = [
     pin: '8492',
     canViewPrices: true,
     canApproveBudget: true,
-    canApproveNeed: true,
+    canApproveNeed: false,
     canApprovePrice: true,
     canRequestReport: true,
     defaultTab: 'overview',

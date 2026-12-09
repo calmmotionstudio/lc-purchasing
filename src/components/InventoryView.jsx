@@ -168,9 +168,10 @@ export default function InventoryView({
       return (item.category === 'Non-food' && item.subType === 'Consumables') || item.category === 'Cleaning' || (item.isPoster && item.category === 'Consumables') || item.subType === 'Consumables'
     }
     if (catId === 'Drinks') {
-      const isDrink = item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks') || item.subType === 'Drinks'
+      const isBarMilk = role.id === 'bartender' && item.category === 'Food' && /\b(milk|lamar)\b/i.test(item.name)
+      const isDrink = item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks') || item.subType === 'Drinks' || isBarMilk
       if (!isDrink) return false
-      if (invDrinkSub === 'All') return true
+      if (invDrinkSub === 'All' || isBarMilk) return true
       return (item.foodSub || item.subType || 'Beverages') === invDrinkSub
     }
     if (catId === 'Food') {
@@ -186,7 +187,9 @@ export default function InventoryView({
       if (role.allowedCategories?.length) {
         return role.allowedCategories.includes(c.category) || role.allowedCategories.includes(c.subType)
       }
-      if (role.id === 'bartender') return c.category === 'Drinks' || c.subType === 'Drinks'
+      if (role.id === 'bartender') {
+        return c.category === 'Drinks' || c.subType === 'Drinks' || (c.category === 'Food' && /\b(milk|lamar)\b/i.test(c.name))
+      }
       if (role.id === 'chef') return c.category === 'Food'
       return true
     })

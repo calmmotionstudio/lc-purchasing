@@ -234,7 +234,11 @@ export default function NewRequestView({
 
     const catOrder = { 'Packaging & Cleaning': 0, 'Non-Food Supplies': 1, Drinks: 2, Food: 3 }
     return [...customMapped, ...nonFoodSupplies, ...posterMapped]
-      .filter((it) => allowedCategories.includes(it.category))
+      .filter((it) => {
+        if (allowedCategories.includes(it.category)) return true
+        if (role.id === 'bartender' && it.category === 'Food' && /\b(milk|lamar)\b/i.test(it.name)) return true
+        return false
+      })
       .sort((a, b) => (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9))
   }, [posterBranchData, activeBranch, allowedCategories, state.itemOverrides, state.customItems, state.inventoryRecords])
 
@@ -632,7 +636,41 @@ export default function NewRequestView({
                         +
                       </button>
                     </div>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{row.unit}</span>
+                    <select
+                      value={row.unit || 'pcs'}
+                      onChange={(e) =>
+                        setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, unit: e.target.value } : r)))
+                      }
+                      style={{
+                        border: '1px solid #cfd9cb',
+                        borderRadius: 8,
+                        background: '#f7faf7',
+                        color: 'var(--text-main)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: '6px 8px',
+                        minHeight: 36,
+                        cursor: 'pointer',
+                      }}
+                      title={lang === 'ar' ? 'اختر وحدة الطلب' : 'Choose order unit'}
+                    >
+                      {Array.from(
+                        new Set([
+                          row.unit || 'pcs',
+                          'pcs',
+                          'case (24 pcs)',
+                          'carton',
+                          'box',
+                          'pack',
+                          'kg',
+                          'L',
+                        ])
+                      ).map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>

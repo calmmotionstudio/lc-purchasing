@@ -13,6 +13,7 @@ import {
   ArrowUp,
   FileText,
   Camera,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
@@ -40,6 +41,33 @@ function datePlusDays(days) {
   return d.toISOString().slice(0, 10)
 }
 
+function getStockDisplay(row, lang) {
+  if (row.inStock === null || row.inStock === undefined) {
+    return { main: '—', sub: '' }
+  }
+  const raw = Number(row.inStock)
+  const baseUnit = String(row.baseUnit || 'pcs').toLowerCase()
+  const isSinglePieceBase =
+    !baseUnit || ['pcs', 'pc', 'piece', 'pieces', 'bottle', 'btl', 'can'].includes(baseUnit)
+  const unit = row.unit || 'pcs'
+
+  if (unit === 'box (12 pcs)' || unit === 'box') {
+    const boxes = isSinglePieceBase ? Number((raw / 12).toFixed(2)) : raw
+    return {
+      main: lang === 'ar' ? `${boxes} صندوق` : `${boxes} box`,
+      sub: lang === 'ar' ? '(1 صندوق = 12 قطعة)' : '(1 box = 12 pcs)',
+    }
+  }
+  if (unit === 'case (24 pcs)') {
+    const cases = isSinglePieceBase ? Number((raw / 24).toFixed(2)) : raw
+    return {
+      main: lang === 'ar' ? `${cases} كرتونة` : `${cases} case`,
+      sub: lang === 'ar' ? '(1 كرتونة = 24 قطعة)' : '(1 case = 24 pcs)',
+    }
+  }
+  return { main: `${raw} ${unit}`, sub: '' }
+}
+
 function createEmptyRow() {
   return {
     rowKey: `ROW-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -47,6 +75,7 @@ function createEmptyRow() {
     name: '',
     spec: '',
     category: '',
+    baseUnit: 'pcs',
     unit: 'pcs',
     emoji: '📦',
     photo: null,
@@ -325,6 +354,7 @@ export default function NewRequestView({
             name: match.name,
             spec: match.spec,
             category: match.category,
+            baseUnit: match.unit || 'pcs',
             unit: match.unit,
             emoji: match.emoji,
             photo: match.photo,
@@ -349,6 +379,7 @@ export default function NewRequestView({
               name: item.name,
               spec: item.spec,
               category: item.category,
+              baseUnit: item.unit || 'pcs',
               unit: item.unit === 'box' ? 'box (12 pcs)' : item.unit,
               emoji: item.emoji,
               photo: item.photo,
@@ -624,11 +655,11 @@ export default function NewRequestView({
                 )}
               </div>
 
-              {/* Compact Meta Strip: Photo + In Stock + Price (shown only after an item is selected) */}
+              {/* Compact Meta Strip: Photo + In Stock + Price (placeholders on desktop when empty, hidden on mobile when empty) */}
               <div className={`per-item-meta-row ${hasItem ? 'has-item' : 'is-empty'}`}>
                 {/* Column 2: Photo Thumbnail */}
                 <div className="per-meta-photo">
-                  {hasItem && (
+                  {hasItem ? (
                     row.photo ? (
                       <img
                         src={row.photo}
@@ -640,18 +671,30 @@ export default function NewRequestView({
                     ) : (
                       <div className="per-photo-placeholder">{row.emoji || '📦'}</div>
                     )
+                  ) : (
+                    <div className="per-photo-placeholder is-empty-icon" title={lang === 'ar' ? 'صورة الصنف' : 'Item photo'}>
+                      <ImageIcon size={18} />
+                    </div>
                   )}
                 </div>
 
                 {/* Column 3: In Stock */}
                 <div className="per-meta-stock">
-                  {hasItem && (
-                    <>
-                      <div className="per-cell-label">{lang === 'ar' ? 'المخزون' : 'In Stock'}</div>
-                      <span className="per-stock-badge">
-                        {row.inStock !== null ? `${row.inStock} ${row.unit}` : '—'}
-                      </span>
-                    </>
+                  {hasItem ? (
+                    (() => {
+                      const stockDisp = getStockDisplay(row, lang)
+                      return (
+                        <>
+                          <div className="per-cell-label">{lang === 'ar' ? 'المخزون' : 'In Stock'}</div>
+                          <span className="per-stock-badge">
+                            <span>{stockDisp.main}</span>
+                            {stockDisp.sub && <span className="per-stock-sub">{stockDisp.sub}</span>}
+                          </span>
+                        </>
+                      )
+                    })()
+                  ) : (
+                    <span className="per-stock-badge is-placeholder">0</span>
                   )}
                 </div>
 
@@ -678,87 +721,84 @@ export default function NewRequestView({
                 )}
               </div>
 
-              {/* Column 5: Order Qty */}
-              <div className="per-qty-cell">
-                  <div className="per-cell-label">{lang === 'ar' ? `الكمية (${row.unit})` : `Order Qty (${row.unit})`}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <div className="stepper-box" style={{ flex: '1 1 138px', minWidth: 138 }}>
-                      <button
-                        type="button"
-                        className="stepper-btn"
-                        onClick={() => {
-                          const cur = Number(row.qty || 0)
-                          const next = Math.max(0, Number((cur - 1).toFixed(2)))
-                          setRows((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, qty: next === 0 ? '' : String(next) } : r))
-                          )
-                        }}
-                      >
-                        −
-                      </button>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        step="any"
-                        className="stepper-val"
-                        placeholder="0"
-                        value={row.qty}
+              {/* Column 5: Order Qty (shown only after an item is selected) */}
+              <div className={`per-qty-cell ${hasItem ? 'has-item' : 'is-empty'}`}>
+                {hasItem ? (
+                  <>
+                    <div className="per-cell-label">{lang === 'ar' ? `الكمية (${row.unit})` : `Order Qty (${row.unit})`}</div>
+                    <div className="per-qty-controls">
+                      <div className="stepper-box per-qty-stepper">
+                        <button
+                          type="button"
+                          className="stepper-btn"
+                          onClick={() => {
+                            const cur = Number(row.qty || 0)
+                            const next = Math.max(0, Number((cur - 1).toFixed(2)))
+                            setRows((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, qty: next === 0 ? '' : String(next) } : r))
+                            )
+                          }}
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="any"
+                          className="stepper-val"
+                          placeholder="0"
+                          value={row.qty}
+                          onChange={(e) =>
+                            setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="stepper-btn plus"
+                          onClick={() => {
+                            const cur = Number(row.qty || 0)
+                            setRows((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, qty: String(Number((cur + 1).toFixed(2))) } : r))
+                            )
+                          }}
+                        >
+                          +
+                        </button>
+                      </div>
+                      <select
+                        className="per-unit-select"
+                        value={row.unit || 'pcs'}
                         onChange={(e) =>
-                          setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))
+                          setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, unit: e.target.value } : r)))
                         }
-                      />
-                      <button
-                        type="button"
-                        className="stepper-btn plus"
-                        onClick={() => {
-                          const cur = Number(row.qty || 0)
-                          setRows((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, qty: String(Number((cur + 1).toFixed(2))) } : r))
-                          )
-                        }}
+                        title={lang === 'ar' ? 'اختر وحدة الطلب' : 'Choose order unit'}
                       >
-                        +
-                      </button>
+                        {Array.from(
+                          new Set([
+                            row.unit || 'pcs',
+                            'pcs',
+                            'box (12 pcs)',
+                            'case (24 pcs)',
+                            'carton',
+                            'pack',
+                            'kg',
+                            'L',
+                          ])
+                        ).map((u) => (
+                          <option key={u} value={u}>
+                            {u === 'box' ? 'box (12 pcs)' : u}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <select
-                      value={row.unit || 'pcs'}
-                      onChange={(e) =>
-                        setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, unit: e.target.value } : r)))
-                      }
-                      style={{
-                        border: '1px solid #cfd9cb',
-                        borderRadius: 8,
-                        background: '#f7faf7',
-                        color: 'var(--text-main)',
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        padding: '6px 10px',
-                        minHeight: 38,
-                        cursor: 'pointer',
-                        flex: '0 0 auto',
-                      }}
-                      title={lang === 'ar' ? 'اختر وحدة الطلب' : 'Choose order unit'}
-                    >
-                      {Array.from(
-                        new Set([
-                          row.unit || 'pcs',
-                          'pcs',
-                          'box (12 pcs)',
-                          'case (24 pcs)',
-                          'carton',
-                          'pack',
-                          'kg',
-                          'L',
-                        ])
-                      ).map((u) => (
-                        <option key={u} value={u}>
-                          {u === 'box' ? 'box (12 pcs)' : u}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                  </>
+                ) : (
+                  <span className="per-qty-placeholder">
+                    {lang === 'ar' ? 'اختر الصنف أولاً' : 'Select item first'}
+                  </span>
+                )}
+              </div>
 
               {/* Column 6: Line Total (if canSeePrices) */}
               {canSeePrices && (

@@ -1740,7 +1740,7 @@ tr.selected td {
 
 .per-row-head {
   display: grid;
-  grid-template-columns: 32px minmax(190px, 1.8fr) 58px 104px 180px 40px;
+  grid-template-columns: 32px minmax(160px, 1.5fr) 56px minmax(134px, auto) minmax(252px, 1.1fr) 40px;
   gap: 12px;
   align-items: center;
   background: var(--sidebar-bg);
@@ -1752,12 +1752,12 @@ tr.selected td {
 }
 
 .per-row-head.with-pricing {
-  grid-template-columns: 32px minmax(180px, 1.5fr) 56px 96px 110px 180px 124px 40px;
+  grid-template-columns: 32px minmax(145px, 1.25fr) 54px minmax(128px, auto) 104px minmax(242px, 1fr) 114px 40px;
 }
 
 .per-row-grid {
   display: grid;
-  grid-template-columns: 32px minmax(190px, 1.8fr) 58px 104px 180px 40px;
+  grid-template-columns: 32px minmax(160px, 1.5fr) 56px minmax(134px, auto) minmax(252px, 1.1fr) 40px;
   gap: 12px;
   align-items: center;
   padding: 12px 14px;
@@ -1765,7 +1765,7 @@ tr.selected td {
 }
 
 .per-row-grid.with-pricing {
-  grid-template-columns: 32px minmax(180px, 1.5fr) 56px 96px 110px 180px 124px 40px;
+  grid-template-columns: 32px minmax(145px, 1.25fr) 54px minmax(128px, auto) 104px minmax(242px, 1fr) 114px 40px;
 }
 
 .order-header-controls {
@@ -1995,18 +1995,73 @@ tr.selected td {
   font-size: 20px;
 }
 
+.per-photo-placeholder.is-empty-icon {
+  color: #94a89b;
+  background: #fafcfa;
+}
+
 .per-stock-badge {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 8px;
   background: #f3f7f4;
   border: 1px solid #d4dfd7;
   font-weight: 700;
   font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
   color: var(--sidebar-bg);
   white-space: nowrap;
+}
+
+.per-stock-badge.is-placeholder {
+  color: #94a89b;
+  background: #fafcfa;
+  min-width: 44px;
+  font-weight: 600;
+}
+
+.per-stock-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #526359;
+  margin-top: 2px;
+}
+
+.per-qty-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.per-qty-stepper {
+  flex: 1 1 124px;
+  min-width: 120px;
+}
+
+.per-unit-select {
+  border: 1px solid #cfd9cb;
+  border-radius: 8px;
+  background: #f7faf7;
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 8px;
+  min-height: 38px;
+  cursor: pointer;
+  flex: 0 0 auto;
+  max-width: 124px;
+}
+
+.per-qty-placeholder {
+  display: inline-block;
+  font-size: 12.5px;
+  color: #94a89b;
+  font-weight: 500;
 }
 
 .per-price-input {
@@ -2112,8 +2167,12 @@ tr.selected td {
     border-radius: 10px;
     padding: 8px 10px;
   }
-  .per-item-meta-row.is-empty {
+  .per-item-meta-row.is-empty,
+  .per-qty-cell.is-empty {
     display: none;
+  }
+  .per-qty-controls {
+    flex-wrap: wrap;
   }
   .per-meta-photo {
     flex: 0 0 auto;

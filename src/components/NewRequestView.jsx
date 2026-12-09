@@ -284,11 +284,12 @@ export default function NewRequestView({
               name: item.name,
               spec: item.spec,
               category: item.category,
-              unit: item.unit,
+              unit: item.unit === 'box' ? 'box (12 pcs)' : item.unit,
               emoji: item.emoji,
               photo: item.photo,
               inStock: item.stock,
               unitPrice: item.lastPaid > 0 ? String(item.lastPaid) : '',
+              qty: r.qty && Number(r.qty) > 0 ? r.qty : '1',
               defaultSupplier: item.defaultSupplier,
             }
           : r
@@ -597,8 +598,8 @@ export default function NewRequestView({
 
                 <div>
                   <div className="per-cell-label">{lang === 'ar' ? `الكمية (${row.unit})` : `Order Qty (${row.unit})`}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <div className="stepper-box" style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <div className="stepper-box" style={{ flex: '1 1 138px', minWidth: 138 }}>
                       <button
                         type="button"
                         className="stepper-btn"
@@ -614,6 +615,7 @@ export default function NewRequestView({
                       </button>
                       <input
                         type="number"
+                        inputMode="decimal"
                         min="0"
                         step="any"
                         className="stepper-val"
@@ -646,11 +648,12 @@ export default function NewRequestView({
                         borderRadius: 8,
                         background: '#f7faf7',
                         color: 'var(--text-main)',
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: 700,
-                        padding: '6px 8px',
-                        minHeight: 36,
+                        padding: '6px 10px',
+                        minHeight: 38,
                         cursor: 'pointer',
+                        flex: '0 0 auto',
                       }}
                       title={lang === 'ar' ? 'اختر وحدة الطلب' : 'Choose order unit'}
                     >
@@ -658,16 +661,16 @@ export default function NewRequestView({
                         new Set([
                           row.unit || 'pcs',
                           'pcs',
+                          'box (12 pcs)',
                           'case (24 pcs)',
                           'carton',
-                          'box',
                           'pack',
                           'kg',
                           'L',
                         ])
                       ).map((u) => (
                         <option key={u} value={u}>
-                          {u}
+                          {u === 'box' ? 'box (12 pcs)' : u}
                         </option>
                       ))}
                     </select>
@@ -788,7 +791,7 @@ export default function NewRequestView({
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, marginLeft: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 8, width: '100%', maxWidth: 420, marginLeft: 'auto' }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {lang === 'ar'
               ? 'يُرسل الطلب مباشرة إلى محمد نعمان للموافقة والإرسال للمورد عبر واتساب.'
@@ -796,7 +799,7 @@ export default function NewRequestView({
           </span>
           <button
             type="button"
-            className="btn btn-primary btn-lg"
+            className="btn btn-primary btn-lg btn-full"
             disabled={validOrderLines.length === 0}
             onClick={handleSubmitOrder}
           >

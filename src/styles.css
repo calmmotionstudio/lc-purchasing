@@ -1733,8 +1733,17 @@ tr.selected td {
 }
 
 .per-row-grid .stepper-val {
-  width: 44px;
-  font-size: 14px;
+  width: 48px;
+  min-width: 44px;
+  font-size: 15px;
+  padding: 0 4px;
+  -moz-appearance: textfield;
+}
+
+.per-row-grid .stepper-val::-webkit-outer-spin-button,
+.per-row-grid .stepper-val::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .per-row-grid:last-child {
@@ -2003,7 +2012,7 @@ tr.selected td {
   }
   .per-pair-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 1fr;
     gap: 10px;
     align-items: end;
   }

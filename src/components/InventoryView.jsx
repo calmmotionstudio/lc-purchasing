@@ -346,25 +346,7 @@ export default function InventoryView({
               : `${branchTitle} · Initial vs Lost vs Available stock and Added Dates.`}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          {canLogBreakage && !needsBranchPick && (
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ borderColor: '#0e3a2a', color: '#0e3a2a', fontWeight: 700 }}
-              onClick={() => {
-                setDailyListPhotoName('')
-                setDailyListPhotoUrl('')
-                setDailyListText('')
-                setParsedListRows([])
-                setDailyListPhysicalChecked(false)
-                setShowDailyListModal(true)
-              }}
-            >
-              <FileText size={16} />{' '}
-              {isAr ? 'قائمة الهالك / الكسر اليومية (صورة أو نص)' : 'Daily Loss List (Photo / Text)'}
-            </button>
-          )}
+        <div className="inv-action-row">
           {role.id === 'manager' && !needsBranchPick && (
             <button
               type="button"
@@ -379,7 +361,25 @@ export default function InventoryView({
                 setShowAddModal(true)
               }}
             >
-              <PlusCircle size={16} /> {isAr ? 'إضافة صنف جديد' : 'Add New Item'}
+              <PlusCircle size={15} /> {isAr ? 'إضافة صنف' : 'Add New Item'}
+            </button>
+          )}
+          {canLogBreakage && !needsBranchPick && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ borderColor: '#0e3a2a', color: '#0e3a2a', fontWeight: 700 }}
+              onClick={() => {
+                setDailyListPhotoName('')
+                setDailyListPhotoUrl('')
+                setDailyListText('')
+                setParsedListRows([])
+                setDailyListPhysicalChecked(false)
+                setShowDailyListModal(true)
+              }}
+            >
+              <FileText size={15} />{' '}
+              {isAr ? 'الهالك اليومي (صورة/نص)' : 'Daily Loss (Photo / Text)'}
             </button>
           )}
         </div>

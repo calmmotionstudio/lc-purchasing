@@ -970,6 +970,13 @@ tr.selected td {
   display: none;
 }
 
+.inv-action-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 @media (max-width: 768px) {
   .sidebar-backdrop {
     display: block;
@@ -1007,28 +1014,69 @@ tr.selected td {
   .topbar {
     position: relative;
     top: auto;
-    padding: calc(12px + env(safe-area-inset-top)) 14px 10px;
+    padding: calc(12px + env(safe-area-inset-top)) 12px 10px;
     gap: 8px;
   }
-  .topbar-left,
+  .hide-mobile {
+    display: none;
+  }
+  .topbar-left {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
   .topbar-right {
     width: 100%;
+    justify-content: space-between;
+    align-items: center;
     gap: 8px;
   }
   .select-pill {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
     max-width: 100%;
+    padding: 0 8px;
+    height: 38px;
+    font-size: 12.5px;
+    gap: 5px;
   }
+  .select-pill strong,
   .select-pill select,
+  .role-pill span,
   .role-pill select {
     min-width: 0;
     max-width: 100%;
+    overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .role-pill {
-    max-width: 100%;
-    min-height: 36px;
+    flex: 0 1 auto;
+    max-width: 44%;
+    min-width: 0;
+    height: 38px;
+    padding: 4px 9px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .topbar-switch-btn {
+    margin-inline-start: auto;
+    font-size: 12.5px;
+    padding: 0 12px;
+  }
+  .inv-action-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .inv-action-row .btn {
+    width: 100%;
+    min-height: 38px;
+    font-size: 12px;
+    padding: 0 8px;
+    justify-content: center;
+    white-space: nowrap;
   }
   .kpi-grid {
     grid-template-columns: 1fr 1fr;

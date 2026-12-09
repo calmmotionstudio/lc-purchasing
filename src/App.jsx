@@ -1987,7 +1987,7 @@ export default function App() {
                 return (
                   <div className="select-pill" title="Switch accessible restaurant">
                     <Store size={15} color="var(--primary)" />
-                    <span>{t.restaurant}:</span>
+                    <span className="hide-mobile">{t.restaurant}:</span>
                     <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
                       {allowedBranchList.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -2002,22 +2002,15 @@ export default function App() {
               return (
                 <div className="select-pill" style={{ background: '#f5f7f5' }} title="Locked to signed-in restaurant">
                   <Lock size={13} color="var(--text-muted)" />
-                  <span>{t.restaurant}:</span>
+                  <span className="hide-mobile">{t.restaurant}:</span>
                   <strong>{lang === 'ar' ? b.nameAr : b.name}</strong>
                 </div>
               )
             })()}
-          </div>
-
-          <div className="topbar-right">
-            <div className="lang-toggle">
-              <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
-              <button className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>مصري</button>
-            </div>
 
             {isOwnerSession ? (
               <div className="role-pill" title="Owner can inspect any role view">
-                <UserCircle size={15} />
+                <UserCircle size={14} style={{ flexShrink: 0 }} />
                 <select value={role.id} onChange={(e) => handleOwnerSwitchRole(e.target.value)}>
                   {ROLES.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -2028,12 +2021,19 @@ export default function App() {
               </div>
             ) : (
               <div className="role-pill">
-                <UserCircle size={15} />
+                <UserCircle size={14} style={{ flexShrink: 0 }} />
                 <span>{lang === 'ar' ? role.labelAr : (authSession?.actorName || role.labelEn)}</span>
               </div>
             )}
+          </div>
 
-            <button className="btn btn-outline" style={{ minHeight: 38 }} onClick={handleLockSession} title="Switch account">
+          <div className="topbar-right">
+            <div className="lang-toggle">
+              <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
+              <button className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>مصري</button>
+            </div>
+
+            <button className="btn btn-outline topbar-switch-btn" style={{ minHeight: 38 }} onClick={handleLockSession} title="Switch account">
               <LogOut size={14} /> {lang === 'ar' ? 'تبديل' : 'Switch Role'}
             </button>
             {installPrompt && (

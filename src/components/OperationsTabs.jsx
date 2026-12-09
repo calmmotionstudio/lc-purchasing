@@ -611,7 +611,8 @@ export function MyRequestsView({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {sortedFilteredPrs.map((pr) => {
           const foodTotal = pr.lines.filter((l) => l.category === 'Food').reduce((s, l) => s + l.qty * l.lastPaid, 0)
-          const nonFoodTotal = pr.lines.filter((l) => l.category !== 'Food').reduce((s, l) => s + l.qty * l.lastPaid, 0)
+          const drinksTotal = pr.lines.filter((l) => l.category === 'Drinks').reduce((s, l) => s + l.qty * l.lastPaid, 0)
+          const nonFoodTotal = pr.lines.filter((l) => l.category !== 'Food' && l.category !== 'Drinks').reduce((s, l) => s + l.qty * l.lastPaid, 0)
           return (
             <div key={pr.id} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
@@ -624,8 +625,11 @@ export function MyRequestsView({
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {canSeePrices && (
+                  {canSeePrices && foodTotal > 0 && (
                     <span className="pill pill-green">Food est: EGP {foodTotal.toLocaleString()}</span>
+                  )}
+                  {canSeePrices && drinksTotal > 0 && (
+                    <span className="pill pill-green">Drinks est: EGP {drinksTotal.toLocaleString()}</span>
                   )}
                   {canSeePrices && nonFoodTotal > 0 && (
                     <span className="pill pill-amber">Non-food est: EGP {nonFoodTotal.toLocaleString()}</span>

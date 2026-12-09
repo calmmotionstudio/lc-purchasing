@@ -2033,8 +2033,8 @@ export default function App() {
               <button className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>مصري</button>
             </div>
 
-            <button className="btn btn-outline topbar-switch-btn" style={{ minHeight: 38 }} onClick={handleLockSession} title="Switch account">
-              <LogOut size={14} /> {lang === 'ar' ? 'تبديل' : 'Switch Role'}
+            <button className="btn btn-outline topbar-switch-btn" style={{ minHeight: 38 }} onClick={handleLockSession} title="Exit role">
+              <LogOut size={14} /> {lang === 'ar' ? 'خروج' : 'Exit'}
             </button>
             {installPrompt && (
               <button

@@ -11,6 +11,8 @@ import {
   Search,
   ShoppingBag,
   ArrowUp,
+  FileText,
+  Camera,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
@@ -248,6 +250,63 @@ export default function NewRequestView({
     setOpenComboIdx(null)
   }, [role.id, activeBranch])
 
+  const parseOrderListTextToRows = (rawText) => {
+    const lines = String(rawText || '')
+      .split(/\r?\n|[;،]+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+    return lines.map((rawLine, idx) => {
+      const asciiLine = normalizeArabicDigits(rawLine)
+      const qtyMatch = asciiLine.match(/(\d+(?:[.,]\d+)?)/)
+      const qty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
+      const cleaned = asciiLine
+        .toLowerCase()
+        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
+        .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles)\b/gi, ' ')
+        .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|كيس|زجاجه|عبوه)/g, ' ')
+        .replace(/[-:–—•*.,/()]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      const expanded = expandArabicQuery(cleaned)
+      let bestItem = null
+      let bestScore = 0
+      for (const it of catalogItems) {
+        const nameLow = normalizeSearchText(it.name)
+        if (nameLow === normalizeSearchText(cleaned)) {
+          bestItem = it
+          bestScore = 100
+          break
+        }
+        let score = 0
+        if (cleaned && nameLow.includes(normalizeSearchText(cleaned))) score += 50
+        for (const term of expanded) {
+          if (term.length >= 2 && nameLow.includes(term)) score += 35
+        }
+        if (score > bestScore) {
+          bestScore = score
+          bestItem = it
+        }
+      }
+      const fallback = bestItem || catalogItems[0]
+      return {
+        key: `ORDL-${idx}-${Date.now()}`,
+        rawLine,
+        itemId: fallback?.id || '',
+        qty: String(qty || 1),
+        matched: Boolean(bestItem && bestScore > 0),
+      }
+    })
+  }
+
+  useEffect(() => {
+    if (!showOrderListModal) return
+    if (!orderListText.trim()) {
+      setParsedOrderRows([])
+      return
+    }
+    setParsedOrderRows(parseOrderListTextToRows(orderListText))
+  }, [orderListText, showOrderListModal])
+
   // Apply prefill if routed from Stock Checks
   useEffect(() => {
     if (prefillOrderQty && prefillOrderQty.itemId) {
@@ -363,21 +422,21 @@ export default function NewRequestView({
               : 'Packaging, Cleaning, Equipment & Non-Food Supplies first — enter items row by row'}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="select-pill">
-            <Calendar size={15} />
-            <span>{t.neededBy}:</span>
+        <div className="order-header-controls">
+          <div className="order-date-pill">
+            <Calendar size={15} style={{ flexShrink: 0, color: 'var(--primary)' }} />
+            <span style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{t.neededBy}:</span>
             <input
               type="date"
               value={neededBy}
               onChange={(e) => setNeededBy(e.target.value)}
-              style={{ border: 'none', outline: 'none', fontWeight: 600, background: 'transparent' }}
+              style={{ border: 'none', outline: 'none', fontWeight: 700, background: 'transparent', fontSize: 13, minWidth: 118, width: 'auto' }}
             />
           </div>
           <button
             type="button"
-            className="btn btn-outline"
-            style={{ borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: 700 }}
+            className="btn btn-outline order-smart-btn"
+            style={{ borderColor: 'var(--primary)', background: '#eef8f1', color: 'var(--primary)', fontWeight: 700 }}
             onClick={() => {
               setOrderListText('')
               setOrderListPhotoName('')
@@ -386,7 +445,9 @@ export default function NewRequestView({
               setShowOrderListModal(true)
             }}
           >
-            📋 {lang === 'ar' ? 'قائمة طلب سريعة (نص أو صورة)' : 'Smart Order List (Text / Photo)'}
+            <FileText size={15} />
+            <Camera size={14} />
+            <span>{lang === 'ar' ? 'قائمة طلب سريعة (نص / صورة)' : 'Smart Order (Text / Photo)'}</span>
           </button>
         </div>
       </div>
@@ -412,6 +473,8 @@ export default function NewRequestView({
             : catalogItems.filter((s) => matchesSearchQuery(s, row.name)).slice(0, 60)
 
           const lineTotal = Number(row.unitPrice || 0) * Number(row.qty || 0)
+          const hasItem = Boolean(row.itemId || (row.name || '').trim())
+          const hasAnyInput = Boolean(hasItem || row.qty || row.note)
 
           return (
             <div key={row.rowKey} className={`per-row-grid ${canSeePrices ? 'with-pricing' : ''}`}>
@@ -420,14 +483,20 @@ export default function NewRequestView({
                 <strong style={{ color: 'var(--sidebar-bg)', fontSize: 13.5 }}>
                   {lang === 'ar' ? `صنف #${idx + 1}` : `Item #${idx + 1}`}
                 </strong>
-                {rows.length > 1 && (
+                {(rows.length > 1 || hasAnyInput) && (
                   <button
                     type="button"
                     className="btn btn-outline"
                     style={{ minHeight: 30, fontSize: 12, padding: '0 10px' }}
-                    onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}
+                    onClick={() => {
+                      if (rows.length > 1) {
+                        setRows((p) => p.filter((_, i) => i !== idx))
+                      } else {
+                        setRows([createEmptyRow()])
+                      }
+                    }}
                   >
-                    ✕ {lang === 'ar' ? 'حذف' : 'Remove'}
+                    ✕ {rows.length > 1 ? (lang === 'ar' ? 'حذف' : 'Remove') : (lang === 'ar' ? 'مسح' : 'Clear')}
                   </button>
                 )}
               </div>
@@ -553,50 +622,62 @@ export default function NewRequestView({
                 )}
               </div>
 
-              {/* Column 2: Photo Thumbnail */}
-              <div>
-                <div className="per-cell-label">{lang === 'ar' ? 'صورة' : 'Photo'}</div>
-                {row.photo ? (
-                  <img
-                    src={row.photo}
-                    alt={row.name}
-                    className="per-photo-thumb"
-                    onClick={() => setZoomPhoto({ name: row.name, src: row.photo })}
-                    title={lang === 'ar' ? 'اضغط للتكبير' : 'Click to enlarge'}
-                  />
-                ) : (
-                  <div className="per-photo-placeholder">{row.name ? row.emoji : '📷'}</div>
-                )}
-              </div>
+              {/* Compact Meta Strip: Photo + In Stock + Price (shown only after an item is selected) */}
+              <div className={`per-item-meta-row ${hasItem ? 'has-item' : 'is-empty'}`}>
+                {/* Column 2: Photo Thumbnail */}
+                <div className="per-meta-photo">
+                  {hasItem && (
+                    row.photo ? (
+                      <img
+                        src={row.photo}
+                        alt={row.name}
+                        className="per-photo-thumb"
+                        onClick={() => setZoomPhoto({ name: row.name, src: row.photo })}
+                        title={lang === 'ar' ? 'اضغط للتكبير' : 'Click to enlarge'}
+                      />
+                    ) : (
+                      <div className="per-photo-placeholder">{row.emoji || '📦'}</div>
+                    )
+                  )}
+                </div>
 
-              {/* Column 3: In Stock */}
-              <div>
-                <div className="per-cell-label">{lang === 'ar' ? 'المخزون الحالي' : 'In Stock Now'}</div>
-                <span className="per-stock-badge">
-                  {row.inStock !== null ? `${row.inStock} ${row.unit}` : '—'}
-                </span>
-              </div>
+                {/* Column 3: In Stock */}
+                <div className="per-meta-stock">
+                  {hasItem && (
+                    <>
+                      <div className="per-cell-label">{lang === 'ar' ? 'المخزون' : 'In Stock'}</div>
+                      <span className="per-stock-badge">
+                        {row.inStock !== null ? `${row.inStock} ${row.unit}` : '—'}
+                      </span>
+                    </>
+                  )}
+                </div>
 
-              {/* Column 4 & 5: Price (if allowed) & Order Qty */}
-              <div className="per-pair-row">
+                {/* Column 4: Price (if allowed) */}
                 {canSeePrices && (
-                  <div>
-                    <div className="per-cell-label">{lang === 'ar' ? `السعر / ${row.unit}` : `Price / ${row.unit}`}</div>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="per-price-input"
-                      placeholder="EGP 0.00"
-                      value={row.unitPrice}
-                      onChange={(e) =>
-                        setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))
-                      }
-                    />
+                  <div className="per-meta-price">
+                    {hasItem && (
+                      <>
+                        <div className="per-cell-label">{lang === 'ar' ? `السعر / ${row.unit}` : `Price / ${row.unit}`}</div>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          className="per-price-input"
+                          placeholder="EGP 0.00"
+                          value={row.unitPrice}
+                          onChange={(e) =>
+                            setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))
+                          }
+                        />
+                      </>
+                    )}
                   </div>
                 )}
+              </div>
 
-                <div>
+              {/* Column 5: Order Qty */}
+              <div className="per-qty-cell">
                   <div className="per-cell-label">{lang === 'ar' ? `الكمية (${row.unit})` : `Order Qty (${row.unit})`}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <div className="stepper-box" style={{ flex: '1 1 138px', minWidth: 138 }}>
@@ -676,7 +757,6 @@ export default function NewRequestView({
                     </select>
                   </div>
                 </div>
-              </div>
 
               {/* Column 6: Line Total (if canSeePrices) */}
               {canSeePrices && (
@@ -688,15 +768,21 @@ export default function NewRequestView({
                 </div>
               )}
 
-              {/* Column 7: Remove button */}
+              {/* Column 7: Remove / Clear button */}
               <div className="per-remove-desktop-cell">
-                {rows.length > 1 && (
+                {(rows.length > 1 || hasAnyInput) && (
                   <button
                     type="button"
                     className="btn btn-outline"
                     style={{ minHeight: 34, padding: '0 8px' }}
-                    onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}
-                    title="Remove row"
+                    onClick={() => {
+                      if (rows.length > 1) {
+                        setRows((p) => p.filter((_, i) => i !== idx))
+                      } else {
+                        setRows([createEmptyRow()])
+                      }
+                    }}
+                    title={rows.length > 1 ? 'Remove row' : 'Clear row'}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -1301,52 +1387,7 @@ export default function NewRequestView({
                   className="btn btn-outline"
                   disabled={!orderListText.trim()}
                   onClick={() => {
-                    const lines = String(orderListText || '')
-                      .split(/\r?\n|[;،]+/)
-                      .map((l) => l.trim())
-                      .filter(Boolean)
-                    const parsed = lines.map((rawLine, idx) => {
-                      const asciiLine = normalizeArabicDigits(rawLine)
-                      const qtyMatch = asciiLine.match(/(\d+(?:[.,]\d+)?)/)
-                      const qty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
-                      const cleaned = asciiLine
-                        .toLowerCase()
-                        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
-                        .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles)\b/gi, ' ')
-                        .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|كيس|زجاجه|عبوه)/g, ' ')
-                        .replace(/[-:–—•*.,/()]+/g, ' ')
-                        .replace(/\s+/g, ' ')
-                        .trim()
-                      const expanded = expandArabicQuery(cleaned)
-                      let bestItem = null
-                      let bestScore = 0
-                      for (const it of catalogItems) {
-                        const nameLow = normalizeSearchText(it.name)
-                        if (nameLow === normalizeSearchText(cleaned)) {
-                          bestItem = it
-                          bestScore = 100
-                          break
-                        }
-                        let score = 0
-                        if (cleaned && nameLow.includes(normalizeSearchText(cleaned))) score += 50
-                        for (const term of expanded) {
-                          if (term.length >= 2 && nameLow.includes(term)) score += 35
-                        }
-                        if (score > bestScore) {
-                          bestScore = score
-                          bestItem = it
-                        }
-                      }
-                      const fallback = bestItem || catalogItems[0]
-                      return {
-                        key: `ORDL-${idx}-${Date.now()}`,
-                        rawLine,
-                        itemId: fallback?.id || '',
-                        qty: String(qty || 1),
-                        matched: Boolean(bestItem && bestScore > 0),
-                      }
-                    })
-                    setParsedOrderRows(parsed)
+                    setParsedOrderRows(parseOrderListTextToRows(orderListText))
                   }}
                 >
                   🔍 {lang === 'ar' ? 'تحليل القائمة ومعاينة البطاقات' : 'Parse List & Preview Order Cards'}

@@ -282,7 +282,18 @@ export function MyRequestsView({
               <div className="card" style={{ background: 'var(--bg-subtle)', padding: 14, marginBottom: 14 }}>
                 <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 10 }}>{lang === 'ar' ? 'خطوات الطلب' : 'Timeline'}</div>
                 <div className="timeline-list">
-                  <div className="timeline-item"><span className="timeline-dot" /><span>{lang === 'ar' ? 'الطلب اتبعت للمورد' : 'Order sent to supplier'}</span></div>
+                  <div className="timeline-item">
+                    <span className="timeline-dot" />
+                    <span>
+                      {['Waiting approval', 'Pending Manager', 'Need review', 'Pending'].includes(activeCard.status)
+                        ? lang === 'ar'
+                          ? 'تم إرسال الطلب لمحمد نعمان (في انتظار الموافقة)'
+                          : 'Request sent to Mohamed Noman (awaiting approval)'
+                        : lang === 'ar'
+                        ? 'الطلب اتبعت للمورد'
+                        : 'Order sent to supplier'}
+                    </span>
+                  </div>
                   {activeCard.received > 0 && (
                     <div className="timeline-item"><span className="timeline-dot" /><span><strong>{activeCard.received} {activeCard.unit}</strong> {lang === 'ar' ? 'استلمناهم' : 'accepted'}</span></div>
                   )}

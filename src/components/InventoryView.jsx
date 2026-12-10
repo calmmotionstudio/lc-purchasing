@@ -13,6 +13,9 @@ import {
   matchesSearchQuery,
   normalizeSearchText,
   translateProductNameAr,
+  OPERATING_SUPPLIES_SUBS,
+  ASSETS_SUBS,
+  classifyOperatingOrAsset,
 } from '../data/inventoryUtils'
 
 export default function InventoryView({
@@ -38,7 +41,7 @@ export default function InventoryView({
     if (role.allowedCategories?.length) return role.allowedCategories.includes('Food') ? 'Food' : role.allowedCategories[0]
     if (role.id === 'bartender') return 'Drinks'
     if (role.id === 'chef' || role.id === 'butchery') return 'Food'
-    return 'Tableware & Glassware'
+    return 'Operating Supplies & Smallwares'
   })
 
   useEffect(() => {
@@ -50,13 +53,15 @@ export default function InventoryView({
     else if (role.id === 'chef' || role.id === 'butchery') {
       setInvCategory('Food')
       setInvFoodSub('Meat & Seafood')
-    } else setInvCategory('Tableware & Glassware')
+    } else setInvCategory('Operating Supplies & Smallwares')
     setInvCatOpen(false)
     setInvSearch('')
     setOnlyNeedsNaming(false)
   }, [role.id, role.allowedCategories])
   const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
   const [invDrinkSub, setInvDrinkSub] = useState('Beverages')
+  const [invOpSub, setInvOpSub] = useState('All')
+  const [invAssetSub, setInvAssetSub] = useState('All')
   const [invSearch, setInvSearch] = useState('')
   const [onlyNeedsNaming, setOnlyNeedsNaming] = useState(false)
   const [zoomedItem, setZoomedItem] = useState(null)
@@ -82,7 +87,7 @@ export default function InventoryView({
   const [showAddModal, setShowAddModal] = useState(false)
   const [newName, setNewName] = useState('')
   const [newSpec, setNewSpec] = useState('')
-  const [newCategory, setNewCategory] = useState('Tableware & Glassware')
+  const [newCategory, setNewCategory] = useState('Operating Supplies & Smallwares')
   const [newUnit, setNewUnit] = useState('pcs')
   const [newInitialQty, setNewInitialQty] = useState('10')
   const [newAddedDate, setNewAddedDate] = useState(() =>
@@ -99,11 +104,8 @@ export default function InventoryView({
   const [dailyListPhysicalChecked, setDailyListPhysicalChecked] = useState(false)
 
   const allInvCategories = [
-    { id: 'Tableware & Glassware', label: isAr ? 'أطباق وكاسات وأدوات مائدة' : 'Tableware & Glassware', icon: '🍽️' },
-    { id: 'Kitchen & Bar Tools', label: isAr ? 'أدوات المطبخ والبار' : 'Kitchen & Bar Tools', icon: '🔪' },
-    { id: 'Small Equipment', label: isAr ? 'معدات وأجهزة' : 'Equipment & Tools', icon: '⚙️' },
-    { id: 'Linen & Textiles', label: isAr ? 'مفروشات وملابس' : 'Linen & Uniforms', icon: '🧺' },
-    { id: 'Consumables', label: isAr ? 'تغليف ومنظفات' : 'Packaging & Hygiene', icon: '🧤' },
+    { id: 'Operating Supplies & Smallwares', label: isAr ? 'المستلزمات التشغيلية والأدوات الصغيرة' : 'Operating Supplies & Smallwares', icon: '🍽️' },
+    { id: 'Assets', label: isAr ? 'الأصول والمعدات' : 'Assets', icon: '⚙️' },
     { id: 'Drinks', label: isAr ? 'مشروبات وبار' : 'Bar & Beverages', icon: '🍸' },
     { id: 'Food', label: isAr ? 'مواد غذائية (بوستر)' : 'Food (Kitchen & Poster)', icon: '🥬' },
   ]
@@ -163,11 +165,6 @@ export default function InventoryView({
   }
 
   const matchesCategory = (item, catId) => {
-    if (catId === 'Small Equipment') return item.subType === 'Small Equipment' || item.subType === 'Equipment'
-    if (catId === 'Linen & Textiles') return item.subType === 'Linen & Textiles' || item.subType === 'Uniforms'
-    if (catId === 'Consumables') {
-      return (item.category === 'Non-food' && item.subType === 'Consumables') || item.category === 'Cleaning' || (item.isPoster && item.category === 'Consumables') || item.subType === 'Consumables'
-    }
     if (catId === 'Drinks') {
       const isBarMilk = role.id === 'bartender' && item.category === 'Food' && /\b(milk|lamar)\b/i.test(item.name)
       const isDrink = item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks') || item.subType === 'Drinks' || isBarMilk
@@ -179,6 +176,16 @@ export default function InventoryView({
     if (catId === 'Food') {
       if (item.isPoster) return item.category === 'Food' && item.foodSub === invFoodSub
       return item.category === 'Food' && (invFoodSub === 'All' || !item.foodSub || item.foodSub === invFoodSub)
+    }
+    if (item.category === 'Food' || item.category === 'Drinks') return false
+    const mapped = classifyOperatingOrAsset(item)
+    if (catId === 'Operating Supplies & Smallwares') {
+      if (mapped.cat !== 'Operating Supplies & Smallwares') return false
+      return invOpSub === 'All' || mapped.sub === invOpSub
+    }
+    if (catId === 'Assets') {
+      if (mapped.cat !== 'Assets') return false
+      return invAssetSub === 'All' || mapped.sub === invAssetSub
     }
     return item.subType === catId || item.category === catId
   }
@@ -545,6 +552,42 @@ export default function InventoryView({
               >
                 {onlyNeedsNaming ? 'Show All Categories' : `Show Needs Naming (${unnamedItems.length})`}
               </button>
+            </div>
+          )}
+
+          {!sq && invCategory === 'Operating Supplies & Smallwares' && (
+            <div className="inv-subcat-bar">
+              <div className="inv-subcat-label">{isAr ? 'الفئات الفرعية للمستلزمات والأدوات:' : 'Operating Supplies & Smallwares:'}</div>
+              <div className="inv-subcat-grid">
+                {OPERATING_SUPPLIES_SUBS.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    className={`inv-subcat-btn ${invOpSub === sub.id ? 'active' : ''}`}
+                    onClick={() => setInvOpSub(sub.id)}
+                  >
+                    {isAr ? sub.ar : sub.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!sq && invCategory === 'Assets' && (
+            <div className="inv-subcat-bar">
+              <div className="inv-subcat-label">{isAr ? 'الفئات الفرعية للأصول والمعدات:' : 'Assets Subcategory:'}</div>
+              <div className="inv-subcat-grid">
+                {ASSETS_SUBS.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    className={`inv-subcat-btn ${invAssetSub === sub.id ? 'active' : ''}`}
+                    onClick={() => setInvAssetSub(sub.id)}
+                  >
+                    {isAr ? sub.ar : sub.en}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

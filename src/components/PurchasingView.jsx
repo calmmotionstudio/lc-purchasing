@@ -98,7 +98,8 @@ export default function PurchasingView({
   const filteredLines = allLines.filter((l) => {
     if (l.rejected || l.stage === 'Rejected') return false
     if (l.stage === 'PO Sent (WhatsApp)') return false
-    if (role.id !== 'receiving' && branchFilter !== 'all' && l.branchId !== branchFilter) return false
+    if (role.id === 'receiving' && !l.needApproved) return false
+    if (role.id !== 'receiving' && role.id !== 'cost_control' && branchFilter !== 'all' && l.branchId !== branchFilter) return false
     if (catTab === 'Food' && l.category !== 'Food') return false
     if (catTab === 'Non-food' && l.category === 'Food') return false
     return true
@@ -472,25 +473,28 @@ export default function PurchasingView({
                   setCopiedId(whatsappPo.id)
                 }}
               >
-                <Copy size={15} /> {copiedId === whatsappPo.id ? 'Copied!' : 'Copy'}
+                <Copy size={15} /> {copiedId === whatsappPo.id ? (lang === 'ar' ? 'تم النسخ!' : 'Copied!') : (lang === 'ar' ? 'نسخ' : 'Copy')}
               </button>
               <a
-                className="btn btn-outline"
+                className="btn btn-primary"
                 href={`https://wa.me/?text=${encodeURIComponent(formatWhatsappMessage(whatsappPo))}`}
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => onUpdatePOStatus(whatsappPo.id, 'Sent')}
-              >
-                <ExternalLink size={15} /> Open WhatsApp & Send
-              </a>
-              <button
-                className="btn btn-primary"
                 onClick={() => {
-                  onUpdatePOStatus(whatsappPo.id, 'Sent')
+                  onUpdatePOStatus(whatsappPo.id, 'Sent to Supplier')
                   setWhatsappPo(null)
                 }}
               >
-                <CheckCircle2 size={15} /> Mark Sent to Supplier (Route to Chef)
+                <ExternalLink size={15} /> {lang === 'ar' ? 'إرسال للمورد (واتساب)' : 'Send to Supplier (WhatsApp)'}
+              </a>
+              <button
+                className="btn btn-outline"
+                onClick={() => {
+                  onUpdatePOStatus(whatsappPo.id, 'Sent to Supplier')
+                  setWhatsappPo(null)
+                }}
+              >
+                <CheckCircle2 size={15} /> {lang === 'ar' ? 'تأكيد الإرسال للمورد' : 'Mark Sent to Supplier'}
               </button>
             </div>
           </div>

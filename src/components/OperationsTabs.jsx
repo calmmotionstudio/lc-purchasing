@@ -21,6 +21,7 @@ export function MyRequestsView({
   lang,
   onApproveNeed,
   onRejectNeed,
+  onEscalateToOwner,
   onApproveFoodBatch,
   onReturnPRForClarification,
   onRequestReport,
@@ -745,15 +746,31 @@ export function MyRequestsView({
                           </span>
                         </td>
                         <td>
-                          {!l.needApproved && !l.rejected && role.canApproveNeed ? (
+                          {role.id === 'cost_control' && ['Food', 'Drinks'].includes(l.category) ? (
+                            <span className="pill pill-gray" style={{ fontSize: 12 }}>
+                              {lang === 'ar' ? 'طلب يومي · عرض فقط' : 'Daily request · View only'}
+                            </span>
+                          ) : !l.needApproved && !l.rejected && !l.escalatedToOwner && role.canApproveNeed ? (
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               <button
                                 className="btn btn-primary"
                                 style={{ minHeight: 32, fontSize: 12 }}
                                 onClick={() => onApproveNeed(pr.id, l.lineId)}
                               >
-                                <CheckCircle2 size={14} /> {lang === 'ar' ? 'موافقة' : 'Approve need'}
+                                <CheckCircle2 size={14} />{' '}
+                                {role.id === 'cost_control'
+                                  ? lang === 'ar' ? 'موافقة (← محمد)' : 'Approve (→ Mohamed)'
+                                  : lang === 'ar' ? 'موافقة' : 'Approve need'}
                               </button>
+                              {role.id === 'cost_control' && onEscalateToOwner && (
+                                <button
+                                  className="btn btn-outline"
+                                  style={{ minHeight: 32, fontSize: 12 }}
+                                  onClick={() => onEscalateToOwner(pr.id, l.lineId)}
+                                >
+                                  {lang === 'ar' ? 'إرسال للمالك' : 'Send to Owner'}
+                                </button>
+                              )}
                               {onRejectNeed && (
                                 <button
                                   className="btn btn-danger-outline"
@@ -768,6 +785,35 @@ export function MyRequestsView({
                                 </button>
                               )}
                             </div>
+                          ) : l.escalatedToOwner && !l.needApproved && !l.rejected ? (
+                            role.id === 'owner' ? (
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                <button
+                                  className="btn btn-primary"
+                                  style={{ minHeight: 32, fontSize: 12 }}
+                                  onClick={() => onApproveNeed(pr.id, l.lineId)}
+                                >
+                                  <CheckCircle2 size={14} /> {lang === 'ar' ? 'موافقة المالك' : 'Owner Approve'}
+                                </button>
+                                {onRejectNeed && (
+                                  <button
+                                    className="btn btn-danger-outline"
+                                    style={{ minHeight: 32, fontSize: 12 }}
+                                    onClick={() => {
+                                      setRejectPreset('Not needed / sufficient stock')
+                                      setRejectCustom('')
+                                      setRejectTarget({ prId: pr.id, lineId: l.lineId, itemName: l.itemName })
+                                    }}
+                                  >
+                                    ✕ {lang === 'ar' ? 'رفض' : 'Reject'}
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="pill pill-amber" style={{ fontSize: 12 }}>
+                                {lang === 'ar' ? 'بانتظار موافقة المالك' : 'Pending Owner Approval'}
+                              </span>
+                            )
                           ) : l.rejected ? (
                             <div>
                               <span className="pill pill-red" style={{ fontSize: 12 }}>

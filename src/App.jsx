@@ -32,6 +32,7 @@ import {
 
 const ROLE_ICON_META = {
   owner: { Icon: Crown, bg: '#dcfce7', color: '#15803d', border: '#bbf7d0' },
+  cost_control: { Icon: Calculator, bg: '#fef3c7', color: '#b45309', border: '#fde68a' },
   manager: { Icon: Briefcase, bg: '#e0f2fe', color: '#0369a1', border: '#bae6fd' },
   chef: { Icon: ChefHat, bg: '#ffedd5', color: '#c2410c', border: '#fed7aa' },
   bartender: { Icon: Wine, bg: '#f3e8ff', color: '#7e22ce', border: '#e9d5ff' },
@@ -892,6 +893,26 @@ export default function App() {
       auditLog: appendAudit(prev, branchFilter, `${prId} line ${lineId} need-approved`),
     }))
     notify('Line need approved & routed to Purchasing')
+  }
+
+  const handleCostControlEscalateToOwner = (prId, lineId) => {
+    setState((prev) => ({
+      ...prev,
+      prs: prev.prs.map((pr) =>
+        pr.id !== prId
+          ? pr
+          : {
+              ...pr,
+              lines: pr.lines.map((l) =>
+                l.lineId === lineId
+                  ? { ...l, escalatedToOwner: true, needApproved: false, rejected: false, stage: 'Pending Owner Approval', owner: 'Owner' }
+                  : l
+              ),
+            }
+      ),
+      auditLog: appendAudit(prev, branchFilter, `${prId} line ${lineId} escalated to Owner by Cost Control`),
+    }))
+    notify('Sent to Owner for final approval')
   }
 
   const handleRejectNeed = (prId, lineId, reason = '') => {
@@ -1926,6 +1947,8 @@ export default function App() {
   const bottomNavOrder =
     role.id === 'owner'
       ? ['overview', 'inventory', 'my_requests', 'purchasing', 'transfers']
+      : role.id === 'cost_control'
+      ? ['overview', 'my_requests', 'inventory', 'purchasing', 'transfers']
       : role.id === 'receiving'
       ? ['my_requests', 'claims', 'transfers', 'deliveries', 'inventory']
       : ['inventory', 'new_request', 'my_requests', 'transfers', 'deliveries']
@@ -2118,6 +2141,7 @@ export default function App() {
               lang={lang}
               onApproveNeed={handleApproveNeed}
               onRejectNeed={handleRejectNeed}
+              onEscalateToOwner={handleCostControlEscalateToOwner}
               onApproveFoodBatch={handleApproveFoodBatch}
               onReturnPRForClarification={handleReturnPRForClarification}
               onRequestReport={handleRequestReport}

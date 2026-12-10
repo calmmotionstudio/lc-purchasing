@@ -176,7 +176,7 @@ const STOCK_PHOTO_RULES = [
   [/\bcapers\b/, './items/stock-pics/pic-07.jpg'],
   [/\bjalapeno\b/, './items/stock-pics/pic-56.jpg'],
   [/\b(pickle|gherkin|sweet\s*cucumber)\b/, './items/stock-pics/pic-63.jpg'],
-  [/\bpineapple\b/, './items/stock-pics/pic-41.jpg'],
+  [/\bpineapple\b(?!.*\bjuice\b)/, './items/stock-pics/pic-41.jpg'],
   [/\b(red\s*beans|kidney\s*beans)\b/, './items/stock-pics/pic-73.jpg'],
   [/\b(fava|ful\b|white\s*beans|chickpea)\b/, './items/stock-pics/pic-42.jpg'],
   [/\b(sweet\s*corn|corn\b)/, './items/stock-pics/pic-74.jpg'],
@@ -190,7 +190,7 @@ const STOCK_PHOTO_RULES = [
   [/\btempura\b/, './items/stock-pics/pic-59.jpg'],
   [/\bcorn\s*starch|cornstarch\b/, './items/stock-pics/pic-66.jpg'],
   [/\bbaking\s*powder\b/, './items/stock-pics/pic-38.jpg'],
-  [/\b(vanilla|vanillin)\b/, './items/stock-pics/pic-39.jpg'],
+  [/\bvanilla\b(?!.*\bsyrup\b)|\bvanillin\b/, './items/stock-pics/pic-39.jpg'],
   [/\byeast\b/, './items/stock-pics/pic-69.jpg'],
   [/\bflour\b/, './items/stock-pics/pic-35.jpg'],
   [/\bvermicelli|shariya\b/, './items/stock-pics/pic-67.jpg'],
@@ -250,9 +250,11 @@ const STOCK_PHOTO_RULES = [
   [/\b(tequila|malvado)\b/, './items/stock-pics/pic-116.jpg'],
   [/\bbrandy\b/, './items/stock-pics/pic-117.jpg'],
   [/\b(auld\s*stag|old\s*stage)\b/, './items/stock-pics/pic-119.jpg'],
-  [/\b(stella|steller)\b/, './items/stock-pics/pic-120.jpg'],
+  [/\bstella\b/, './items/stock-pics/pic-120.jpg'],
+]
 
-  // Energy Drinks, Sodas & Water
+const BOHO_ONLY_STOCK_PHOTO_RULES = [
+  // Energy Drinks, Sodas & Water (Boho only)
   [/\bred\s*bull\s*(zero|sugar\s*free)\b/, './items/stock-pics/pic-122.jpg'],
   [/\bred\s*bull\s*white\b/, './items/stock-pics/pic-125.jpg'],
   [/\bred\s*bull\b/, './items/stock-pics/pic-121.jpg'],
@@ -268,7 +270,7 @@ const STOCK_PHOTO_RULES = [
   [/\b(puvana|povana)\b/, './items/stock-pics/pic-132.jpg'],
   [/\b(dasani|water\s*0\.5|water\s*small)\b/, './items/stock-pics/pic-135.jpg'],
 
-  // Monin Syrups, Purees & Sauces
+  // Monin Syrups, Purees & Sauces (Boho only)
   [/\b(peach\s*puree|passon\s*pure\s*peach)\b/, './items/stock-pics/pic-131.jpg'],
   [/\bpeach\s*syrup\b/, './items/stock-pics/pic-138.jpg'],
   [/\btoffee\s*nut\b/, './items/stock-pics/pic-136.jpg'],
@@ -441,6 +443,12 @@ export function getBranchItemPhoto(item, branchId) {
   }
   const cairoPhoto = getBranchCairoPhoto(item?.id, branchId)
   if (cairoPhoto) return cairoPhoto
+  if (branchId === 'boho') {
+    const norm = String(item?.name || '').toLowerCase()
+    for (const [re, path] of BOHO_ONLY_STOCK_PHOTO_RULES) {
+      if (re.test(norm)) return path
+    }
+  }
   return getStockPhotoByName(item?.name)
 }
 

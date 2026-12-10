@@ -260,7 +260,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                             : 'pill-blue'
                         }`}
                       >
-                        {p.status === 'Confirmed' || p.status === 'Sent' ? (
+                        {p.status === 'Confirmed' || p.status === 'Sent' || p.status === 'Sent to Supplier' ? (
                           <><Clock size={12} /> {p.status}</>
                         ) : (
                           p.status

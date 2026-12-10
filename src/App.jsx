@@ -1902,6 +1902,7 @@ export default function App() {
     },
     { id: 'price_review', label: t.priceReview, icon: Tag },
     { id: 'price_compare', label: lang === 'ar' ? 'مقارنة الأسعار' : 'Price Compare', icon: Scale },
+    { id: 'transfers', label: t.transfers, icon: ArrowRightLeft },
     {
       id: 'deliveries',
       label:
@@ -1917,12 +1918,20 @@ export default function App() {
       icon: Truck,
     },
     { id: 'stock_checks', label: t.stockChecks, icon: ClipboardList },
-    { id: 'transfers', label: t.transfers, icon: ArrowRightLeft },
     { id: 'accounting', label: t.accounting, icon: Calculator },
     { id: 'integrations', label: t.integrations, icon: Database },
     { id: 'history', label: t.history, icon: History },
   ]
   const navItems = allNavItems.filter((item) => role.navTabs.includes(item.id))
+  const bottomNavOrder =
+    role.id === 'owner'
+      ? ['overview', 'inventory', 'my_requests', 'purchasing', 'transfers']
+      : role.id === 'receiving'
+      ? ['my_requests', 'claims', 'transfers', 'deliveries', 'inventory']
+      : ['inventory', 'new_request', 'my_requests', 'transfers', 'deliveries']
+  const bottomNavItems = bottomNavOrder
+    .map((id) => navItems.find((item) => item.id === id))
+    .filter(Boolean)
 
   return (
     <div className="app-shell">
@@ -2231,7 +2240,7 @@ export default function App() {
 
       {/* Mobile Monobank-style Bottom Nav */}
       <nav className="mobile-bottom-nav">
-        {navItems.slice(0, 5).map((item) => {
+        {bottomNavItems.map((item) => {
           const Icon = item.icon
           return (
             <button

@@ -12,6 +12,7 @@ import {
   isItemPendingName,
   matchesSearchQuery,
   normalizeSearchText,
+  translateProductNameAr,
 } from '../data/inventoryUtils'
 
 export default function InventoryView({
@@ -133,7 +134,7 @@ export default function InventoryView({
       return {
         id: `POSTER-${p.poster_id}`,
         name: p.name,
-        nameAr: p.name,
+        nameAr: translateProductNameAr(p.name),
         spec: `Poster ID #${p.poster_id} · ${cls.cat === 'Food' ? cls.foodSub : cls.cat}${p.prime_cost ? ` · ${p.prime_cost} EGP` : ''}`,
         category: cls.cat,
         subType: cls.cat === 'Food' ? cls.foodSub : cls.cat,

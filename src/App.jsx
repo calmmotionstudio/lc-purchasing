@@ -2195,6 +2195,8 @@ export default function App() {
           {activeTab === 'transfers' && (
             <TransfersView
               state={state}
+              branchFilter={branchFilter}
+              role={role}
               lang={lang}
               onCreateTransfer={handleCreateTransfer}
               onAcceptTransfer={handleAcceptTransfer}

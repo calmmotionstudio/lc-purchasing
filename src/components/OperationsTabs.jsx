@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { CheckCircle2, ArrowRightLeft, Database, ShieldAlert, Lock, History, Plus, AlertTriangle, ClipboardCheck, Camera, FileText, X } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
@@ -6,6 +6,7 @@ import {
   expandArabicQuery,
   normalizeArabicDigits,
   normalizeSearchText,
+  translateProductNameAr,
 } from '../data/inventoryUtils'
 
 const branchName = (id, lang) => {
@@ -987,13 +988,24 @@ export function MyRequestsView({
   )
 }
 
-export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer }) {
-  const [source, setSource] = useState('boho')
-  const [dest, setDest] = useState('saigon')
+export function TransfersView({ state, branchFilter, role, lang, onCreateTransfer, onAcceptTransfer }) {
+  const isDestLocked = Boolean(branchFilter && branchFilter !== 'all' && role?.id !== 'owner' && role?.id !== 'receiving')
+  const initialDest = isDestLocked ? branchFilter : 'saigon'
+  const initialSource = (BRANCHES.find((b) => b.id !== initialDest) || BRANCHES[0]).id
+
+  const [source, setSource] = useState(initialSource)
+  const [dest, setDest] = useState(initialDest)
   const [type, setType] = useState('Loan')
   const [itemName, setItemName] = useState('Espresso beans')
   const [qty, setQty] = useState('2')
   const [unit, setUnit] = useState('kg')
+
+  useEffect(() => {
+    if (isDestLocked && branchFilter) {
+      setDest(branchFilter)
+      setSource((prev) => (prev === branchFilter ? (BRANCHES.find((b) => b.id !== branchFilter) || BRANCHES[0]).id : prev))
+    }
+  }, [isDestLocked, branchFilter])
 
   // Smart Transfer (Text / Photo) modal state
   const [showSmartModal, setShowSmartModal] = useState(false)
@@ -1060,7 +1072,7 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
       return {
         id: `TRF-SMART-${Date.now()}-${idx}`,
         rawLine,
-        itemName: bestMatch ? bestMatch.name : cleaned || rawLine,
+        itemName: bestMatch ? (lang === 'ar' ? translateProductNameAr(bestMatch.name) : bestMatch.name) : cleaned || rawLine,
         qty: String(parsedQty > 0 ? parsedQty : 1),
         unit: detectedUnit || bestMatch?.unit || 'pcs',
         matched: Boolean(bestMatch),
@@ -1098,12 +1110,23 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
           <div>
             <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'من فرع (المصدر)' : 'Source'}</label>
             <select className="input" style={{ width: '100%' }} value={source} onChange={(e) => setSource(e.target.value)}>
-              {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
+              {BRANCHES.filter((b) => !isDestLocked || b.id !== dest).map((b) => (
+                <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>
+              ))}
             </select>
           </div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'إلى فرع (الوجهة)' : 'Destination'}</label>
-            <select className="input" style={{ width: '100%' }} value={dest} onChange={(e) => setDest(e.target.value)}>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>
+              {lang === 'ar' ? 'إلى فرع (الوجهة)' : 'Destination'}
+              {isDestLocked && <Lock size={11} style={{ marginInlineStart: 4, verticalAlign: 'middle', color: 'var(--primary)' }} />}
+            </label>
+            <select
+              className="input"
+              style={{ width: '100%', opacity: isDestLocked ? 0.85 : 1, background: isDestLocked ? '#f3f7f4' : undefined }}
+              value={dest}
+              disabled={isDestLocked}
+              onChange={(e) => setDest(e.target.value)}
+            >
               {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
             </select>
           </div>
@@ -1140,7 +1163,9 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
         </div>
         {source === dest && (
           <div style={{ fontSize: 12, color: 'var(--red-text)', marginTop: 6 }}>
-            TRF01: Source and destination cannot be identical. (Same-warehouse use is an internal issue, not a transfer.)
+            {lang === 'ar'
+              ? 'لا يمكن أن يكون فرع المصدر وفرع الوجهة نفس المطعم.'
+              : 'TRF01: Source and destination cannot be identical. (Same-warehouse use is an internal issue, not a transfer.)'}
           </div>
         )}
       </div>
@@ -1166,12 +1191,23 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
               <div>
                 <label style={{ fontSize: 12, fontWeight: 700 }}>{lang === 'ar' ? 'من فرع (المصدر)' : 'From (Source)'}</label>
                 <select className="input" style={{ width: '100%' }} value={source} onChange={(e) => setSource(e.target.value)}>
-                  {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
+                  {BRANCHES.filter((b) => !isDestLocked || b.id !== dest).map((b) => (
+                    <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>
+                  ))}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700 }}>{lang === 'ar' ? 'إلى فرع (الوجهة)' : 'To (Destination)'}</label>
-                <select className="input" style={{ width: '100%' }} value={dest} onChange={(e) => setDest(e.target.value)}>
+                <label style={{ fontSize: 12, fontWeight: 700 }}>
+                  {lang === 'ar' ? 'إلى فرع (الوجهة)' : 'To (Destination)'}
+                  {isDestLocked && <Lock size={11} style={{ marginInlineStart: 4, verticalAlign: 'middle', color: 'var(--primary)' }} />}
+                </label>
+                <select
+                  className="input"
+                  style={{ width: '100%', opacity: isDestLocked ? 0.85 : 1, background: isDestLocked ? '#f3f7f4' : undefined }}
+                  value={dest}
+                  disabled={isDestLocked}
+                  onChange={(e) => setDest(e.target.value)}
+                >
                   {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
                 </select>
               </div>
@@ -1322,14 +1358,14 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
         <table>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Route</th>
-              <th>Type</th>
-              <th>Item</th>
-              <th>Dispatched / Received</th>
-              <th>Return Due</th>
-              <th>Status</th>
-              <th>Destination Action</th>
+              <th>{lang === 'ar' ? 'رقم التحويل' : 'ID'}</th>
+              <th>{lang === 'ar' ? 'المسار' : 'Route'}</th>
+              <th>{lang === 'ar' ? 'النوع' : 'Type'}</th>
+              <th>{lang === 'ar' ? 'الصنف' : 'Item'}</th>
+              <th>{lang === 'ar' ? 'المرسل / المستلم' : 'Dispatched / Received'}</th>
+              <th>{lang === 'ar' ? 'موعد الإرجاع' : 'Return Due'}</th>
+              <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+              <th>{lang === 'ar' ? 'إجراء الوجهة' : 'Destination Action'}</th>
             </tr>
           </thead>
           <tbody>
@@ -1337,8 +1373,8 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
               <tr key={tr.id}>
                 <td><strong>{tr.id}</strong></td>
                 <td><ArrowRightLeft size={14} style={{ marginInlineEnd: 5 }} />{branchName(tr.sourceBranchId, lang)} → {branchName(tr.destBranchId, lang)}</td>
-                <td>{tr.type}</td>
-                <td>{tr.emoji} <strong>{tr.itemName}</strong></td>
+                <td>{lang === 'ar' ? (tr.type === 'Loan' ? 'إعارة مؤقتة' : 'تحويل دائم') : tr.type}</td>
+                <td>{tr.emoji} <strong>{lang === 'ar' ? translateProductNameAr(tr.itemName) : tr.itemName}</strong></td>
                 <td>{tr.dispatchedQty} / {tr.receivedQty} {tr.unit}</td>
                 <td>{tr.returnDueDate || '—'}</td>
                 <td>

@@ -24,6 +24,7 @@ import {
   matchesSearchQuery,
   normalizeArabicDigits,
   normalizeSearchText,
+  translateProductNameAr,
 } from '../data/inventoryUtils'
 import { translateCategory } from '../data/i18n'
 
@@ -218,7 +219,7 @@ export default function NewRequestView({
         id: itemId,
         posterId: it.poster_id,
         name: ov?.name || it.name,
-        nameAr: ov?.name || curatedMatch?.nameAr || it.name,
+        nameAr: ov?.name || curatedMatch?.nameAr || translateProductNameAr(it.name),
         spec: ov?.spec || [it.poster_category || subCat, `Poster #${it.poster_id}`].join(' · '),
         category: uiCat,
         subCategory: subCat || uiCat,

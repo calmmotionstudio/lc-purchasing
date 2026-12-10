@@ -1,7 +1,12 @@
 import React, { useState } from 'react'
-import { CheckCircle2, ArrowRightLeft, Database, ShieldAlert, Lock, History, Plus, AlertTriangle, ClipboardCheck } from 'lucide-react'
+import { CheckCircle2, ArrowRightLeft, Database, ShieldAlert, Lock, History, Plus, AlertTriangle, ClipboardCheck, Camera, FileText, X } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
-import { isCategoryAllowedForRole } from '../data/inventoryUtils'
+import {
+  isCategoryAllowedForRole,
+  expandArabicQuery,
+  normalizeArabicDigits,
+  normalizeSearchText,
+} from '../data/inventoryUtils'
 
 const branchName = (id, lang) => {
   const b = BRANCHES.find((x) => x.id === id)
@@ -990,9 +995,82 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
   const [qty, setQty] = useState('2')
   const [unit, setUnit] = useState('kg')
 
+  // Smart Transfer (Text / Photo) modal state
+  const [showSmartModal, setShowSmartModal] = useState(false)
+  const [smartText, setSmartText] = useState('')
+  const [smartPhotoUrl, setSmartPhotoUrl] = useState('')
+  const [smartPhotoName, setSmartPhotoName] = useState('')
+  const [parsedRows, setParsedRows] = useState([])
+
+  const allCatalogNames = React.useMemo(() => {
+    const map = new Map()
+    const branchSnap = state.posterSnapshot?.branches?.[source]?.items || []
+    for (const it of [...CURATED_CATALOG, ...branchSnap]) {
+      if (it?.name && !map.has(it.name.toLowerCase())) {
+        map.set(it.name.toLowerCase(), { name: it.name, nameAr: it.nameAr || it.name, unit: it.unit || 'pcs' })
+      }
+    }
+    return Array.from(map.values())
+  }, [state.posterSnapshot, source])
+
+  const parseTransferTextToRows = (rawText) => {
+    const lines = String(rawText || '')
+      .split(/\r?\n|[;،]+|,(?!\d)/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+    return lines.map((rawLine, idx) => {
+      const asciiLine = normalizeArabicDigits(rawLine)
+      const qtyMatch = asciiLine.match(/(\d+(?:[.,]\d+)?)/)
+      const parsedQty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
+      let detectedUnit = ''
+      if (/\b(kg|kilo)\b|كيلو|كجم/i.test(asciiLine)) detectedUnit = 'kg'
+      else if (/\b(l|lt|ltr|liter|litre)\b|لتر/i.test(asciiLine)) detectedUnit = 'L'
+      else if (/\b(box|boxes)\b|صندوق/i.test(asciiLine)) detectedUnit = 'box (12 pcs)'
+      else if (/\b(case|cases|carton)\b|كرتونة/i.test(asciiLine)) detectedUnit = 'case (24 pcs)'
+      else if (/\b(pack|packs|bag)\b|كيس|عبوة/i.test(asciiLine)) detectedUnit = 'pack'
+
+      const cleaned = asciiLine
+        .toLowerCase()
+        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
+        .replace(/\b(kg|kilo|g|gr|l|lt|ltr|liter|litre|ml|pcs|pc|pack|packs|box|boxes|case|cases|carton|btl|bottle|bottles)\b/gi, ' ')
+        .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|صندوق|كيس|زجاجه|عبوه)/g, ' ')
+        .replace(/[-:–—•*.,/()]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      const expanded = expandArabicQuery(cleaned)
+      let bestMatch = null
+      let bestScore = 0
+      for (const it of allCatalogNames) {
+        const nLow = normalizeSearchText(it.name)
+        if (nLow === normalizeSearchText(cleaned)) {
+          bestMatch = it
+          bestScore = 100
+          break
+        }
+        let score = 0
+        if (cleaned && nLow.includes(normalizeSearchText(cleaned))) score += 50
+        for (const term of expanded) {
+          if (term.length >= 2 && nLow.includes(term)) score += 35
+        }
+        if (score > bestScore) {
+          bestScore = score
+          bestMatch = it
+        }
+      }
+      return {
+        id: `TRF-SMART-${Date.now()}-${idx}`,
+        rawLine,
+        itemName: bestMatch ? bestMatch.name : cleaned || rawLine,
+        qty: String(parsedQty > 0 ? parsedQty : 1),
+        unit: detectedUnit || bestMatch?.unit || 'pcs',
+        matched: Boolean(bestMatch),
+      }
+    })
+  }
+
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h1 className="page-title">
             {lang === 'ar' ? 'التحويلات والإعارات بين الفروع' : 'Transfers, Loans & Transport (TRF01–TRF08)'}
@@ -1003,44 +1081,61 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
               : 'Source custodian dispatches; destination receiver independently confirms actual arrival.'}
           </p>
         </div>
+        <button
+          type="button"
+          className="btn btn-outline order-smart-btn"
+          onClick={() => setShowSmartModal(true)}
+        >
+          <Camera size={15} />
+          <FileText size={15} />
+          <span>{lang === 'ar' ? 'تحويل ذكي (نص / صورة)' : 'Smart Transfer (Text / Photo)'}</span>
+        </button>
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-title">New Inter-Branch Transfer / Loan</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, alignItems: 'end' }}>
+        <div className="card-title">{lang === 'ar' ? 'تحويل / إعارة جديدة بين الفروع' : 'New Inter-Branch Transfer / Loan'}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10, alignItems: 'end' }}>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Source</label>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'من فرع (المصدر)' : 'Source'}</label>
             <select className="input" style={{ width: '100%' }} value={source} onChange={(e) => setSource(e.target.value)}>
-              {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
             </select>
           </div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Destination</label>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'إلى فرع (الوجهة)' : 'Destination'}</label>
             <select className="input" style={{ width: '100%' }} value={dest} onChange={(e) => setDest(e.target.value)}>
-              {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
             </select>
           </div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Type</label>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'النوع' : 'Type'}</label>
             <select className="input" style={{ width: '100%' }} value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="Loan">Temporary Loan</option>
-              <option value="Permanent transfer">Permanent Transfer</option>
+              <option value="Loan">{lang === 'ar' ? 'إعارة مؤقتة' : 'Temporary Loan'}</option>
+              <option value="Permanent transfer">{lang === 'ar' ? 'تحويل دائم' : 'Permanent Transfer'}</option>
             </select>
           </div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Item</label>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'الصنف' : 'Item'}</label>
             <input className="input" style={{ width: '100%' }} value={itemName} onChange={(e) => setItemName(e.target.value)} />
           </div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Qty ({unit})</label>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'الكمية' : 'Qty'}</label>
             <input type="number" className="input" style={{ width: '100%' }} value={qty} onChange={(e) => setQty(e.target.value)} />
+          </div>
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'الوحدة' : 'Unit'}</label>
+            <select className="input" style={{ width: '100%' }} value={unit} onChange={(e) => setUnit(e.target.value)}>
+              {['kg', 'pcs', 'L', 'box (12 pcs)', 'case (24 pcs)', 'pack', 'carton'].map((u) => (
+                <option key={u} value={u}>{u}</option>
+              ))}
+            </select>
           </div>
           <button
             className="btn btn-primary"
-            disabled={source === dest || Number(qty) <= 0}
-            onClick={() => onCreateTransfer({ sourceBranchId: source, destBranchId: dest, type, itemName, qty: Number(qty), unit })}
+            disabled={source === dest || Number(qty) <= 0 || !itemName.trim()}
+            onClick={() => onCreateTransfer({ sourceBranchId: source, destBranchId: dest, type, itemName: itemName.trim(), qty: Number(qty), unit })}
           >
-            <Plus size={16} /> Dispatch
+            <Plus size={16} /> {lang === 'ar' ? 'إرسال' : 'Dispatch'}
           </button>
         </div>
         {source === dest && (
@@ -1049,6 +1144,179 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
           </div>
         )}
       </div>
+
+      {showSmartModal && (
+        <div className="modal-backdrop" onClick={() => setShowSmartModal(false)}>
+          <div className="modal-box" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 18 }}>
+                {lang === 'ar' ? 'تحويل ذكي (نص أو صورة القائمة)' : 'Smart Transfer List (Text or Photo)'}
+              </h2>
+              <button type="button" className="btn btn-outline" style={{ padding: '4px 8px' }} onClick={() => setShowSmartModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <p className="page-subtitle" style={{ marginBottom: 12 }}>
+              {lang === 'ar'
+                ? 'الصق قائمة الأصناف المأخوذة من المطعم الآخر (سطر لكل صنف أو مفصولة بفاصلة) و/أو أرفق صورة الورقة — وسيتم تحويلها تلقائياً لبطاقات تحويل.'
+                : 'Paste the list of items requested/taken from the other restaurant (one per line or comma-separated) and/or attach a photo — each item becomes a transfer line.'}
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginBottom: 12 }}>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700 }}>{lang === 'ar' ? 'من فرع (المصدر)' : 'From (Source)'}</label>
+                <select className="input" style={{ width: '100%' }} value={source} onChange={(e) => setSource(e.target.value)}>
+                  {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700 }}>{lang === 'ar' ? 'إلى فرع (الوجهة)' : 'To (Destination)'}</label>
+                <select className="input" style={{ width: '100%' }} value={dest} onChange={(e) => setDest(e.target.value)}>
+                  {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700 }}>{lang === 'ar' ? 'النوع' : 'Type'}</label>
+                <select className="input" style={{ width: '100%' }} value={type} onChange={(e) => setType(e.target.value)}>
+                  <option value="Loan">{lang === 'ar' ? 'إعارة مؤقتة' : 'Temporary Loan'}</option>
+                  <option value="Permanent transfer">{lang === 'ar' ? 'تحويل دائم' : 'Permanent Transfer'}</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                {lang === 'ar' ? '١. أرفق صورة القائمة / البضاعة (اختياري):' : '1. Attach photo of list / items (optional):'}
+              </label>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <label className="btn btn-outline" style={{ cursor: 'pointer' }}>
+                  <Camera size={15} />
+                  <span>{smartPhotoName || (lang === 'ar' ? 'اختر صورة أو صوّر بالكاميرا' : 'Choose or Take Photo')}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setSmartPhotoName(file.name)
+                      const reader = new FileReader()
+                      reader.onload = () => setSmartPhotoUrl(String(reader.result || ''))
+                      reader.readAsDataURL(file)
+                    }}
+                  />
+                </label>
+              </div>
+              {smartPhotoUrl && (
+                <div style={{ marginTop: 8 }}>
+                  <img src={smartPhotoUrl} alt={smartPhotoName} style={{ maxHeight: 130, borderRadius: 8, border: '1px solid var(--border)' }} />
+                </div>
+              )}
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                {lang === 'ar' ? '٢. اكتب أو الصق الأصناف (سطر لكل صنف أو مفصولة بفاصلة):' : '2. Write or paste items (one per line or comma-separated):'}
+              </label>
+              <textarea
+                className="textarea"
+                rows={4}
+                style={{ width: '100%', padding: '10px 12px', fontSize: 14, lineHeight: 1.5 }}
+                placeholder={lang === 'ar' ? 'مثال:\n2 كيلو طماطم\n3 كولا, 1 صندوق تونيك' : 'Examples:\n2 kg tomato\n3 cola, 1 box tonic'}
+                value={smartText}
+                onChange={(e) => setSmartText(e.target.value)}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={!smartText.trim()}
+                  onClick={() => setParsedRows(parseTransferTextToRows(smartText))}
+                >
+                  {lang === 'ar' ? 'تحليل القائمة تلقائياً' : 'Parse List Automatically'}
+                </button>
+              </div>
+            </div>
+
+            {parsedRows.length > 0 && (
+              <div style={{ marginBottom: 12, maxHeight: 240, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 10, padding: 8 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                  {lang === 'ar' ? `تم التعرف على ${parsedRows.length} صنف:` : `Parsed ${parsedRows.length} item(s):`}
+                </div>
+                {parsedRows.map((pr, i) => (
+                  <div key={pr.id} style={{ display: 'grid', gridTemplateColumns: '1fr 72px 110px 32px', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+                    <input
+                      className="input"
+                      value={pr.itemName}
+                      onChange={(e) => setParsedRows((prev) => prev.map((x, j) => (j === i ? { ...x, itemName: e.target.value } : x)))}
+                    />
+                    <input
+                      type="number"
+                      className="input"
+                      value={pr.qty}
+                      onChange={(e) => setParsedRows((prev) => prev.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))}
+                    />
+                    <select
+                      className="input"
+                      value={pr.unit}
+                      onChange={(e) => setParsedRows((prev) => prev.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))}
+                    >
+                      {Array.from(new Set([pr.unit, 'kg', 'pcs', 'L', 'box (12 pcs)', 'case (24 pcs)', 'pack', 'carton'])).map((u) => (
+                        <option key={u} value={u}>{u}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: '4px 6px', color: '#b91c1c' }}
+                      onClick={() => setParsedRows((prev) => prev.filter((_, j) => j !== i))}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setShowSmartModal(false)}>
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={source === dest || (parsedRows.length === 0 && !smartPhotoUrl)}
+                onClick={() => {
+                  const list =
+                    parsedRows.length > 0
+                      ? parsedRows.filter((r) => r.itemName.trim() && Number(r.qty) > 0)
+                      : [{ itemName: smartPhotoName || 'Photo Transfer List', qty: '1', unit: 'pcs' }]
+                  list.forEach((r) => {
+                    onCreateTransfer({
+                      sourceBranchId: source,
+                      destBranchId: dest,
+                      type,
+                      itemName: r.itemName.trim(),
+                      qty: Number(r.qty),
+                      unit: r.unit,
+                    })
+                  })
+                  setSmartText('')
+                  setSmartPhotoUrl('')
+                  setSmartPhotoName('')
+                  setParsedRows([])
+                  setShowSmartModal(false)
+                }}
+              >
+                <CheckCircle2 size={15} />
+                {lang === 'ar'
+                  ? `إرسال (${parsedRows.length || 1})`
+                  : `Dispatch All (${parsedRows.length || 1})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="table-wrap">
         <table>

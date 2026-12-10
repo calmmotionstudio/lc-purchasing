@@ -1039,16 +1039,16 @@ export function classifyOperatingOrAsset(item) {
   const n = `${item?.name || ''} ${item?.spec || ''} ${item?.subType || ''}`.toLowerCase()
 
   // 1. Assets
-  if (/(pos\b|printer|tablet|ipad|router|camera|cctv|network|lock\s*16|rolls?\s*cashier)/.test(n)) {
+  if (/(pos\b|printer|tablet|ipad|router|camera|cctv|network|lock\s*16|rolls?\s*cashier|visa\s*machine|charger\s*cable|power\s*plug|adapter)/.test(n)) {
     return { cat: 'Assets', sub: 'POS & IT Equipment' }
   }
-  if (/(furniture|table\b|chair|sofa|umbrella|lamp\b|fixture|decor)/.test(n)) {
+  if (/(furniture|table\b|chair|sofa|umbrella|lamp\b|lighting|fixture|decor)/.test(n) && !/(table\s*linen|tablecloth|table\s*napkin|table\s*decor|tableware)/.test(n)) {
     return { cat: 'Assets', sub: 'Furniture & Fixtures' }
   }
-  if (/(coffee\s*machine|espresso\s*machine|coffee\s*grinder|blender|ice\s*maker|drier\s*machine|juicer|chafing|catering)/.test(n)) {
+  if (/(coffee\s*machine|espresso\s*machine|coffee\s*grinder|blender|ice\s*maker|ice\s*crusher|drier\s*machine|juicer|chafing|catering)/.test(n)) {
     return { cat: 'Assets', sub: 'Bar, Coffee & Catering Equipment' }
   }
-  if (/(refrigerat|freezer|fridge\b|oven\b|grill|fryer|range\b|hood\b|salamander|dishwasher\s*machine|slicer|small\s*equipment|equipment)/.test(n) && !/(bag|spray|cleaner|tablet|sponge)/.test(n)) {
+  if (/(refrigerat|freezer|fridge\b|oven\b|grill|fryer|range\b|hood\b|salamander|dishwasher\s*machine|glass\s*washer|heater\b|slicer|small\s*equipment|equipment)/.test(n) && !/(bag|spray|cleaner|tablet|sponge|bar\s*equipment)/.test(n)) {
     return { cat: 'Assets', sub: 'Kitchen & Refrigeration Equipment' }
   }
 
@@ -1056,22 +1056,22 @@ export function classifyOperatingOrAsset(item) {
   if (/(uniform|apron|chef\s*jacket|shirt|cap\b|hairnet|heirnet|workwear)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Uniforms & Workwear' }
   }
-  if (/(table\s*linen|tablecloth|table\s*napkin|placemat|coaster|ashtray|folder|bill\s*presenter|candle|salt.*mill|pepper.*mill)/.test(n) || explicit === 'Linen & Textiles') {
+  if (/(table\s*linen|tablecloth|table\s*napkin|table\s*decor|placemat|coaster|ashtray|folder|bill\s*presenter|candle|blanket|flower\s*vase|salt\s*(&|and)\s*pepper|salt.*mill|pepper.*mill)/.test(n) || explicit === 'Linen & Textiles') {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Table Linen & Accessories' }
   }
-  if (/(fork|knife|knives|spoon|cutlery|silverware|chopstick)/.test(n) && !/(plastic|wood|disposable|bar\s*knife)/.test(n)) {
+  if (/(fork|knife|knives|spoon|cutlery|silverware|chopstick)/.test(n) && !/(plastic|wood|disposable|bar\s*knife|bar\s*spoon|honey\s*spoon|cutlery\s*box|cutlery\s*jar)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Silverware' }
   }
-  if (/(glass\b|glasses|glassware|goblet|tumbler|hi-?ball|old\s*fashion|cocktail|martini|wine\s*glass|champagne|beer\s*glass|hurricane|daiquiri|tulip|shot\s*glass|latte\s*glass)/.test(n)) {
-    return { cat: 'Operating Supplies & Smallwares', sub: 'Glassware' }
-  }
-  if (/(plate|bowl|saucer|dinnerware|porcelain|espresso\s*cup|cappuccino|americano|mug\b|underline)/.test(n) && !/(foam|paper|plastic|take\s*away|silver\s*plate|420|1135)/.test(n)) {
-    return { cat: 'Operating Supplies & Smallwares', sub: 'Dinnerware' }
-  }
-  if (/(shaker|jigger|measure|muddler|bar\s*spoon|bar\s*strainer|bar\s*knife|milk\s*pitcher|milk\s*jar|tamper|knock\s*box|tea\s*pot|ice\s*bucket|ice\s*tong)/.test(n)) {
+  if (/(glass\s*measure|glass\s*jar\s*for\s*dry|milk\s*pitcher|milk\s*carafe|milk\s*jar|shaker|jigger|measure|muddler|bar\s*spoon|bar\s*strainer|bar\s*knife|bar\s*storage|barware|ice\s*pockets|ice\s*scoop|ice\s*cream\s*scoop|ice\s*bucket|ice\s*tong|champagne\s*(bucket|cooler)|wine\s*stand|garnish\s*box|tea\s*box|honey\s*spoon|citrus\s*squeezer|hawthorne|boston\s*shaker|tamper|knock\s*box|tea\s*pot)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Bar & Coffee Smallwares' }
   }
-  if (/(tray|pitcher|jug|cloche|sauce\s*boat|sugar\s*jar|cutlery\s*jar|cutlery\s*box|serviceware|coaster)/.test(n)) {
+  if (/(glass\b|glasses|glassware|goblet|tumbler|hi-?ball|high\s*ball|old\s*fashion|cocktail|martini|wine\s*glass|champagne|beer\s*glass|hurricane|daiquiri|tulip|shot|latte\s*glass)/.test(n)) {
+    return { cat: 'Operating Supplies & Smallwares', sub: 'Glassware' }
+  }
+  if (/(plate|bowl|saucer|dinnerware|porcelain|ceramic|espresso\s*cup|cappuccino|americano|long\s*cup|mug\b|underliner|coffee\s*&\s*tea|wings\s*holder|soup\s*holder|ice\s*cream\s*cup)/.test(n) && !/(foam|paper|plastic|take\s*away|silver\s*plate|420|1135)/.test(n)) {
+    return { cat: 'Operating Supplies & Smallwares', sub: 'Dinnerware' }
+  }
+  if (/(tray|pitcher|carafe|jug|cloche|skillet|basket|sauce\s*boat|sugar\s*jar|cutlery\s*jar|cutlery\s*box|serviceware|serving\s*tool)/.test(n) && !/(frying\s*basket|stainless\s*basket)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Serviceware' }
   }
   if (/(sponge|sponsh|soap|dettol|sanitizer|disinfectant|bactrojell|descaler|dishwasher|d-fence|polish|wipe|wiper|broom|mop|moub|squeegee|squazer|sweeper|duster|glove|tissue|hand\s*paper|air\s*fresh|pest|cleaning|hygiene|gel\b|alcohol\s*70)/.test(n) || item?.category === 'Cleaning') {
@@ -1080,10 +1080,10 @@ export function classifyOperatingOrAsset(item) {
   if (/(take\s*away|takeaway|foam|container|garbage|trash|bag\b|bags\b|foil|cling|stretch|rolle|roll\s*silver|napkin|napken|straw|tooth\s*pick|skewer|kebab\s*stick|cup\s*one\s*way|cup\s*take|lid|cover|silver\s*plate|silver\s*leaf|plate\s*420|1135|gas\s*cyl|charcoal)/.test(n) || item?.category === 'Consumables' || explicit === 'Consumables') {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Packaging & Disposables' }
   }
-  if (/(tongs|whisk|strainer|peeler|cutting\s*board|frying\s*basket|stainless\s*basket|kitchen\s*tool|smallware|thermometer|spatula|pan\b|pot\b)/.test(n) || explicit === 'Kitchen & Bar Tools') {
+  if (/(tongs|whisk|strainer|peeler|cutting\s*board|frying\s*basket|stainless\s*basket|kitchen\s*tool|smallware|thermometer|spatula|squeezer\s*bottle|pan\b|pot\b)/.test(n) || explicit === 'Kitchen & Bar Tools') {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Kitchen Smallwares' }
   }
-  if (explicit === 'Tableware & Glassware') {
+  if (/(tableware)/.test(n) || explicit === 'Tableware & Glassware') {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Dinnerware' }
   }
 

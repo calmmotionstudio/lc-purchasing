@@ -2216,4 +2216,9 @@ tr.selected td {
   .scroll-top-fab {
     bottom: 78px;
   }
+  .trf-dispatch-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+  }
 }

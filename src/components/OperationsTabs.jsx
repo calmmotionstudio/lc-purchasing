@@ -1131,7 +1131,7 @@ export function TransfersView({ state, lang, onCreateTransfer, onAcceptTransfer 
             </select>
           </div>
           <button
-            className="btn btn-primary"
+            className="btn btn-primary trf-dispatch-btn"
             disabled={source === dest || Number(qty) <= 0 || !itemName.trim()}
             onClick={() => onCreateTransfer({ sourceBranchId: source, destBranchId: dest, type, itemName: itemName.trim(), qty: Number(qty), unit })}
           >

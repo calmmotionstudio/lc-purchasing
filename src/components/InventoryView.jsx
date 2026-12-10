@@ -171,7 +171,8 @@ export default function InventoryView({
       const isBarMilk = role.id === 'bartender' && item.category === 'Food' && /\b(milk|lamar)\b/i.test(item.name)
       const isDrink = item.category === 'Drinks' || (item.isPoster && item.category === 'Drinks') || item.subType === 'Drinks' || isBarMilk
       if (!isDrink) return false
-      if (invDrinkSub === 'All' || isBarMilk) return true
+      if (invDrinkSub === 'All') return true
+      if (isBarMilk) return invDrinkSub === 'Dairy & Eggs'
       return (item.foodSub || item.subType || 'Beverages') === invDrinkSub
     }
     if (catId === 'Food') {

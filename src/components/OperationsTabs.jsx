@@ -1623,7 +1623,11 @@ export function IntegrationsView({ state, role }) {
 export function HistoryView({ state, branchFilter, role, lang }) {
   const canSeePrices = role ? role.canViewPrices : true
   const pos = (state.pos || []).filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
+  const transfers = (state.transfers || []).filter(
+    (tr) => branchFilter === 'all' || tr.sourceBranchId === branchFilter || tr.destBranchId === branchFilter
+  )
   const logs = (state.auditLog || []).filter((a) => branchFilter === 'all' || a.branchId === branchFilter || a.branchId === 'all')
+  const [showActivityLog, setShowActivityLog] = useState(role?.id !== 'owner' && role?.id !== 'cost_control')
 
   const fullyReceived = pos.filter((p) => p.status === 'Received' && p.receivedQty >= p.orderedQty).length
   const issueCount = pos.filter((p) => p.status === 'Part received' || p.receivedQty < p.orderedQty && p.receivedQty > 0).length +
@@ -1680,121 +1684,201 @@ export function HistoryView({ state, branchFilter, role, lang }) {
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-title">
-          <span>{lang === 'ar' ? 'الطلبات مقابل الاستلام الفعلي' : 'Orders vs Actual Received'}</span>
-          <span className="pill pill-gray">{pos.length} {lang === 'ar' ? 'طلب' : 'orders'}</span>
+          <span>{lang === 'ar' ? 'الطلبات' : 'Orders'}</span>
+          <span className="pill pill-gray">{pos.length + transfers.length} {lang === 'ar' ? 'طلب' : 'orders'}</span>
         </div>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table>
             <thead>
               <tr>
-                <th>{lang === 'ar' ? 'التاريخ / رقم الأمر' : 'Date / PO #'}</th>
-                <th>{lang === 'ar' ? 'المطعم والمرسل' : 'Restaurant'}</th>
+                <th>{lang === 'ar' ? 'التاريخ / رقم الطلب' : 'Date / Order #'}</th>
+                <th>{lang === 'ar' ? 'المطعم والمرسل' : 'Restaurant / Route'}</th>
                 <th>{lang === 'ar' ? 'الصنف' : 'Item'}</th>
                 <th>{lang === 'ar' ? 'المطلوب' : 'Ordered'}</th>
                 <th>{lang === 'ar' ? 'المستلم' : 'Received'}</th>
-                <th>{lang === 'ar' ? 'الفرق / الملاحظات' : 'Variance / Notes'}</th>
+                <th>{lang === 'ar' ? 'الناقص / الملاحظات' : 'Missing / Notes'}</th>
                 {canSeePrices && <th>{lang === 'ar' ? 'المورد والتكلفة' : 'Supplier & Cost'}</th>}
                 <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
               </tr>
             </thead>
             <tbody>
-              {pos.length === 0 ? (
+              {pos.length === 0 && transfers.length === 0 ? (
                 <tr>
                   <td colSpan={canSeePrices ? 8 : 7} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>
-                    No orders sent yet.
+                    {lang === 'ar' ? 'لا توجد طلبات مرسلة بعد.' : 'No orders sent yet.'}
                   </td>
                 </tr>
               ) : (
-                pos.map((p) => {
-                  const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
-                  const linkedIssue = (state.discrepancies || []).find((d) => d.refDoc === p.id)
-                  const isOk = p.status === 'Received' && diff >= 0 && !linkedIssue
-                  const hasProblem = Boolean(linkedIssue) || (p.receivedQty > 0 && diff < 0)
-                  return (
-                    <tr key={p.id}>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>{p.id}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.sentAt || p.expectedDate}</div>
-                      </td>
-                      <td>
-                        <div>{branchName(p.branchId, lang)}</div>
-                        {p.requestedBy && (
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                            {lang === 'ar' ? 'الطلب من:' : 'From:'} <strong>{p.requestedBy}</strong>
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        <strong>{p.emoji} {lang === 'ar' ? p.itemNameAr || p.itemName : p.itemName}</strong>
-                      </td>
-                      <td><strong>{p.orderedQty} {p.unit}</strong></td>
-                      <td>
-                        <strong style={{ color: hasProblem ? '#be123c' : p.receivedQty > 0 ? '#15803d' : 'var(--text-muted)' }}>
-                          {p.receivedQty || 0} {p.unit}
-                        </strong>
-                      </td>
-                      <td style={{ fontSize: 12.5 }}>
-                        {linkedIssue ? (
-                          <span style={{ color: '#be123c', fontWeight: 600 }}>
-                            {linkedIssue.condition || linkedIssue.type}
-                            {diff < 0 ? ` (${diff} ${p.unit})` : ''}
-                          </span>
-                        ) : p.receivedQty > 0 ? (
-                          <span style={{ color: '#15803d' }}>Matched ({p.lastReceiptNote || 'OK'})</span>
-                        ) : (
-                          <span style={{ color: 'var(--text-muted)' }}>Awaiting delivery</span>
-                        )}
-                      </td>
-                      {canSeePrices && (
+                <>
+                  {pos.map((p) => {
+                    const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
+                    const missingQty = diff < 0 ? Math.abs(diff) : 0
+                    const linkedIssue = (state.discrepancies || []).find((d) => d.refDoc === p.id)
+                    const isOk = p.status === 'Received' && diff >= 0 && !linkedIssue
+                    const hasProblem = Boolean(linkedIssue) || (p.receivedQty > 0 && diff < 0)
+                    return (
+                      <tr key={p.id}>
                         <td>
-                          <div style={{ fontWeight: 600 }}>{p.supplier}</div>
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                            EGP {Number(p.invoiceAmount || 0).toLocaleString()}
+                          <div style={{ fontWeight: 700 }}>{p.id}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.sentAt || p.expectedDate}</div>
+                        </td>
+                        <td>
+                          <div>{branchName(p.branchId, lang)}</div>
+                          {p.requestedBy && (
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {lang === 'ar' ? 'الطلب من:' : 'From:'} <strong>{p.requestedBy}</strong>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <strong>{p.emoji} {lang === 'ar' ? translateProductNameAr(p.itemNameAr || p.itemName) : p.itemName}</strong>
+                        </td>
+                        <td><strong>{p.orderedQty} {p.unit}</strong></td>
+                        <td>
+                          <strong style={{ color: hasProblem ? '#be123c' : p.receivedQty > 0 ? '#15803d' : 'var(--text-muted)' }}>
+                            {p.receivedQty || 0} {p.unit}
+                          </strong>
+                        </td>
+                        <td style={{ fontSize: 12.5 }}>
+                          {linkedIssue ? (
+                            <span style={{ color: '#be123c', fontWeight: 600 }}>
+                              {linkedIssue.condition || linkedIssue.type}
+                              {missingQty > 0 ? ` · Missing ${missingQty} ${p.unit}` : ''}
+                            </span>
+                          ) : missingQty > 0 && p.receivedQty > 0 ? (
+                            <span style={{ color: '#be123c', fontWeight: 600 }}>
+                              {lang === 'ar' ? `ناقص ${missingQty} ${p.unit}` : `Not arrived: ${missingQty} ${p.unit}`}
+                            </span>
+                          ) : p.receivedQty > 0 ? (
+                            <span style={{ color: '#15803d' }}>
+                              {lang === 'ar' ? 'مكتمل (0 ناقص)' : `All arrived (${p.lastReceiptNote || 'OK'})`}
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--text-muted)' }}>
+                              {lang === 'ar' ? `بانتظار التوصيل (${p.orderedQty} ${p.unit})` : `Pending arrival (${p.orderedQty} ${p.unit})`}
+                            </span>
+                          )}
+                        </td>
+                        {canSeePrices && (
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{p.supplier}</div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              EGP {Number(p.invoiceAmount || 0).toLocaleString()}
+                            </div>
+                          </td>
+                        )}
+                        <td>
+                          <span className={`pill ${isOk ? 'pill-green' : hasProblem ? 'pill-red' : 'pill-blue'}`}>
+                            {hasProblem ? (lang === 'ar' ? 'نقص / مشكلة' : 'Issue / Shortage') : p.status}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                  {transfers.map((tr) => {
+                    const missingTrf = Math.max(0, Number(((tr.dispatchedQty || 0) - (tr.receivedQty || 0)).toFixed(3)))
+                    const trfDone = tr.receivedQty >= tr.dispatchedQty
+                    return (
+                      <tr key={tr.id}>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>{tr.id}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            {lang === 'ar' ? 'تحويل بين الفروع' : 'Inter-Branch Transfer'}
                           </div>
                         </td>
-                      )}
-                      <td>
-                        <span className={`pill ${isOk ? 'pill-green' : hasProblem ? 'pill-red' : 'pill-blue'}`}>
-                          {hasProblem ? 'Issue / Shortage' : p.status}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })
+                        <td>
+                          <div>
+                            <ArrowRightLeft size={13} style={{ marginInlineEnd: 4 }} />
+                            {branchName(tr.sourceBranchId, lang)} → {branchName(tr.destBranchId, lang)}
+                          </div>
+                          {tr.owner && (
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {tr.owner}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <strong>{tr.emoji || '📦'} {lang === 'ar' ? translateProductNameAr(tr.itemName) : tr.itemName}</strong>
+                        </td>
+                        <td><strong>{tr.dispatchedQty} {tr.unit}</strong></td>
+                        <td>
+                          <strong style={{ color: trfDone ? '#15803d' : 'var(--text-muted)' }}>
+                            {tr.receivedQty || 0} {tr.unit}
+                          </strong>
+                        </td>
+                        <td style={{ fontSize: 12.5 }}>
+                          {trfDone ? (
+                            <span style={{ color: '#15803d' }}>{lang === 'ar' ? 'تم الاستلام بالكامل' : 'Arrived in full'}</span>
+                          ) : (
+                            <span style={{ color: 'var(--text-muted)' }}>
+                              {lang === 'ar' ? `بانتظار الاستلام (${missingTrf} ${tr.unit})` : `Not arrived yet (${missingTrf} ${tr.unit})`}
+                            </span>
+                          )}
+                        </td>
+                        {canSeePrices && (
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{lang === 'ar' ? 'تحويل داخلي' : 'Internal Transfer'}</div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>—</div>
+                          </td>
+                        )}
+                        <td>
+                          <span className={`pill ${trfDone ? 'pill-green' : 'pill-blue'}`}>
+                            {tr.status}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </>
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-title">
-          <span>Detailed Activity Timeline</span>
-          <span className="pill pill-gray">{logs.length} events</span>
+      {!showActivityLog ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-outline" onClick={() => setShowActivityLog(true)}>
+            {lang === 'ar' ? `عرض سجل نشاط الموقع (${logs.length})` : `Show Website Activity Log (${logs.length})`}
+          </button>
         </div>
-        <div className="table-wrap" style={{ border: 'none' }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Actor</th>
-                <th>Branch</th>
-                <th>Event</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((a) => (
-                <tr key={a.id}>
-                  <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{a.time}</td>
-                  <td><strong>{a.actor}</strong></td>
-                  <td>{branchName(a.branchId, lang)}</td>
-                  <td>{a.action}</td>
+      ) : (
+        <div className="card">
+          <div className="card-title">
+            <span>{lang === 'ar' ? 'سجل نشاط الموقع' : 'Website Activity Log'}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="pill pill-gray">{logs.length} {lang === 'ar' ? 'حدث' : 'events'}</span>
+              {(role?.id === 'owner' || role?.id === 'cost_control') && (
+                <button type="button" className="btn btn-outline" style={{ minHeight: 28, fontSize: 12, padding: '2px 10px' }} onClick={() => setShowActivityLog(false)}>
+                  {lang === 'ar' ? 'إخفاء' : 'Hide'}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="table-wrap" style={{ border: 'none' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Actor</th>
+                  <th>Branch</th>
+                  <th>Event</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {logs.map((a) => (
+                  <tr key={a.id}>
+                    <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{a.time}</td>
+                    <td><strong>{a.actor}</strong></td>
+                    <td>{branchName(a.branchId, lang)}</td>
+                    <td>{a.action}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

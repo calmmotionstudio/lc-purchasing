@@ -1074,10 +1074,10 @@ export function classifyOperatingOrAsset(item) {
   if (/(tray|pitcher|carafe|jug|cloche|skillet|basket|sauce\s*boat|sugar\s*jar|cutlery\s*jar|cutlery\s*box|serviceware|serving\s*tool)/.test(n) && !/(frying\s*basket|stainless\s*basket)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Serviceware' }
   }
-  if (/(sponge|sponsh|soap|dettol|sanitizer|disinfectant|bactrojell|descaler|dishwasher|d-fence|polish|wipe|wiper|broom|mop|moub|squeegee|squazer|sweeper|duster|glove|tissue|hand\s*paper|air\s*fresh|pest|cleaning|hygiene|gel\b|alcohol\s*70)/.test(n) || item?.category === 'Cleaning') {
+  if (/(sponge|sponsh|soap|dettol|sanitizer|disinfectant|bactrojell|descaler|dishwasher|d-fence|polish|wipe|wiper|broom|mop|moub|squeegee|squazer|sweeper|duster|glove|tissue|hand\s*paper|air\s*fresh|pest|cleaning|hygiene|gel\b|alcohol\s*70|steel\s*brush)/.test(n) || item?.category === 'Cleaning') {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Cleaning & Hygiene Supplies' }
   }
-  if (/(take\s*away|takeaway|foam|container|garbage|trash|bag\b|bags\b|foil|cling|stretch|rolle|roll\s*silver|napkin|napken|straw|tooth\s*pick|skewer|kebab\s*stick|cup\s*one\s*way|cup\s*take|lid|cover|silver\s*plate|silver\s*leaf|plate\s*420|1135|gas\s*cyl|charcoal)/.test(n) || item?.category === 'Consumables' || explicit === 'Consumables') {
+  if (/(take\s*away|takeaway|foam|container|garbage|trash|bag\b|bags\b|foil|cling|stretch|rolle|roll\s*silver|napkin|napken|straw|tooth\s*pick|skewer|kebab\s*stick|cup\s*one\s*way|cup\s*take|lid|cover|silver\s*plate|silver\s*leaf|plate\s*420|1135|sauce\s*bowl\s*square|gas\s*cyl|charcoal)/.test(n) || item?.category === 'Consumables' || explicit === 'Consumables') {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Packaging & Disposables' }
   }
   if (/(tongs|whisk|strainer|peeler|cutting\s*board|frying\s*basket|stainless\s*basket|kitchen\s*tool|smallware|thermometer|spatula|squeezer\s*bottle|pan\b|pot\b)/.test(n) || explicit === 'Kitchen & Bar Tools') {

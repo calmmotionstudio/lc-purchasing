@@ -36,6 +36,9 @@ export default function InventoryView({
 
   const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
   const [ownerBranchPicked, setOwnerBranchPicked] = useState(() => !isOwner || Boolean(branchFilter && branchFilter !== 'all'))
+  useEffect(() => {
+    if (branchFilter && branchFilter !== 'all') setOwnerBranchPicked(true)
+  }, [branchFilter])
   const [invCatOpen, setInvCatOpen] = useState(false)
   const [invCategory, setInvCategory] = useState(() => {
     if (role.allowedCategories?.length) return role.allowedCategories.includes('Food') ? 'Food' : role.allowedCategories[0]
@@ -48,18 +51,20 @@ export default function InventoryView({
     if (role.allowedCategories?.length) {
       const defCat = role.allowedCategories.includes('Food') ? 'Food' : role.allowedCategories[0]
       setInvCategory(defCat)
-      if (defCat === 'Food') setInvFoodSub('Meat & Seafood')
-    } else if (role.id === 'bartender') setInvCategory('Drinks')
-    else if (role.id === 'chef' || role.id === 'butchery') {
+      if (defCat === 'Food') setInvFoodSub('All')
+    } else if (role.id === 'bartender') {
+      setInvCategory('Drinks')
+      setInvDrinkSub('All')
+    } else if (role.id === 'chef' || role.id === 'butchery') {
       setInvCategory('Food')
-      setInvFoodSub('Meat & Seafood')
+      setInvFoodSub('All')
     } else setInvCategory('Operating Supplies & Smallwares')
     setInvCatOpen(false)
     setInvSearch('')
     setOnlyNeedsNaming(false)
   }, [role.id, role.allowedCategories])
-  const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
-  const [invDrinkSub, setInvDrinkSub] = useState('Beverages')
+  const [invFoodSub, setInvFoodSub] = useState('All')
+  const [invDrinkSub, setInvDrinkSub] = useState('All')
   const [invOpSub, setInvOpSub] = useState('All')
   const [invAssetSub, setInvAssetSub] = useState('All')
   const [invSearch, setInvSearch] = useState('')
@@ -174,7 +179,7 @@ export default function InventoryView({
       return (item.foodSub || item.subType || 'Beverages') === invDrinkSub
     }
     if (catId === 'Food') {
-      if (item.isPoster) return item.category === 'Food' && item.foodSub === invFoodSub
+      if (item.isPoster) return item.category === 'Food' && (invFoodSub === 'All' || item.foodSub === invFoodSub)
       return item.category === 'Food' && (invFoodSub === 'All' || !item.foodSub || item.foodSub === invFoodSub)
     }
     if (item.category === 'Food' || item.category === 'Drinks') return false
@@ -211,7 +216,7 @@ export default function InventoryView({
     : sq
     ? allCombinedItems
     : invCategory === 'Food'
-    ? posterBranchItems.filter((p) => p.category === 'Food' && p.foodSub === invFoodSub).map(applyItemOverride)
+    ? posterBranchItems.filter((p) => p.category === 'Food' && (invFoodSub === 'All' || p.foodSub === invFoodSub)).map(applyItemOverride)
     : allCombinedItems.filter((it) => matchesCategory(it, invCategory))
   ).filter((c) => {
     const stats = getItemStats(c)
@@ -495,6 +500,7 @@ export default function InventoryView({
                       className={`inv-picker-option ${isActive ? 'active' : ''}`}
                       onClick={() => {
                         setInvCategory(cat.id)
+                        setOnlyNeedsNaming(false)
                         setInvCatOpen(false)
                       }}
                     >
@@ -596,6 +602,7 @@ export default function InventoryView({
               <div className="inv-subcat-label">{isAr ? 'فئات البار والمشروبات:' : 'Bar & Drinks Subcategory:'}</div>
               <div className="inv-subcat-grid">
                 {[
+                  { id: 'All', label: isAr ? 'الكل' : 'All' },
                   { id: 'Beverages', label: isAr ? '🥤 مشروبات ومياه' : '🥤 Beverages & Water' },
                   { id: 'Alcohol', label: isAr ? '🍷 كحوليات وبيرة' : '🍷 Alcohol & Beer' },
                   { id: 'Coffee & Tea', label: isAr ? '☕ قهوة وشاي' : '☕ Coffee & Tea' },
@@ -619,6 +626,7 @@ export default function InventoryView({
               <div className="inv-subcat-label">{isAr ? 'فئات المطبخ والأكل:' : 'Food Subcategory:'}</div>
               <div className="inv-subcat-grid">
                 {[
+                  { id: 'All', label: isAr ? 'الكل' : 'All' },
                   { id: 'Meat & Seafood', label: isAr ? '🥩 لحوم ومأكولات بحرية' : '🥩 Meat & Seafood' },
                   { id: 'Produce (Veg & Fruit)', label: isAr ? '🥬 خضار وفواكه' : '🥬 Produce (Veg & Fruit)' },
                   { id: 'Dairy & Eggs', label: isAr ? '🧀 ألبان وبيض' : '🧀 Dairy & Eggs' },

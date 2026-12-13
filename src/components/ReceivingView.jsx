@@ -654,7 +654,15 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 </div>
                 <div>
                   <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>{t.reason}:</label>
-                  <select className="input" style={{ width: '100%' }} value={problemReason} onChange={(e) => setProblemReason(e.target.value)}>
+                  <select className="input" style={{ width: '100%' }} value={problemReason} onChange={(e) => {
+                    const val = e.target.value
+                    setProblemReason(val)
+                    if (val === 'Not delivered at all') {
+                      setBroughtInput('0')
+                      setAcceptedInput('0')
+                    }
+                  }}>
+                    <option value="Not delivered at all">{lang === 'ar' ? 'لم يصل نهائياً (غير متوفر)' : 'Not delivered at all (Out of stock)'}</option>
                     <option value="Damaged packaging">{lang === 'ar' ? 'التغليف مقطوع / بايظ' : 'Damaged packaging'}</option>
                     <option value="Short delivery">{lang === 'ar' ? 'ناقص من المورد' : 'Short delivery'}</option>
                     <option value="Wrong item / size">{lang === 'ar' ? 'صنف أو مقاس غلط' : 'Wrong item / size'}</option>
@@ -687,9 +695,18 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
                   {lang === 'ar' ? 'الحالة *' : 'Condition *'}
                 </label>
-                <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => setCondition(e.target.value)}>
+                <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => {
+                  const val = e.target.value
+                  setCondition(val)
+                  if (val === 'Not delivered at all') {
+                    setBroughtInput('0')
+                    setAcceptedInput('0')
+                    setProblemReason('Not delivered at all')
+                  }
+                }}>
                   <option value="Accepted">{lang === 'ar' ? 'مقبول (حالة سليمة)' : 'Accepted (Good condition)'}</option>
                   <option value="Chilled OK">{lang === 'ar' ? 'مبرد سليم' : 'Chilled OK'}</option>
+                  <option value="Not delivered at all">{lang === 'ar' ? 'لم يصل نهائياً (غير متوفر)' : 'Not delivered at all (Out of stock)'}</option>
                   <option value="Damaged / Bad condition">{lang === 'ar' ? 'تالف / حالة سيئة' : 'Damaged / Bad condition'}</option>
                   <option value="Spoiled / Expired">{lang === 'ar' ? 'فاسد / منتهي الصلاحية' : 'Spoiled / Expired'}</option>
                   <option value="Wrong temperature">{lang === 'ar' ? 'درجة حرارة خاطئة' : 'Wrong temperature'}</option>
@@ -757,8 +774,17 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
                 {lang === 'ar' ? 'حالة الاستلام *' : 'Delivery Condition *'}
               </label>
-              <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => setCondition(e.target.value)}>
+              <select className="input" style={{ width: '100%' }} value={condition} onChange={(e) => {
+                const val = e.target.value
+                setCondition(val)
+                if (val === 'Not delivered at all') {
+                  setBroughtInput('0')
+                  setAcceptedInput('0')
+                  setProblemReason('Not delivered at all')
+                }
+              }}>
                 <option value="Accepted">{lang === 'ar' ? 'مقبول (حالة سليمة)' : 'Accepted (Good condition)'}</option>
+                <option value="Not delivered at all">{lang === 'ar' ? 'لم يصل نهائياً (غير متوفر)' : 'Not delivered at all (Out of stock)'}</option>
                 <option value="Damaged / Bad condition">{lang === 'ar' ? 'تالف / مكسور' : 'Damaged / Bad condition'}</option>
                 <option value="Spoiled / Expired">{lang === 'ar' ? 'فاسد / منتهي الصلاحية' : 'Spoiled / Expired'}</option>
                 <option value="Wrong item / spec">{lang === 'ar' ? 'صنف أو مواصفات خاطئة' : 'Wrong item / spec'}</option>

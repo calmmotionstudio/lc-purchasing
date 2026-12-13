@@ -6,7 +6,7 @@ import { translateCategory } from '../data/i18n'
 
 function defaultNearbyPrice(item, ourPrice) {
   // Deterministic realistic benchmark around +/- 8% for initial presentation;
-  // managers / Mohamed Noman / Owner can override any item inline.
+  // managers / Cost Control Office / Owner can override any item inline.
   const seed = String(item.id || item.name)
     .split('')
     .reduce((acc, ch) => acc + ch.charCodeAt(0), 0)

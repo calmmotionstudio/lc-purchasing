@@ -166,7 +166,7 @@ export default function PurchasingView({
       `• Condition / Reason: ${iss.condition || iss.type}${iss.chefNote ? ` (${iss.chefNote})` : ''}`,
       iss.invoicePhotoName ? `• Attached Invoice Photo: ${iss.invoicePhotoName}` : `• Please refer to attached supplier invoice ${iss.deliveryNoteNo || ''}`,
       `---`,
-      `Please replace the missing/damaged items or issue credit note immediately. — Mohamed Noman`,
+      `Please replace the missing/damaged items or issue credit note immediately. — Cost Control Office`,
     ].join('\n')
   }
 
@@ -178,7 +178,7 @@ export default function PurchasingView({
           <p className="page-subtitle">
             {lang === 'ar'
               ? 'مراجعة الأصناف المعتمدة وإرسالها للمورد عبر واتساب'
-              : 'Mohamed Noman: Review approved items, uncheck anything to hold, and send to supplier via WhatsApp.'}
+              : 'Cost Control Office: Review approved items, uncheck anything to hold, and send to supplier via WhatsApp.'}
           </p>
         </div>
       </div>
@@ -457,7 +457,7 @@ export default function PurchasingView({
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0 }}>WhatsApp Supplier Order — {whatsappPo.id}</h2>
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Mohamed Noman sends this order via WhatsApp to <strong>{whatsappPo.supplier}</strong>. Once marked Sent, the Chef receives & checks it under Deliveries.
+              Cost Control Office sends this order via WhatsApp to <strong>{whatsappPo.supplier}</strong>. Once marked Sent, the Chef receives & checks it under Deliveries.
             </p>
             <textarea
               className="textarea"
@@ -501,12 +501,12 @@ export default function PurchasingView({
         </div>
       )}
 
-      {/* Interactive Mohamed Noman Claim + Invoice Form Modal */}
+      {/* Interactive Cost Control Office Claim + Invoice Form Modal */}
       {claimModalIss && claimForm && (
         <div className="modal-backdrop" onClick={() => setClaimModalIss(null)}>
           <div className="modal-box" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0, marginBottom: 4 }}>
-              Mohamed Noman — Supplier Discrepancy & Invoice Form
+              Cost Control Office — Supplier Discrepancy & Invoice Form
             </h2>
             <p className="page-subtitle" style={{ marginBottom: 14 }}>
               Record what was ordered vs what Chef / Bartender actually received, attach the invoice, and send directly to the supplier via WhatsApp.

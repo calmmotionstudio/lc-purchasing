@@ -118,7 +118,7 @@ export default function InventoryView({
     if (role.allowedCategories?.length) return role.allowedCategories.includes(cat.id)
     if (role.id === 'bartender') return cat.id === 'Drinks'
     if (role.id === 'chef' || role.id === 'butchery') return cat.id === 'Food'
-    // Restaurant Manager, Mohamed Noman, and Owner see all categories (Inventory + Food + Bar/Drinks)
+    // Restaurant Manager, Cost Control Office, and Owner see all categories (Inventory + Food + Bar/Drinks)
     return true
   })
 

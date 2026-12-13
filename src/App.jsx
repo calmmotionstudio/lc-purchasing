@@ -856,7 +856,7 @@ export default function App() {
         lastPaid: l.lastPaid || 0,
         ceiling: l.ceiling || l.lastPaid || 0,
         stage: role.id === 'buyer' ? 'Need approved' : 'Need review',
-        owner: 'Mohamed Noman',
+        owner: 'Cost Control Office',
         due: 'Today 17:00',
         selectedSupplier: l.defaultSupplier || 'Approved Supplier',
         proposedPrice: l.lastPaid || 0,
@@ -886,7 +886,7 @@ export default function App() {
           : {
               ...pr,
               lines: pr.lines.map((l) =>
-                l.lineId === lineId ? { ...l, needApproved: true, rejected: false, stage: 'Need approved', owner: 'Mohamed Noman' } : l
+                l.lineId === lineId ? { ...l, needApproved: true, rejected: false, stage: 'Need approved', owner: 'Cost Control Office' } : l
               ),
             }
       ),
@@ -932,7 +932,7 @@ export default function App() {
                       rejected: true,
                       rejectionReason: cleanReason,
                       stage: 'Rejected',
-                      owner: 'Mohamed Noman',
+                      owner: 'Cost Control Office',
                     }
                   : l
               ),
@@ -941,7 +941,7 @@ export default function App() {
       auditLog: appendAudit(
         prev,
         branchFilter,
-        `${prId} line ${lineId} rejected by Mohamed Noman${cleanReason ? ` (${cleanReason})` : ''}`
+        `${prId} line ${lineId} rejected by Cost Control Office${cleanReason ? ` (${cleanReason})` : ''}`
       ),
     }))
     notify(cleanReason ? `Line rejected: ${cleanReason}` : 'Line rejected')
@@ -968,7 +968,7 @@ export default function App() {
                   ],
                   priceApproved: withinCeiling,
                   stage: withinCeiling ? 'Approved' : 'Price review',
-                  owner: withinCeiling ? 'Mohamed Noman' : 'Admin / Owner',
+                  owner: withinCeiling ? 'Cost Control Office' : 'Admin / Owner',
                 }
               }),
             }
@@ -995,7 +995,7 @@ export default function App() {
                       priceApproved: true,
                       escalatedToOwner: false,
                       stage: 'Approved',
-                      owner: 'Mohamed Noman',
+                      owner: 'Cost Control Office',
                     }
                   : l
               ),
@@ -1015,7 +1015,7 @@ export default function App() {
           : {
               ...pr,
               lines: pr.lines.map((l) =>
-                l.lineId === lineId ? { ...l, stage: 'Returned', owner: 'Mohamed Noman', priceApproved: false } : l
+                l.lineId === lineId ? { ...l, stage: 'Returned', owner: 'Cost Control Office', priceApproved: false } : l
               ),
             }
       ),
@@ -1052,7 +1052,7 @@ export default function App() {
               ...pr,
               lines: pr.lines.map((l) =>
                 l.lineId === lineId
-                  ? { ...l, priceApproved: true, escalatedToOwner: false, stage: 'Approved', owner: 'Mohamed Noman' }
+                  ? { ...l, priceApproved: true, escalatedToOwner: false, stage: 'Approved', owner: 'Cost Control Office' }
                   : l
               ),
             }
@@ -1070,7 +1070,7 @@ export default function App() {
       branchId: line.branchId,
       requestedBy: line.requestedBy || state.prs.find((p) => p.id === line.prId)?.requestedBy || 'Restaurant Staff',
       requesterRole: line.requesterRole || state.prs.find((p) => p.id === line.prId)?.requesterRole || '',
-      approvedBy: role.actorName || 'Mohamed Noman',
+      approvedBy: role.actorName || 'Cost Control Office',
       supplier: line.selectedSupplier || 'Approved Supplier',
       category: line.category || 'Food',
       itemId: line.itemId,
@@ -1120,7 +1120,7 @@ export default function App() {
         branchId: line.branchId,
         requestedBy: line.requestedBy || parentPr?.requestedBy || 'Restaurant Staff',
         requesterRole: line.requesterRole || parentPr?.requesterRole || '',
-        approvedBy: role.actorName || 'Mohamed Noman',
+        approvedBy: role.actorName || 'Cost Control Office',
         supplier: resolvedSupplier,
         category: line.category || 'Food',
         itemId: line.itemId,
@@ -1155,7 +1155,7 @@ export default function App() {
                 priceApproved: true,
                 selectedSupplier: resolvedSupplier,
                 stage: 'PO Sent (WhatsApp)',
-                owner: 'Mohamed Noman',
+                owner: 'Cost Control Office',
               }
             : l
         ),
@@ -1163,7 +1163,7 @@ export default function App() {
       auditLog: appendAudit(
         prev,
         selectedLines[0]?.branchId || 'all',
-        `Mohamed Noman sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp (${createdPOs.map((p) => p.id).join(', ')})`
+        `Cost Control Office sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp (${createdPOs.map((p) => p.id).join(', ')})`
       ),
     }))
     notify(`Sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp`)
@@ -1188,7 +1188,7 @@ export default function App() {
       branchId: line.branchId,
       requestedBy: line.requestedBy || parentPr?.requestedBy || 'Restaurant Staff',
       requesterRole: line.requesterRole || parentPr?.requesterRole || '',
-      approvedBy: role.actorName || 'Mohamed Noman',
+      approvedBy: role.actorName || 'Cost Control Office',
       supplier: resolvedSupplier,
       category: line.category || 'Food',
       itemId: line.itemId,
@@ -1225,7 +1225,7 @@ export default function App() {
                       selectedSupplier: resolvedSupplier,
                       proposedPrice: resolvedPrice,
                       stage: 'PO Sent (WhatsApp)',
-                      owner: 'Mohamed Noman',
+                      owner: 'Cost Control Office',
                     }
                   : l
               ),
@@ -1234,7 +1234,7 @@ export default function App() {
       auditLog: appendAudit(
         prev,
         line.branchId,
-        `Mohamed Noman approved ${line.prId} (${line.itemName}) and created ${poId} for WhatsApp to ${resolvedSupplier}`
+        `Cost Control Office approved ${line.prId} (${line.itemName}) and created ${poId} for WhatsApp to ${resolvedSupplier}`
       ),
     }))
     notify(`Approved & ready to send ${poId} via WhatsApp`)
@@ -1337,7 +1337,7 @@ export default function App() {
               actualQty: newReceived,
               unit: targetPo.unit,
               unmatchedEgp,
-              owner: 'Mohamed Noman',
+              owner: 'Cost Control Office',
               reportedBy: role.actorName,
               due: 'Immediate',
               nextAction: missingAction,
@@ -1355,7 +1355,7 @@ export default function App() {
             : {
                 ...p,
                 receivedQty: newReceived,
-                status: !techAccepted ? 'On hold (Tech)' : flaggedIssue ? 'Claim Sent to Mohamed Noman' : fully ? 'Received' : 'Part received',
+                status: !techAccepted ? 'On hold (Tech)' : flaggedIssue ? 'Claim Sent to Cost Control Office' : fully ? 'Received' : 'Part received',
                 postingStatus: 'Pending authorized review',
                 lastReceiptNote: receiptSummary || `DN ${deliveryNoteNo} · Accepted ${acceptedQty} ${targetPo.unit}`,
               }
@@ -1365,14 +1365,14 @@ export default function App() {
           prev,
           targetPo.branchId,
           flaggedIssue
-            ? `Chef flagged ${issueLabel} on ${poId} (Accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}, Invoice: ${deliveryNoteNo}) -> routed to Mohamed Noman`
+            ? `Chef flagged ${issueLabel} on ${poId} (Accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}, Invoice: ${deliveryNoteNo}) -> routed to Cost Control Office`
             : `Receipt confirmed on ${poId}: accepted ${acceptedQty} ${targetPo.unit} (DN: ${deliveryNoteNo}) in good condition`
         ),
       }
     })
     notify(
       flaggedIssue
-        ? `Shortage / Bad Condition claim + Invoice sent to Mohamed Noman for ${poId}`
+        ? `Shortage / Bad Condition claim + Invoice sent to Cost Control Office for ${poId}`
         : `All ${acceptedQty} confirmed received on ${poId}`
     )
   }
@@ -1400,10 +1400,10 @@ export default function App() {
           actualQty: actual,
           unit: p.unit || 'pcs',
           unmatchedEgp: 0,
-          owner: 'Mohamed Noman',
-          reportedBy: 'Mohamed Noman',
+          owner: 'Cost Control Office',
+          reportedBy: 'Cost Control Office',
           due: 'Immediate',
-          nextAction: `Claim & Invoice ${p.deliveryNoteNo || ''} sent via WhatsApp to ${p.supplier || 'Supplier'} by Mohamed Noman`,
+          nextAction: `Claim & Invoice ${p.deliveryNoteNo || ''} sent via WhatsApp to ${p.supplier || 'Supplier'} by Cost Control Office`,
           status: 'Resent to Supplier (WhatsApp)',
         }
         return {
@@ -1412,7 +1412,7 @@ export default function App() {
           auditLog: appendAudit(
             prev,
             created.branchId,
-            `Mohamed Noman created & sent ${newId} (${created.refDoc} · Invoice ${created.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
+            `Cost Control Office created & sent ${newId} (${created.refDoc} · Invoice ${created.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
           ),
         }
       }
@@ -1441,14 +1441,14 @@ export default function App() {
                     }
                   : {}),
                 status: 'Resent to Supplier (WhatsApp)',
-                nextAction: `Claim & Invoice ${p.deliveryNoteNo || d.deliveryNoteNo || ''} resent via WhatsApp to ${p.supplier || d.supplier || 'Supplier'} by Mohamed Noman`,
+                nextAction: `Claim & Invoice ${p.deliveryNoteNo || d.deliveryNoteNo || ''} resent via WhatsApp to ${p.supplier || d.supplier || 'Supplier'} by Cost Control Office`,
               }
             : d
         ),
         auditLog: appendAudit(
           prev,
           p.branchId || target?.branchId || 'all',
-          `Mohamed Noman resent ${issueId} (${p.refDoc || target?.refDoc} · Invoice ${p.deliveryNoteNo || target?.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
+          `Cost Control Office resent ${issueId} (${p.refDoc || target?.refDoc} · Invoice ${p.deliveryNoteNo || target?.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
         ),
       }
     })
@@ -1548,7 +1548,7 @@ export default function App() {
           actualQty: 0,
           unit: '',
           unmatchedEgp: 0,
-          owner: 'Mohamed Noman · Manager',
+          owner: 'Cost Control Office · Manager',
           due: 'Today 18:00',
           nextAction: note,
           status: 'Open',
@@ -1572,9 +1572,9 @@ export default function App() {
   const handleAskForUpdate = (orderId, itemName) => {
     setState((prev) => ({
       ...prev,
-      auditLog: appendAudit(prev, branchFilter, `Update requested from Mohamed Noman on ${orderId} (${itemName})`),
+      auditLog: appendAudit(prev, branchFilter, `Update requested from Cost Control Office on ${orderId} (${itemName})`),
     }))
-    notify(`Update request sent to Mohamed Noman for ${itemName}`)
+    notify(`Update request sent to Cost Control Office for ${itemName}`)
   }
 
   const handleApproveFoodBatch = (prId, lineIds) => {
@@ -1587,7 +1587,7 @@ export default function App() {
               ...pr,
               lines: pr.lines.map((l) =>
                 lineIds.includes(l.lineId)
-                  ? { ...l, needApproved: true, stage: 'Need approved', owner: 'Mohamed Noman' }
+                  ? { ...l, needApproved: true, stage: 'Need approved', owner: 'Cost Control Office' }
                   : l
               ),
             }

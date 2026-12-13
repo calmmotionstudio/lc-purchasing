@@ -105,7 +105,7 @@ export function MyRequestsView({
           itemNameAr: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} أصناف` : pr.lines[0]?.itemNameAr || pr.id,
           lines: pr.lines,
           namesSummary,
-          buyer: 'Mohamed Noman',
+          buyer: 'Cost Control Office',
           note: allRejected
             ? lang === 'ar'
               ? `تم رفض الطلب${firstRejectReason ? `: ${firstRejectReason}` : ''}`
@@ -143,7 +143,7 @@ export function MyRequestsView({
           unit: po.unit,
           itemName: po.itemName,
           itemNameAr: po.itemNameAr || po.itemName,
-          buyer: 'Mohamed Noman',
+          buyer: 'Cost Control Office',
           note: isShort
             ? (lang === 'ar' ? 'المورد وعد يجيب الباقي بكرة' : 'Supplier promised remaining delivery tomorrow')
             : (lang === 'ar' ? `المورد: ${po.supplier}` : `Supplier: ${po.supplier}`),
@@ -255,7 +255,7 @@ export function MyRequestsView({
                           {l.note && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{l.note}</div>}
                           {l.rejected && (
                             <div style={{ fontSize: 12, color: '#b42318', fontWeight: 600, marginTop: 3 }}>
-                              ✕ {lang === 'ar' ? `مرفوض من ${l.owner || 'محمد نعمان'}:` : `Rejected by ${l.owner || 'Mohamed Noman'}:`}{' '}
+                              ✕ {lang === 'ar' ? `مرفوض من ${l.owner || 'مكتب مراقبة التكاليف'}:` : `Rejected by ${l.owner || 'Cost Control Office'}:`}{' '}
                               {l.rejectionReason || (lang === 'ar' ? 'تم الرفض من المشتريات' : 'Rejected by Purchasing')}
                             </div>
                           )}
@@ -294,8 +294,8 @@ export function MyRequestsView({
                     <span>
                       {['Waiting approval', 'Pending Manager', 'Need review', 'Pending'].includes(activeCard.status)
                         ? lang === 'ar'
-                          ? 'تم إرسال الطلب لمحمد نعمان (في انتظار الموافقة)'
-                          : 'Request sent to Mohamed Noman (awaiting approval)'
+                          ? 'تم إرسال الطلب لمكتب مراقبة التكاليف (في انتظار الموافقة)'
+                          : 'Request sent to Cost Control Office (awaiting approval)'
                         : lang === 'ar'
                         ? 'الطلب اتبعت للمورد'
                         : 'Order sent to supplier'}
@@ -740,8 +740,8 @@ export function MyRequestsView({
                           <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}>
                             {l.rejected
                               ? lang === 'ar'
-                                ? `مرفوض من ${l.owner || 'محمد نعمان'}`
-                                : `Rejected by ${l.owner || 'Mohamed Noman'}`
+                                ? `مرفوض من ${l.owner || 'مكتب مراقبة التكاليف'}`
+                                : `Rejected by ${l.owner || 'Cost Control Office'}`
                               : l.needApproved
                               ? lang === 'ar' ? 'تمت الموافقة' : l.stage
                               : lang === 'ar' ? 'بانتظار المراجعة' : l.stage}
@@ -766,7 +766,7 @@ export function MyRequestsView({
                               >
                                 <CheckCircle2 size={14} />{' '}
                                 {role.id === 'cost_control'
-                                  ? lang === 'ar' ? 'موافقة (← محمد)' : 'Approve (→ Mohamed)'
+                                  ? lang === 'ar' ? 'موافقة (← مكتب مراقبة التكاليف)' : 'Approve (→ Cost Control Office)'
                                   : lang === 'ar' ? 'موافقة' : 'Approve need'}
                               </button>
                               {role.id === 'cost_control' && onEscalateToOwner && (
@@ -837,7 +837,7 @@ export function MyRequestsView({
                               <span className="pill pill-green" style={{ fontSize: 12 }}>
                                 <CheckCircle2 size={13} />{' '}
                                 {role.id === 'owner'
-                                  ? lang === 'ar' ? 'تمت موافقة نعمان' : 'Approved by Noman'
+                                  ? lang === 'ar' ? 'تمت موافقة مكتب مراقبة التكاليف' : 'Approved by Cost Control Office'
                                   : lang === 'ar' ? 'تمت الموافقة' : 'Approved'}
                               </span>
                               {role.canApproveNeed && onRejectNeed && (
@@ -865,7 +865,7 @@ export function MyRequestsView({
                           ) : (
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                               {role.id === 'owner'
-                                ? lang === 'ar' ? 'بانتظار محمد نعمان' : 'Pending Mohamed Noman'
+                                ? lang === 'ar' ? 'بانتظار مكتب مراقبة التكاليف' : 'Pending Cost Control Office'
                                 : lang === 'ar' ? 'بانتظار الموافقة' : 'Awaiting approval'}
                             </span>
                           )}
@@ -897,11 +897,11 @@ export function MyRequestsView({
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0 }}>Request Report — {reportModalPr.id}</h2>
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Assigns a report / verification task to Mohamed Noman & Cost Control for {branchName(reportModalPr.branchId, lang)}.
+              Assigns a report / verification task to Cost Control Office & Cost Control for {branchName(reportModalPr.branchId, lang)}.
             </p>
             <textarea
               className="textarea"
-              placeholder="What should Noman / Cost Control verify or report on this request?"
+              placeholder="What should Cost Control Office verify or report on this request?"
               value={reportNote}
               onChange={(e) => setReportNote(e.target.value)}
             />
@@ -921,7 +921,7 @@ export function MyRequestsView({
           </div>
         </div>
       )}
-      {/* Enlarged Photo & Item Details Modal for Mohamed Noman */}
+      {/* Enlarged Photo & Item Details Modal for Cost Control Office */}
       {zoomedReqLine && (
         <div className="modal-backdrop" onClick={() => setZoomedReqLine(null)}>
           <div className="modal-box" style={{ maxWidth: 480, padding: 0, overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>

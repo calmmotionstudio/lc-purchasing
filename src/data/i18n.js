@@ -64,7 +64,7 @@ export const LABELS = {
     chosenPrice: 'Chosen price',
     whyMoreExpensive: 'Why pick the more expensive one?',
     approvePrice: 'Approve price',
-    returnToNoman: 'Return to Noman',
+    returnToNoman: 'Return to Cost Control Office',
     resetDemo: 'Reset',
   },
   ar: {
@@ -132,7 +132,7 @@ export const LABELS = {
     chosenPrice: 'السعر المختار',
     whyMoreExpensive: 'ليه اخترت السعر الأغلى؟',
     approvePrice: 'وافق على السعر',
-    returnToNoman: 'رجّع لنومان',
+    returnToNoman: 'رجّع لمكتب مراقبة التكاليف',
     resetDemo: 'إعادة ضبط',
   },
 }
@@ -180,7 +180,7 @@ const AR_STATUSES = {
   'Pending validation': 'بانتظار التحقق',
   'Pending authorized review': 'بانتظار المراجعة',
   Posted: 'مُرحّل لبوستر',
-  'Claim Sent to Mohamed Noman': 'تم إرسال شكوى لمحمد نعمان',
+  'Claim Sent to Cost Control Office': 'تم إرسال شكوى لمكتب مراقبة التكاليف',
   'Resent to Supplier (WhatsApp)': 'أُعيد إرساله للمورد (واتساب)',
   'Open Claim': 'شكوى مفتوحة',
   Closed: 'تم الحل',

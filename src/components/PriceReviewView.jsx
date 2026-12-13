@@ -334,7 +334,7 @@ export default function PriceReviewView({
                 line.lineId,
                 customPrice
                   ? `Owner target price: ${effectivePrice} EGP/${line.unit}${reason ? ` — ${reason}` : ''}`
-                  : reason || 'Returned to Noman'
+                  : reason || 'Returned to Cost Control Office'
               )
             }
           >

@@ -1888,6 +1888,7 @@ export default function App() {
 
   const allNavItems = [
     { id: 'overview', label: t.overview, icon: Home },
+    { id: 'new_request', label: t.newRequest, icon: PlusSquare },
     {
       id: 'inventory',
       label:
@@ -1898,7 +1899,6 @@ export default function App() {
           : t.inventory,
       icon: Package,
     },
-    { id: 'new_request', label: t.newRequest, icon: PlusSquare },
     {
       id: 'my_requests',
       label:
@@ -1951,7 +1951,7 @@ export default function App() {
       ? ['overview', 'my_requests', 'inventory', 'purchasing', 'transfers']
       : role.id === 'receiving'
       ? ['my_requests', 'claims', 'transfers', 'deliveries', 'inventory']
-      : ['inventory', 'new_request', 'my_requests', 'transfers', 'deliveries']
+      : ['new_request', 'inventory', 'my_requests', 'transfers', 'deliveries']
   const bottomNavItems = bottomNavOrder
     .map((id) => navItems.find((item) => item.id === id))
     .filter(Boolean)

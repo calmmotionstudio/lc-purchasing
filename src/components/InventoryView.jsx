@@ -51,22 +51,22 @@ export default function InventoryView({
     if (role.allowedCategories?.length) {
       const defCat = role.allowedCategories.includes('Food') ? 'Food' : role.allowedCategories[0]
       setInvCategory(defCat)
-      if (defCat === 'Food') setInvFoodSub('All')
+      if (defCat === 'Food') setInvFoodSub('Meat & Seafood')
     } else if (role.id === 'bartender') {
       setInvCategory('Drinks')
-      setInvDrinkSub('All')
+      setInvDrinkSub('Beverages')
     } else if (role.id === 'chef' || role.id === 'butchery') {
       setInvCategory('Food')
-      setInvFoodSub('All')
+      setInvFoodSub('Meat & Seafood')
     } else setInvCategory('Operating Supplies & Smallwares')
     setInvCatOpen(false)
     setInvSearch('')
     setOnlyNeedsNaming(false)
   }, [role.id, role.allowedCategories])
-  const [invFoodSub, setInvFoodSub] = useState('All')
-  const [invDrinkSub, setInvDrinkSub] = useState('All')
-  const [invOpSub, setInvOpSub] = useState('All')
-  const [invAssetSub, setInvAssetSub] = useState('All')
+  const [invFoodSub, setInvFoodSub] = useState('Meat & Seafood')
+  const [invDrinkSub, setInvDrinkSub] = useState('Beverages')
+  const [invOpSub, setInvOpSub] = useState('Dinnerware')
+  const [invAssetSub, setInvAssetSub] = useState('Kitchen & Refrigeration Equipment')
   const [invSearch, setInvSearch] = useState('')
   const [onlyNeedsNaming, setOnlyNeedsNaming] = useState(false)
   const [zoomedItem, setZoomedItem] = useState(null)
@@ -602,11 +602,11 @@ export default function InventoryView({
               <div className="inv-subcat-label">{isAr ? 'فئات البار والمشروبات:' : 'Bar & Drinks Subcategory:'}</div>
               <div className="inv-subcat-grid">
                 {[
-                  { id: 'All', label: isAr ? 'الكل' : 'All' },
                   { id: 'Beverages', label: isAr ? '🥤 مشروبات ومياه' : '🥤 Beverages & Water' },
                   { id: 'Alcohol', label: isAr ? '🍷 كحوليات وبيرة' : '🍷 Alcohol & Beer' },
                   { id: 'Coffee & Tea', label: isAr ? '☕ قهوة وشاي' : '☕ Coffee & Tea' },
                   { id: 'Syrups & Juices', label: isAr ? '🍋 سيروب وعصائر' : '🍋 Syrups & Juices' },
+                  { id: 'Dairy & Eggs', label: isAr ? '🧀 ألبان وحليب' : '🧀 Dairy & Milk' },
                 ].map((sub) => (
                   <button
                     key={sub.id}
@@ -626,7 +626,6 @@ export default function InventoryView({
               <div className="inv-subcat-label">{isAr ? 'فئات المطبخ والأكل:' : 'Food Subcategory:'}</div>
               <div className="inv-subcat-grid">
                 {[
-                  { id: 'All', label: isAr ? 'الكل' : 'All' },
                   { id: 'Meat & Seafood', label: isAr ? '🥩 لحوم ومأكولات بحرية' : '🥩 Meat & Seafood' },
                   { id: 'Produce (Veg & Fruit)', label: isAr ? '🥬 خضار وفواكه' : '🥬 Produce (Veg & Fruit)' },
                   { id: 'Dairy & Eggs', label: isAr ? '🧀 ألبان وبيض' : '🧀 Dairy & Eggs' },

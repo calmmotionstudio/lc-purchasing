@@ -827,47 +827,49 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             />
           </div>
 
-          {hasIssue && (
-            <div style={{ marginBottom: 12 }}>
-              <label
-                className="btn btn-outline"
-                style={{ width: '100%', cursor: 'pointer', justifyContent: 'center' }}
-              >
-                <Camera size={16} />{' '}
-                {invoicePhotoName
-                  ? `📷 ${invoicePhotoName}`
-                  : lang === 'ar'
+          <div style={{ marginBottom: 12 }}>
+            <label
+              className="btn btn-outline"
+              style={{ width: '100%', cursor: 'pointer', justifyContent: 'center' }}
+            >
+              <Camera size={16} />{' '}
+              {invoicePhotoName
+                ? `📷 ${invoicePhotoName}`
+                : hasIssue
+                ? lang === 'ar'
                   ? 'إرفاق صورة التلف / النقص'
-                  : 'Attach Broken / Shortage Photo'}
-                <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (!file) return
-                    setInvoicePhotoName(file.name)
-                    if (file.type.startsWith('image/')) {
-                      const reader = new FileReader()
-                      reader.onload = () => setInvoicePhotoDataUrl(String(reader.result || ''))
-                      reader.readAsDataURL(file)
-                    } else {
-                      setInvoicePhotoDataUrl('')
-                    }
-                  }}
+                  : 'Attach Broken / Shortage Photo'
+                : lang === 'ar'
+                ? 'إرفاق صورة البضاعة المستلمة (اختياري)'
+                : 'Attach Photo of Received Goods (optional)'}
+              <input
+                type="file"
+                accept="image/*,.pdf"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  setInvoicePhotoName(file.name)
+                  if (file.type.startsWith('image/')) {
+                    const reader = new FileReader()
+                    reader.onload = () => setInvoicePhotoDataUrl(String(reader.result || ''))
+                    reader.readAsDataURL(file)
+                  } else {
+                    setInvoicePhotoDataUrl('')
+                  }
+                }}
+              />
+            </label>
+            {invoicePhotoDataUrl && (
+              <div style={{ marginTop: 10 }}>
+                <img
+                  src={invoicePhotoDataUrl}
+                  alt={invoicePhotoName}
+                  style={{ maxHeight: 110, borderRadius: 8, border: '1px solid var(--border)' }}
                 />
-              </label>
-              {invoicePhotoDataUrl && (
-                <div style={{ marginTop: 10 }}>
-                  <img
-                    src={invoicePhotoDataUrl}
-                    alt={invoicePhotoName}
-                    style={{ maxHeight: 110, borderRadius: 8, border: '1px solid var(--border)' }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
           {!hasIssue && (
             <>
@@ -1024,8 +1026,8 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               />
               <span>
                 {lang === 'ar'
-                  ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
-                  : 'I checked physically on stock'}
+                  ? 'استلمته فعلياً بنفسي (I received it physically)'
+                  : 'I received it physically'}
               </span>
             </label>
             <button

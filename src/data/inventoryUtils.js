@@ -1003,7 +1003,6 @@ export function translateProductNameAr(name) {
 }
 
 export const OPERATING_SUPPLIES_SUBS = [
-  { id: 'All', en: 'All', ar: 'الكل' },
   { id: 'Dinnerware', en: 'Dinnerware', ar: 'أطباق التقديم' },
   { id: 'Glassware', en: 'Glassware', ar: 'الأواني الزجاجية' },
   { id: 'Silverware', en: 'Silverware', ar: 'أدوات المائدة الفضية' },
@@ -1017,7 +1016,6 @@ export const OPERATING_SUPPLIES_SUBS = [
 ]
 
 export const ASSETS_SUBS = [
-  { id: 'All', en: 'All', ar: 'الكل' },
   { id: 'Kitchen & Refrigeration Equipment', en: 'Kitchen & Refrigeration Equipment', ar: 'معدات المطبخ والتبريد' },
   { id: 'Bar, Coffee & Catering Equipment', en: 'Bar, Coffee & Catering Equipment', ar: 'معدات البار والقهوة والضيافة' },
   { id: 'Furniture & Fixtures', en: 'Furniture & Fixtures', ar: 'الأثاث والتجهيزات' },

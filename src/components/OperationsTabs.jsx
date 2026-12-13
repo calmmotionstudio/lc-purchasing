@@ -2224,14 +2224,16 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
       </div>
 
       {/* Perform New Physical Count */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-title">Record Physical Count Observation ({branchName(activeBranch, lang)})</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, alignItems: 'end' }}>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Item</label>
+      <div className="card" style={{ marginBottom: 16, maxWidth: '100%', overflow: 'hidden' }}>
+        <div className="card-title" style={{ flexWrap: 'wrap', gap: 6 }}>
+          <span>{lang === 'ar' ? `تسجيل جرد فعلي (${branchName(activeBranch, lang)})` : `Record Physical Count Observation (${branchName(activeBranch, lang)})`}</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, alignItems: 'end' }}>
+          <div style={{ minWidth: 0 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>{lang === 'ar' ? 'الصنف' : 'Item'}</label>
             <select
               className="input"
-              style={{ width: '100%' }}
+              style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}
               value={selectedItem?.id || countItemId}
               onChange={(e) => {
                 const next = branchCheckItems.find((x) => x.id === e.target.value)
@@ -2244,22 +2246,55 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
               ))}
             </select>
           </div>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Poster Stock</label>
-            <input className="input" style={{ width: '100%', background: 'var(--bg-subtle)' }} readOnly value={selectedItem ? `${posterQty} ${selectedItem.unit}` : '0'} />
+          <div style={{ minWidth: 0 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>{lang === 'ar' ? 'رصيد بوستر' : 'Poster Stock'}</label>
+            <input className="input" style={{ width: '100%', minWidth: 0, background: 'var(--bg-subtle)' }} readOnly value={selectedItem ? `${posterQty} ${selectedItem.unit}` : '0'} />
           </div>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Counted Physically ({selectedItem?.unit || 'pcs'})</label>
-            <input type="number" step="any" className="input" style={{ width: '100%', fontWeight: 700 }} value={countedVal} onChange={(e) => setCountedVal(e.target.value)} />
+          <div style={{ minWidth: 0 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>{lang === 'ar' ? `العد الفعلي (${selectedItem?.unit || 'pcs'})` : `Counted Physically (${selectedItem?.unit || 'pcs'})`}</label>
+            <input type="number" step="any" className="input" style={{ width: '100%', minWidth: 0, fontWeight: 700 }} value={countedVal} onChange={(e) => setCountedVal(e.target.value)} />
           </div>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>Live Variance</label>
-            <div className={`pill ${liveDiff === 0 ? 'pill-green' : 'pill-amber'}`} style={{ height: 38, width: '100%', justifyContent: 'center' }}>
+          <div style={{ minWidth: 0 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>{lang === 'ar' ? 'الفرق' : 'Live Variance'}</label>
+            <div className={`pill ${liveDiff === 0 ? 'pill-green' : 'pill-amber'}`} style={{ height: 38, width: '100%', justifyContent: 'center', boxSizing: 'border-box' }}>
               {liveDiff > 0 ? `+${liveDiff}` : liveDiff} {selectedItem?.unit || 'pcs'}
             </div>
           </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flex: '1 1 240px',
+              minWidth: 0,
+              boxSizing: 'border-box',
+              padding: '9px 12px',
+              borderRadius: 10,
+              border: `1.5px solid ${mgrPhysicalChecked ? '#14532d' : 'var(--border)'}`,
+              background: mgrPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
+              cursor: 'pointer',
+              fontSize: 13,
+              fontWeight: 700,
+              color: mgrPhysicalChecked ? '#14532d' : 'var(--text-main)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={mgrPhysicalChecked}
+              onChange={(e) => setMgrPhysicalChecked(e.target.checked)}
+              style={{ width: 16, height: 16, flexShrink: 0, accentColor: '#14532d', cursor: 'pointer' }}
+            />
+            <span>
+              {lang === 'ar'
+                ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
+                : 'I checked physically on stock'}
+            </span>
+          </label>
           <button
             className="btn btn-primary"
+            style={{ flex: '1 1 160px', justifyContent: 'center', minHeight: 40 }}
             disabled={!mgrPhysicalChecked}
             onClick={() => {
               onSaveStockCheck({
@@ -2272,37 +2307,9 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
               setMgrPhysicalChecked(false)
             }}
           >
-            <Plus size={16} /> Save Count
+            <Plus size={16} /> {lang === 'ar' ? 'حفظ الجرد' : 'Save Count'}
           </button>
         </div>
-        <label
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            marginTop: 10,
-            padding: '8px 12px',
-            borderRadius: 10,
-            border: `1.5px solid ${mgrPhysicalChecked ? '#14532d' : 'var(--border)'}`,
-            background: mgrPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
-            cursor: 'pointer',
-            fontSize: 13,
-            fontWeight: 700,
-            color: mgrPhysicalChecked ? '#14532d' : 'var(--text-main)',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={mgrPhysicalChecked}
-            onChange={(e) => setMgrPhysicalChecked(e.target.checked)}
-            style={{ width: 16, height: 16, accentColor: '#14532d', cursor: 'pointer' }}
-          />
-          <span>
-            {lang === 'ar'
-              ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
-              : 'I checked physically on stock'}
-          </span>
-        </label>
       </div>
 
       {/* Count Observations & Variances */}

@@ -1025,7 +1025,11 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
               />
               <span>
-                {lang === 'ar'
+                {condition === 'Not delivered at all' || problemReason === 'Not delivered at all'
+                  ? lang === 'ar'
+                    ? 'أؤكد ذلك (I confirm it)'
+                    : 'I confirm it'
+                  : lang === 'ar'
                   ? 'استلمته فعلياً بنفسي (I received it physically)'
                   : 'I received it physically'}
               </span>

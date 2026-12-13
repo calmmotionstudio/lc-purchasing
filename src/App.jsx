@@ -1478,7 +1478,7 @@ export default function App() {
     notify(`${issueId} -> ${nextStatus}`)
   }
 
-  const handleCreateTransfer = ({ sourceBranchId, destBranchId, type, itemName, qty, unit }) => {
+  const handleCreateTransfer = ({ sourceBranchId, destBranchId, type, itemName, qty, unit, autoReceive = false }) => {
     const trfId = `TRF-${303 + state.transfers.length}`
     setState((prev) => ({
       ...prev,
@@ -1491,18 +1491,24 @@ export default function App() {
           itemName,
           emoji: '📦',
           dispatchedQty: qty,
-          receivedQty: 0,
+          receivedQty: autoReceive ? qty : 0,
           unit,
           returnDueDate: type === 'Loan' ? '2026-11-25' : null,
           owner: role.actorName,
-          status: 'Dispatched',
-          notes: 'Dispatched from source custodian',
+          status: autoReceive ? 'Received' : 'Dispatched',
+          notes: autoReceive ? 'Logged & received by destination branch' : 'Dispatched from source custodian',
         },
         ...prev.transfers,
       ],
-      auditLog: appendAudit(prev, sourceBranchId, `${trfId} dispatched ${qty} ${unit} ${itemName} -> ${destBranchId}`),
+      auditLog: appendAudit(
+        prev,
+        autoReceive ? destBranchId : sourceBranchId,
+        autoReceive
+          ? `${trfId} received ${qty} ${unit} ${itemName} from ${sourceBranchId}`
+          : `${trfId} dispatched ${qty} ${unit} ${itemName} -> ${destBranchId}`
+      ),
     }))
-    notify(`${trfId} dispatched`)
+    notify(autoReceive ? `${trfId} received` : `${trfId} dispatched`)
   }
 
   const handleAcceptTransfer = (trfId) => {

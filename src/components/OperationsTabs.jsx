@@ -255,7 +255,7 @@ export function MyRequestsView({
                           {l.note && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{l.note}</div>}
                           {l.rejected && (
                             <div style={{ fontSize: 12, color: '#b42318', fontWeight: 600, marginTop: 3 }}>
-                              ✕ {lang === 'ar' ? 'سبب الرفض:' : 'Rejection reason:'}{' '}
+                              ✕ {lang === 'ar' ? `مرفوض من ${l.owner || 'محمد نعمان'}:` : `Rejected by ${l.owner || 'Mohamed Noman'}:`}{' '}
                               {l.rejectionReason || (lang === 'ar' ? 'تم الرفض من المشتريات' : 'Rejected by Purchasing')}
                             </div>
                           )}
@@ -739,11 +739,18 @@ export function MyRequestsView({
                         <td>
                           <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}>
                             {l.rejected
-                              ? lang === 'ar' ? 'مرفوض' : 'Rejected'
+                              ? lang === 'ar'
+                                ? `مرفوض من ${l.owner || 'محمد نعمان'}`
+                                : `Rejected by ${l.owner || 'Mohamed Noman'}`
                               : l.needApproved
                               ? lang === 'ar' ? 'تمت الموافقة' : l.stage
                               : lang === 'ar' ? 'بانتظار المراجعة' : l.stage}
                           </span>
+                          {l.rejected && l.rejectionReason && (
+                            <div style={{ fontSize: 11.5, color: '#b42318', marginTop: 4, fontWeight: 600 }}>
+                              {l.rejectionReason}
+                            </div>
+                          )}
                         </td>
                         <td>
                           {role.id === 'cost_control' && ['Food', 'Drinks'].includes(l.category) ? (
@@ -1035,9 +1042,14 @@ export function MyRequestsView({
 }
 
 export function TransfersView({ state, branchFilter, role, lang, onCreateTransfer, onAcceptTransfer }) {
-  const isDestLocked = Boolean(branchFilter && branchFilter !== 'all' && role?.id !== 'owner' && role?.id !== 'receiving')
+  const isBranchLocked = Boolean(branchFilter && branchFilter !== 'all' && role?.id !== 'owner' && role?.id !== 'receiving')
+  const [direction, setDirection] = useState('incoming') // 'incoming' = my branch receives (Dest locked); 'outgoing' = my branch sends (Source locked)
+  const isDestLocked = isBranchLocked && direction === 'incoming'
+  const isSourceLocked = isBranchLocked && direction === 'outgoing'
+  const isAutoReceive = isDestLocked
+
   const initialDest = isDestLocked ? branchFilter : 'saigon'
-  const initialSource = (BRANCHES.find((b) => b.id !== initialDest) || BRANCHES[0]).id
+  const initialSource = isSourceLocked ? branchFilter : (BRANCHES.find((b) => b.id !== initialDest) || BRANCHES[0]).id
 
   const [source, setSource] = useState(initialSource)
   const [dest, setDest] = useState(initialDest)
@@ -1047,11 +1059,23 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
   const [unit, setUnit] = useState('kg')
 
   useEffect(() => {
-    if (isDestLocked && branchFilter) {
+    if (!isBranchLocked || !branchFilter) return
+    if (direction === 'incoming') {
       setDest(branchFilter)
       setSource((prev) => (prev === branchFilter ? (BRANCHES.find((b) => b.id !== branchFilter) || BRANCHES[0]).id : prev))
+    } else {
+      setSource(branchFilter)
+      setDest((prev) => (prev === branchFilter ? (BRANCHES.find((b) => b.id !== branchFilter) || BRANCHES[0]).id : prev))
     }
-  }, [isDestLocked, branchFilter])
+  }, [isBranchLocked, branchFilter, direction])
+
+  const handleSwapDirection = () => {
+    const nextDir = direction === 'incoming' ? 'outgoing' : 'incoming'
+    setDirection(nextDir)
+    const oldSrc = source
+    setSource(dest)
+    setDest(oldSrc)
+  }
 
   // Smart Transfer (Text / Photo) modal state
   const [showSmartModal, setShowSmartModal] = useState(false)
@@ -1151,11 +1175,37 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-title">{lang === 'ar' ? 'تحويل / إعارة جديدة بين الفروع' : 'New Inter-Branch Transfer / Loan'}</div>
+        <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <span>{lang === 'ar' ? 'تحويل / إعارة جديدة بين الفروع' : 'New Inter-Branch Transfer / Loan'}</span>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ minHeight: 30, fontSize: 12, padding: '4px 10px' }}
+            onClick={handleSwapDirection}
+          >
+            <ArrowRightLeft size={14} />{' '}
+            {direction === 'incoming'
+              ? lang === 'ar'
+                ? 'تبديل: إرسال من فرعي'
+                : 'Swap: Send from my branch'
+              : lang === 'ar'
+              ? 'تبديل: استلام لفرعي'
+              : 'Swap: Receive to my branch'}
+          </button>
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10, alignItems: 'end' }}>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600 }}>{lang === 'ar' ? 'من فرع (المصدر)' : 'Source'}</label>
-            <select className="input" style={{ width: '100%' }} value={source} onChange={(e) => setSource(e.target.value)}>
+            <label style={{ fontSize: 12, fontWeight: 600 }}>
+              {lang === 'ar' ? 'من فرع (المصدر)' : 'Source'}
+              {isSourceLocked && <Lock size={11} style={{ marginInlineStart: 4, verticalAlign: 'middle', color: 'var(--primary)' }} />}
+            </label>
+            <select
+              className="input"
+              style={{ width: '100%', opacity: isSourceLocked ? 0.85 : 1, background: isSourceLocked ? '#f3f7f4' : undefined }}
+              value={source}
+              disabled={isSourceLocked}
+              onChange={(e) => setSource(e.target.value)}
+            >
               {BRANCHES.filter((b) => !isDestLocked || b.id !== dest).map((b) => (
                 <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>
               ))}
@@ -1173,7 +1223,9 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
               disabled={isDestLocked}
               onChange={(e) => setDest(e.target.value)}
             >
-              {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
+              {BRANCHES.filter((b) => !isSourceLocked || b.id !== source).map((b) => (
+                <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>
+              ))}
             </select>
           </div>
           <div>
@@ -1202,9 +1254,10 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
           <button
             className="btn btn-primary trf-dispatch-btn"
             disabled={source === dest || Number(qty) <= 0 || !itemName.trim()}
-            onClick={() => onCreateTransfer({ sourceBranchId: source, destBranchId: dest, type, itemName: itemName.trim(), qty: Number(qty), unit })}
+            onClick={() => onCreateTransfer({ sourceBranchId: source, destBranchId: dest, type, itemName: itemName.trim(), qty: Number(qty), unit, autoReceive: isAutoReceive })}
           >
-            <Plus size={16} /> {lang === 'ar' ? 'إرسال' : 'Dispatch'}
+            {isAutoReceive ? <CheckCircle2 size={16} /> : <Plus size={16} />}{' '}
+            {isAutoReceive ? (lang === 'ar' ? 'تم الاستلام' : 'Received') : (lang === 'ar' ? 'إرسال' : 'Dispatch')}
           </button>
         </div>
         {source === dest && (
@@ -1235,8 +1288,17 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginBottom: 12 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700 }}>{lang === 'ar' ? 'من فرع (المصدر)' : 'From (Source)'}</label>
-                <select className="input" style={{ width: '100%' }} value={source} onChange={(e) => setSource(e.target.value)}>
+                <label style={{ fontSize: 12, fontWeight: 700 }}>
+                  {lang === 'ar' ? 'من فرع (المصدر)' : 'From (Source)'}
+                  {isSourceLocked && <Lock size={11} style={{ marginInlineStart: 4, verticalAlign: 'middle', color: 'var(--primary)' }} />}
+                </label>
+                <select
+                  className="input"
+                  style={{ width: '100%', opacity: isSourceLocked ? 0.85 : 1, background: isSourceLocked ? '#f3f7f4' : undefined }}
+                  value={source}
+                  disabled={isSourceLocked}
+                  onChange={(e) => setSource(e.target.value)}
+                >
                   {BRANCHES.filter((b) => !isDestLocked || b.id !== dest).map((b) => (
                     <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>
                   ))}
@@ -1254,7 +1316,9 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
                   disabled={isDestLocked}
                   onChange={(e) => setDest(e.target.value)}
                 >
-                  {BRANCHES.map((b) => <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>)}
+                  {BRANCHES.filter((b) => !isSourceLocked || b.id !== source).map((b) => (
+                    <option key={b.id} value={b.id}>{branchName(b.id, lang)}</option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -1381,6 +1445,7 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
                       itemName: r.itemName.trim(),
                       qty: Number(r.qty),
                       unit: r.unit,
+                      autoReceive: isAutoReceive,
                     })
                   })
                   setSmartText('')
@@ -1391,7 +1456,11 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
                 }}
               >
                 <CheckCircle2 size={15} />
-                {lang === 'ar'
+                {isAutoReceive
+                  ? lang === 'ar'
+                    ? `تأكيد الاستلام (${parsedRows.length || 1})`
+                    : `Mark All Received (${parsedRows.length || 1})`
+                  : lang === 'ar'
                   ? `إرسال (${parsedRows.length || 1})`
                   : `Dispatch All (${parsedRows.length || 1})`}
               </button>

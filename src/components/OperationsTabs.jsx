@@ -1484,7 +1484,15 @@ export function TransfersView({ state, branchFilter, role, lang, onCreateTransfe
             </tr>
           </thead>
           <tbody>
-            {state.transfers.map((tr) => (
+            {(state.transfers || [])
+              .filter((tr) => {
+                const isExec = role?.id === 'owner' || role?.id === 'cost_control' || role?.id === 'receiving'
+                if (branchFilter && branchFilter !== 'all') {
+                  return tr.sourceBranchId === branchFilter || tr.destBranchId === branchFilter
+                }
+                return isExec
+              })
+              .map((tr) => (
               <tr key={tr.id}>
                 <td><strong>{tr.id}</strong></td>
                 <td><ArrowRightLeft size={14} style={{ marginInlineEnd: 5 }} />{branchName(tr.sourceBranchId, lang)} → {branchName(tr.destBranchId, lang)}</td>
@@ -1691,12 +1699,15 @@ export function IntegrationsView({ state, role }) {
 
 export function HistoryView({ state, branchFilter, role, lang }) {
   const canSeePrices = role ? role.canViewPrices : true
-  const pos = (state.pos || []).filter((p) => branchFilter === 'all' || p.branchId === branchFilter)
-  const transfers = (state.transfers || []).filter(
-    (tr) => branchFilter === 'all' || tr.sourceBranchId === branchFilter || tr.destBranchId === branchFilter
+  const canSeeAuditLog = role?.id === 'owner' || role?.id === 'cost_control' || role?.id === 'receiving'
+  const pos = (state.pos || []).filter((p) => (branchFilter === 'all' ? canSeeAuditLog : p.branchId === branchFilter))
+  const transfers = (state.transfers || []).filter((tr) =>
+    branchFilter === 'all' ? canSeeAuditLog : tr.sourceBranchId === branchFilter || tr.destBranchId === branchFilter
   )
-  const logs = (state.auditLog || []).filter((a) => branchFilter === 'all' || a.branchId === branchFilter || a.branchId === 'all')
-  const [showActivityLog, setShowActivityLog] = useState(role?.id !== 'owner' && role?.id !== 'cost_control')
+  const logs = canSeeAuditLog
+    ? (state.auditLog || []).filter((a) => branchFilter === 'all' || a.branchId === branchFilter || a.branchId === 'all')
+    : []
+  const [showActivityLog, setShowActivityLog] = useState(role?.id === 'receiving')
 
   const fullyReceived = pos.filter((p) => p.status === 'Received' && p.receivedQty >= p.orderedQty).length
   const issueCount = pos.filter((p) => p.status === 'Part received' || p.receivedQty < p.orderedQty && p.receivedQty > 0).length +
@@ -1905,7 +1916,7 @@ export function HistoryView({ state, branchFilter, role, lang }) {
         </div>
       </div>
 
-      {!showActivityLog ? (
+      {canSeeAuditLog && (!showActivityLog ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-outline" onClick={() => setShowActivityLog(true)}>
             {lang === 'ar' ? `عرض سجل نشاط الموقع (${logs.length})` : `Show Website Activity Log (${logs.length})`}
@@ -1947,7 +1958,7 @@ export function HistoryView({ state, branchFilter, role, lang }) {
             </table>
           </div>
         </div>
-      )}
+      ))}
     </div>
   )
 }

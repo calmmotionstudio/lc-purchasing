@@ -93,6 +93,33 @@ export default function InventoryView({
   const [newName, setNewName] = useState('')
   const [newSpec, setNewSpec] = useState('')
   const [newCategory, setNewCategory] = useState('Operating Supplies & Smallwares')
+  const [newSubCategory, setNewSubCategory] = useState('Dinnerware')
+  const getSubOptionsForCat = (catId) => {
+    if (catId === 'Operating Supplies & Smallwares') {
+      return OPERATING_SUPPLIES_SUBS.map((s) => ({ id: s.id, label: isAr ? s.ar : s.en }))
+    }
+    if (catId === 'Assets') {
+      return ASSETS_SUBS.map((s) => ({ id: s.id, label: isAr ? s.ar : s.en }))
+    }
+    if (catId === 'Drinks') {
+      return [
+        { id: 'Beverages', label: isAr ? 'مشروبات ومياه' : 'Beverages & Water' },
+        { id: 'Alcohol', label: isAr ? 'كحوليات وبيرة' : 'Alcohol & Beer' },
+        { id: 'Coffee & Tea', label: isAr ? 'قهوة وشاي' : 'Coffee & Tea' },
+        { id: 'Syrups & Juices', label: isAr ? 'سيروب وعصائر' : 'Syrups & Juices' },
+        { id: 'Dairy & Eggs', label: isAr ? 'ألبان وحليب' : 'Dairy & Milk' },
+      ]
+    }
+    if (catId === 'Food') {
+      return [
+        { id: 'Meat & Seafood', label: isAr ? 'لحوم ومأكولات بحرية' : 'Meat & Seafood' },
+        { id: 'Produce (Veg & Fruit)', label: isAr ? 'خضار وفواكه' : 'Produce (Veg & Fruit)' },
+        { id: 'Dairy & Eggs', label: isAr ? 'ألبان وبيض' : 'Dairy & Eggs' },
+        { id: 'Dry, Sauces & Bakery', label: isAr ? 'جاف وصوصات ومخبوزات' : 'Dry, Sauces & Bakery' },
+      ]
+    }
+    return []
+  }
   const [newUnit, setNewUnit] = useState('pcs')
   const [newInitialQty, setNewInitialQty] = useState('10')
   const [newAddedDate, setNewAddedDate] = useState(() =>
@@ -369,6 +396,15 @@ export default function InventoryView({
                 setNewName('')
                 setNewSpec('')
                 setNewCategory(invCategory)
+                const activeSub =
+                  invCategory === 'Operating Supplies & Smallwares'
+                    ? invOpSub
+                    : invCategory === 'Assets'
+                    ? invAssetSub
+                    : invCategory === 'Drinks'
+                    ? invDrinkSub
+                    : invFoodSub
+                setNewSubCategory(activeSub || getSubOptionsForCat(invCategory)[0]?.id || '')
                 setNewUnit('pcs')
                 setNewInitialQty('10')
                 setNewAddedDate(activeBranch === 'cairo' ? CAIRO_ADDED_DATE : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'))
@@ -1118,15 +1154,29 @@ export default function InventoryView({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
               <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Category:</label>
-                <select className="input" style={{ width: '100%' }} value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                  {isAr ? 'الفئة:' : 'Category:'}
+                </label>
+                <select
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={newCategory}
+                  onChange={(e) => {
+                    const nextCat = e.target.value
+                    setNewCategory(nextCat)
+                    const opts = getSubOptionsForCat(nextCat)
+                    setNewSubCategory(opts[0]?.id || '')
+                  }}
+                >
                   {invCategories.map((c) => (
                     <option key={c.id} value={c.id}>{c.icon} {c.label}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Unit:</label>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                  {isAr ? 'الوحدة:' : 'Unit:'}
+                </label>
                 <select className="input" style={{ width: '100%' }} value={newUnit} onChange={(e) => setNewUnit(e.target.value)}>
                   <option value="pcs">pcs</option>
                   <option value="kg">kg</option>
@@ -1136,6 +1186,24 @@ export default function InventoryView({
                 </select>
               </div>
             </div>
+
+            {getSubOptionsForCat(newCategory).length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                  {isAr ? 'الفئة الفرعية:' : 'Subcategory:'}
+                </label>
+                <select
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={newSubCategory}
+                  onChange={(e) => setNewSubCategory(e.target.value)}
+                >
+                  {getSubOptionsForCat(newCategory).map((sub) => (
+                    <option key={sub.id} value={sub.id}>{sub.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
               <div>
@@ -1162,57 +1230,33 @@ export default function InventoryView({
               </div>
             </div>
 
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '10px 12px',
-                marginBottom: 14,
-                borderRadius: 10,
-                border: `1.5px solid ${newPhysicalChecked ? '#14532d' : 'var(--border)'}`,
-                background: newPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
-                cursor: 'pointer',
-                fontSize: 13.5,
-                fontWeight: 700,
-                color: newPhysicalChecked ? '#14532d' : 'var(--text-main)',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={newPhysicalChecked}
-                onChange={(e) => setNewPhysicalChecked(e.target.checked)}
-                style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
-              />
-              <span>
-                {isAr
-                  ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
-                  : 'I checked physically on stock'}
-              </span>
-            </label>
-
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn btn-outline" onClick={() => setShowAddModal(false)}>Cancel</button>
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={!newName.trim() || !newPhysicalChecked}
+                disabled={!newName.trim()}
                 onClick={() => {
+                  const chosenSub = newSubCategory || getSubOptionsForCat(newCategory)[0]?.id || newCategory
                   if (onAddCustomItem) {
                     onAddCustomItem({
                       branchId: activeBranch,
                       name: newName.trim(),
-                      spec: newSpec.trim() || `${newCategory} · Added manually`,
-                      category: newCategory === 'Food' || newCategory === 'Drinks' || newCategory === 'Consumables' ? newCategory : 'Non-food',
-                      subType: newCategory,
+                      spec: newSpec.trim() || `${chosenSub} · Added manually`,
+                      category: newCategory === 'Food' || newCategory === 'Drinks' ? newCategory : 'Non-food',
+                      subType: chosenSub,
+                      subCategory: chosenSub,
+                      foodSub: newCategory === 'Food' || newCategory === 'Drinks' ? chosenSub : undefined,
                       unit: newUnit,
                       initialQty: Math.max(0, Number(newInitialQty || 0)),
                       addedDate: newAddedDate.trim() || CAIRO_ADDED_DATE,
-                      physicalChecked: true,
                     })
                   }
                   setInvCategory(newCategory)
-                  setNewPhysicalChecked(false)
+                  if (newCategory === 'Operating Supplies & Smallwares') setInvOpSub(chosenSub)
+                  else if (newCategory === 'Assets') setInvAssetSub(chosenSub)
+                  else if (newCategory === 'Drinks') setInvDrinkSub(chosenSub)
+                  else if (newCategory === 'Food') setInvFoodSub(chosenSub)
                   setShowAddModal(false)
                 }}
               >

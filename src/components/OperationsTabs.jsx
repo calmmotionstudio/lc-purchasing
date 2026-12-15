@@ -27,6 +27,7 @@ export function MyRequestsView({
   onRequestReport,
   onAskForUpdate,
   onAddOrderNote,
+  onOrderAgain,
   onNavigate,
 }) {
   const canSeePrices = role.canViewPrices
@@ -36,7 +37,7 @@ export function MyRequestsView({
     .map((p) => ({
       ...p,
       lines: (p.lines || []).filter(
-        (l) => isCategoryAllowedForRole(l.category, role) && (!isBuyerRole || l.stage !== 'PO Sent (WhatsApp)')
+        (l) => isCategoryAllowedForRole(l.category, role) && (!isBuyerRole || (l.stage !== 'PO Sent (WhatsApp)' && !l.rejected))
       ),
     }))
     .filter((p) => p.lines.length > 0)
@@ -260,7 +261,7 @@ export function MyRequestsView({
                             </div>
                           )}
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                           <strong>{l.qty} {l.unit}</strong>
                           <span
                             className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}
@@ -270,6 +271,16 @@ export function MyRequestsView({
                               ? lang === 'ar' ? 'مرفوض' : 'Rejected'
                               : l.stage}
                           </span>
+                          {l.rejected && onOrderAgain && !isBuyerRole && role.id !== 'owner' && role.id !== 'cost_control' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ minHeight: 28, fontSize: 11.5, padding: '2px 10px' }}
+                              onClick={() => onOrderAgain(l, activeCard.branchId)}
+                            >
+                              🔁 {lang === 'ar' ? 'اطلب تاني' : 'Order Again'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -840,6 +851,16 @@ export function MyRequestsView({
                                 <div style={{ fontSize: 11.5, color: '#b42318', marginTop: 4 }}>
                                   {l.rejectionReason}
                                 </div>
+                              )}
+                              {onOrderAgain && !isBuyerRole && role.id !== 'owner' && role.id !== 'cost_control' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{ minHeight: 28, fontSize: 11.5, padding: '2px 10px', marginTop: 6 }}
+                                  onClick={() => onOrderAgain(l, pr.branchId)}
+                                >
+                                  🔁 {lang === 'ar' ? 'اطلب تاني' : 'Order Again'}
+                                </button>
                               )}
                             </div>
                           ) : l.needApproved ? (

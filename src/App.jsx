@@ -2242,6 +2242,21 @@ export default function App() {
               onRequestReport={handleRequestReport}
               onAskForUpdate={handleAskForUpdate}
               onAddOrderNote={handleAddOrderNote}
+              onOrderAgain={(line, targetBranchId) => {
+                if (targetBranchId && targetBranchId !== branchFilter && (!authSession?.allowedBranches || authSession.allowedBranches.includes(targetBranchId))) {
+                  setBranchFilter(targetBranchId)
+                }
+                setPrefillOrderQty({
+                  itemId: line.itemId,
+                  name: line.itemName,
+                  category: line.category,
+                  unit: line.unit,
+                  qty: line.qty,
+                  emoji: line.emoji,
+                  spec: line.spec,
+                })
+                setActiveTab('order')
+              }}
               onNavigate={handleNavigate}
             />
           )}

@@ -365,6 +365,20 @@ export default function NewRequestView({
             defaultSupplier: match.defaultSupplier,
           },
         ])
+      } else if (prefillOrderQty.name) {
+        setRows([
+          {
+            ...createEmptyRow(),
+            itemId: prefillOrderQty.itemId || '',
+            name: prefillOrderQty.name,
+            spec: prefillOrderQty.spec || '',
+            category: prefillOrderQty.category || 'Food',
+            baseUnit: prefillOrderQty.unit || 'pcs',
+            unit: prefillOrderQty.unit || 'pcs',
+            emoji: prefillOrderQty.emoji || '📦',
+            qty: String(prefillOrderQty.qty || ''),
+          },
+        ])
       }
       if (onClearPrefill) onClearPrefill()
     }

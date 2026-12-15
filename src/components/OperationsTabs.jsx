@@ -721,13 +721,23 @@ export function MyRequestsView({
                             </button>
                             <div>
                               <strong style={{ fontSize: 14 }}>{lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName}</strong>
+                              {l.isReorder && (
+                                <span
+                                  className="pill pill-amber"
+                                  style={{ marginInlineStart: 6, fontSize: 10.5, padding: '2px 7px', fontWeight: 700 }}
+                                >
+                                  {lang === 'ar'
+                                    ? `🔁 إعادة طلب · كان غير متوفر (${l.previousPoId || 'طلب سابق'})`
+                                    : `🔁 Re-order · Was Not Available (${l.previousPoId || 'prev. PO'})`}
+                                </span>
+                              )}
                               {l.priority === 'Urgent' && (
                                 <span className="pill pill-red" style={{ marginInlineStart: 6, fontSize: 10.5, padding: '1px 6px' }}>
                                   {lang === 'ar' ? 'عاجل' : 'Urgent'}
                                 </span>
                               )}
                               <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                                {l.category || 'Item'}{l.spec ? ` · ${l.spec}` : ''}{l.note ? ` · 📝 ${l.note}` : ''}
+                                {l.category || 'Item'}{l.spec ? ` · ${l.spec}` : ''}{l.previousSupplier ? ` · ${lang === 'ar' ? 'المورد السابق:' : 'Prev. supplier:'} ${l.previousSupplier}` : ''}{l.note ? ` · 📝 ${l.note}` : ''}
                               </div>
                             </div>
                           </div>

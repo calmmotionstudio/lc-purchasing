@@ -14,6 +14,7 @@ export default function PurchasingView({
   onApproveAndCreatePO,
   onSendBatchToSupplier,
   onUpdatePOStatus,
+  onUpdatePOSupplier,
   onResendClaimToSupplier,
   onNavigate,
 }) {
@@ -23,6 +24,8 @@ export default function PurchasingView({
   const [batchSupplier, setBatchSupplier] = useState('')
   const [batchDate, setBatchDate] = useState('2026-11-22')
   const [whatsappPo, setWhatsappPo] = useState(null)
+  const [whatsappText, setWhatsappText] = useState('')
+  const [customModalSupplier, setCustomModalSupplier] = useState('')
   const [copiedId, setCopiedId] = useState(null)
   const [claimModalIss, setClaimModalIss] = useState(null)
   const [claimForm, setClaimForm] = useState(null)
@@ -119,16 +122,33 @@ export default function PurchasingView({
 
   const formatWhatsappMessage = (po) => {
     const b = BRANCHES.find((x) => x.id === po.branchId)
+    const reorderItems = Array.isArray(po.items)
+      ? po.items.filter((it) => it.isReorder)
+      : po.isReorder
+      ? [po]
+      : []
+    const hasReorder = reorderItems.length > 0
+    const prevSup = reorderItems[0]?.previousSupplier || po.previousSupplier || ''
+    const prevPo = reorderItems[0]?.previousPoId || po.previousPoId || ''
+    const sameSupplier = hasReorder && prevSup && String(po.supplier || '').trim().toLowerCase() === String(prevSup).trim().toLowerCase()
+    const reorderNotice = hasReorder
+      ? sameSupplier
+        ? `⚠️ URGENT RE-ORDER${prevPo ? ` (Ref ${prevPo})` : ''}: Item(s) were NOT AVAILABLE on the previous order. Please search again urgently — critically needed for restaurant operations.`
+        : `⚠️ URGENT RE-ORDER${prevPo ? ` (Ref ${prevPo})` : ''}: Previously unavailable from ${prevSup || 'previous supplier'}. Needed urgently for restaurant operations — please confirm availability.`
+      : null
+
     if (Array.isArray(po.items) && po.items.length > 0) {
       const total = po.items.reduce((s, it) => s + Number(it.orderedQty || 0) * Number(it.approvedPrice || 0), 0)
       return [
-        `*${b?.entity || 'L&C Restaurant Group'} — ORDER (${po.id})*`,
+        `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'URGENT RE-ORDER' : 'ORDER'} (${po.id})*`,
         `Branch / Delivery: ${b?.name || po.branchId}`,
         `Supplier: ${po.supplier}`,
         `Required date: ${po.expectedDate}`,
+        ...(reorderNotice ? [reorderNotice] : []),
         `---`,
         ...po.items.map(
-          (it) => `• ${it.itemName}: ${it.orderedQty} ${it.unit}${it.approvedPrice > 0 ? ` @ EGP ${it.approvedPrice}/${it.unit}` : ''}`
+          (it) =>
+            `• ${it.itemName}${it.isReorder ? ' [RE-ORDER · WAS NOT AVAILABLE]' : ''}: ${it.orderedQty} ${it.unit}${it.approvedPrice > 0 ? ` @ EGP ${it.approvedPrice}/${it.unit}` : ''}`
         ),
         `---`,
         ...(total > 0 ? [`Total (excl. tax): EGP ${total.toLocaleString()}`] : []),
@@ -136,16 +156,23 @@ export default function PurchasingView({
       ].join('\n')
     }
     return [
-      `*${b?.entity || 'L&C Restaurant Group'} — ${po.id} (Rev ${po.revision})*`,
+      `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'URGENT RE-ORDER' : po.id} (Rev ${po.revision})*`,
       `Branch / Delivery: ${b?.name || po.branchId}`,
       `Supplier: ${po.supplier}`,
       `Required date: ${po.expectedDate}`,
+      ...(reorderNotice ? [reorderNotice] : []),
       `---`,
-      `• ${po.itemName}: ${po.orderedQty} ${po.unit} @ EGP ${po.approvedPrice}/${po.unit}`,
+      `• ${po.itemName}${po.isReorder ? ' [RE-ORDER · WAS NOT AVAILABLE]' : ''}: ${po.orderedQty} ${po.unit} @ EGP ${po.approvedPrice}/${po.unit}`,
       `Total (excl. tax): EGP ${(po.orderedQty * po.approvedPrice).toLocaleString()}`,
       `---`,
       `Please confirm availability and delivery time. (Ref: ${po.prId})`,
     ].join('\n')
+  }
+
+  const openWhatsappModal = (po) => {
+    setWhatsappPo(po)
+    setCustomModalSupplier('')
+    setWhatsappText(formatWhatsappMessage(po))
   }
 
   const openClaims = state.discrepancies.filter(
@@ -285,7 +312,14 @@ export default function PurchasingView({
                       <div className="item-cell">
                         <div className="item-thumb">{line.emoji}</div>
                         <div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{line.prId}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            {line.prId}
+                            {line.isReorder && (
+                              <span className="pill pill-amber" style={{ marginInlineStart: 6, fontSize: 10, padding: '1px 6px' }}>
+                                {lang === 'ar' ? `🔁 إعادة طلب (${line.previousPoId})` : `🔁 Re-order · Was Not Available (${line.previousPoId})`}
+                              </span>
+                            )}
+                          </div>
                           <div style={{ fontWeight: 700 }}>{line.itemName}</div>
                         </div>
                       </div>
@@ -317,7 +351,14 @@ export default function PurchasingView({
               <div style={{ maxHeight: 220, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 12px', background: '#fafcfa' }}>
                 {checkedLines.map((l) => (
                   <div key={l.lineId} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px dashed #e5ece6', fontSize: 13 }}>
-                    <span>{l.emoji} <strong>{l.itemName}</strong> × {l.qty} {l.unit}</span>
+                    <span>
+                      {l.emoji} <strong>{l.itemName}</strong> × {l.qty} {l.unit}
+                      {l.isReorder && (
+                        <span className="pill pill-amber" style={{ marginInlineStart: 6, fontSize: 10, padding: '1px 5px' }}>
+                          {lang === 'ar' ? 'إعادة طلب' : 'Re-order'}
+                        </span>
+                      )}
+                    </span>
                     {canSeePrices && (
                       <span style={{ fontWeight: 700 }}>
                         EGP {(Number(l.proposedPrice || l.lastPaid || 0) * l.qty).toLocaleString()}
@@ -380,7 +421,7 @@ export default function PurchasingView({
                       supplier: resolvedBatchSupplier,
                       expectedDate: batchDate,
                     })
-                    if (batch) setWhatsappPo(batch)
+                    if (batch) openWhatsappModal(batch)
                   }
                 }}
               >
@@ -429,19 +470,10 @@ export default function PurchasingView({
                       <button
                         className="btn btn-outline"
                         style={{ minHeight: 32, fontSize: 12 }}
-                        onClick={() => setWhatsappPo(po)}
+                        onClick={() => openWhatsappModal(po)}
                       >
                         <MessageSquare size={14} /> {t.copyWhatsapp}
                       </button>
-                      {po.status === 'Sent' && (
-                        <button
-                          className="btn btn-primary"
-                          style={{ minHeight: 32, fontSize: 12 }}
-                          onClick={() => onUpdatePOStatus(po.id, 'Confirmed')}
-                        >
-                          Mark Confirmed
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>
@@ -457,19 +489,70 @@ export default function PurchasingView({
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0 }}>WhatsApp Supplier Order — {whatsappPo.id}</h2>
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Cost Control Office sends this order via WhatsApp to <strong>{whatsappPo.supplier}</strong>. Once marked Sent, the Chef receives & checks it under Deliveries.
+              Cost Control Office sends this order via WhatsApp to <strong>{whatsappPo.supplier}</strong>. You can switch supplier or edit the note below before sending.
             </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, marginBottom: 10, alignItems: 'end' }}>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>
+                  {lang === 'ar' ? 'تغيير المورد (اختياري):' : 'Supplier (switch if out of stock):'}
+                </label>
+                <select
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={whatsappPo.supplier || ''}
+                  onChange={(e) => {
+                    const nextSup = e.target.value
+                    const updated = { ...whatsappPo, supplier: nextSup }
+                    setWhatsappPo(updated)
+                    setWhatsappText(formatWhatsappMessage(updated))
+                    if (onUpdatePOSupplier) onUpdatePOSupplier(whatsappPo.id, nextSup)
+                  }}
+                >
+                  <option value={whatsappPo.supplier || ''}>{whatsappPo.supplier || 'Approved Supplier'}</option>
+                  {(state.posterSnapshot?.branches?.[whatsappPo.branchId]?.suppliers || [])
+                    .filter((s) => s.name !== whatsappPo.supplier)
+                    .map((s) => (
+                      <option key={s.poster_supplier_id} value={s.name}>{s.name}</option>
+                    ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  className="input"
+                  style={{ width: 160 }}
+                  placeholder={lang === 'ar' ? 'أو اسم مورد آخر...' : 'Or other supplier...'}
+                  value={customModalSupplier}
+                  onChange={(e) => setCustomModalSupplier(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={!customModalSupplier.trim()}
+                  onClick={() => {
+                    const nextSup = customModalSupplier.trim()
+                    if (!nextSup) return
+                    const updated = { ...whatsappPo, supplier: nextSup }
+                    setWhatsappPo(updated)
+                    setWhatsappText(formatWhatsappMessage(updated))
+                    setCustomModalSupplier('')
+                    if (onUpdatePOSupplier) onUpdatePOSupplier(whatsappPo.id, nextSup)
+                  }}
+                >
+                  {lang === 'ar' ? 'تطبيق' : 'Apply'}
+                </button>
+              </div>
+            </div>
             <textarea
               className="textarea"
-              style={{ minHeight: 170, fontFamily: 'monospace', fontSize: 12.5 }}
-              readOnly
-              value={formatWhatsappMessage(whatsappPo)}
+              style={{ minHeight: 190, fontFamily: 'monospace', fontSize: 12.5 }}
+              value={whatsappText}
+              onChange={(e) => setWhatsappText(e.target.value)}
             />
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 14, flexWrap: 'wrap' }}>
               <button
                 className="btn btn-outline"
                 onClick={() => {
-                  navigator.clipboard?.writeText(formatWhatsappMessage(whatsappPo))
+                  navigator.clipboard?.writeText(whatsappText)
                   setCopiedId(whatsappPo.id)
                 }}
               >
@@ -477,7 +560,7 @@ export default function PurchasingView({
               </button>
               <a
                 className="btn btn-primary"
-                href={`https://wa.me/?text=${encodeURIComponent(formatWhatsappMessage(whatsappPo))}`}
+                href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => {

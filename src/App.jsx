@@ -1139,6 +1139,7 @@ export default function App() {
         sentVia: 'WhatsApp',
         sentAt: nowStr(),
         postingStatus: 'Pending validation',
+        ...(line.isReorder ? { isReorder: true, previousPoId: line.previousPoId, previousSupplier: line.previousSupplier } : {}),
       }
     })
     const lineIdSet = new Set(selectedLines.map((l) => l.lineId))
@@ -1242,12 +1243,33 @@ export default function App() {
   }
 
   const handleUpdatePOStatus = (poId, status) => {
+    const idSet = new Set(String(poId || '').split(',').map((s) => s.trim()).filter(Boolean))
     setState((prev) => ({
       ...prev,
-      pos: prev.pos.map((p) => (p.id === poId ? { ...p, status, sentAt: nowStr() } : p)),
+      pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, status, sentAt: nowStr() } : p)),
       auditLog: appendAudit(prev, 'all', `${poId} marked ${status}`),
     }))
     notify(`${poId} marked ${status}`)
+  }
+
+  const handleUpdatePOSupplier = (poOrIds, newSupplier) => {
+    const cleanSupplier = String(newSupplier || '').trim()
+    if (!cleanSupplier) return
+    const idSet = new Set(
+      Array.isArray(poOrIds)
+        ? poOrIds
+        : String(poOrIds || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+    )
+    if (idSet.size === 0) return
+    setState((prev) => ({
+      ...prev,
+      pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, supplier: cleanSupplier } : p)),
+      auditLog: appendAudit(prev, 'all', `${[...idSet].join(', ')} supplier changed to ${cleanSupplier}`),
+    }))
+    notify(`Supplier updated to ${cleanSupplier}`)
   }
 
   const handleSaveReceivingReport = ({ branchId, items, sentToManager, deliveryNoteNo }) => {
@@ -1306,6 +1328,7 @@ export default function App() {
     }
   ) => {
     const flaggedIssue = stillDue > 0 || Boolean(hasConditionIssue)
+    const isNotAvailable = condition === 'Not delivered at all' || problemReason === 'Not delivered at all'
     setState((prev) => {
       const targetPo = prev.pos.find((p) => p.id === poId)
       const isUpdatingExisting = (targetPo?.receivedQty || 0) >= (targetPo?.orderedQty || 0)
@@ -1313,12 +1336,13 @@ export default function App() {
         ? Number(acceptedQty.toFixed(3))
         : Number(((targetPo?.receivedQty || 0) + acceptedQty).toFixed(3))
       const fully = newReceived >= (targetPo?.orderedQty || 0) && !hasConditionIssue
-      const issueLabel =
-        stillDue > 0 && hasConditionIssue
-          ? `Shortage & ${condition}`
-          : hasConditionIssue
-          ? `Bad Condition (${condition})`
-          : 'Shortage'
+      const issueLabel = isNotAvailable
+        ? 'Not delivered at all (Out of stock)'
+        : stillDue > 0 && hasConditionIssue
+        ? `Shortage & ${condition}`
+        : hasConditionIssue
+        ? `Bad Condition (${condition})`
+        : 'Shortage'
       const nextDiscrepancies = flaggedIssue
         ? [
             {
@@ -1340,12 +1364,64 @@ export default function App() {
               owner: 'Cost Control Office',
               reportedBy: role.actorName,
               due: 'Immediate',
-              nextAction: missingAction,
-              status: 'Open',
+              nextAction: isNotAvailable
+                ? 'Returned to Cost Control Office for re-approval & re-order'
+                : missingAction,
+              status: isNotAvailable ? 'Returned for Re-order' : 'Open',
+              ...(isNotAvailable ? { notAvailableReorder: true } : {}),
             },
             ...prev.discrepancies,
           ]
         : prev.discrepancies
+
+      const reorderQty = stillDue > 0 ? stillDue : Number(targetPo?.orderedQty || 0)
+      const shouldCreateReorderPr = isNotAvailable && reorderQty > 0
+      const reorderPrId = shouldCreateReorderPr ? `REORD-${402 + prev.prs.length}-${shortUid()}` : null
+      const tomorrowStr = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+      const nextPrs = shouldCreateReorderPr
+        ? [
+            {
+              id: reorderPrId,
+              branchId: targetPo.branchId,
+              requester: targetPo.requestedBy || role.actorName || 'Branch Staff',
+              requestedBy: targetPo.requestedBy || role.actorName || 'Branch Staff',
+              requesterRole: targetPo.requesterRole || role.id,
+              createdAt: nowStr(),
+              neededBy: tomorrowStr,
+              reason: `Re-order — Not Available on ${poId} (${targetPo.supplier})`,
+              isReorder: true,
+              previousPoId: poId,
+              previousSupplier: targetPo.supplier,
+              lines: [
+                {
+                  lineId: `${reorderPrId}-1`,
+                  itemId: targetPo.itemId,
+                  itemName: targetPo.itemName,
+                  itemNameAr: targetPo.itemNameAr,
+                  category: targetPo.category || 'Food',
+                  spec: targetPo.spec || '',
+                  emoji: targetPo.emoji || '📦',
+                  unit: targetPo.unit || 'pcs',
+                  qty: reorderQty,
+                  lastPaid: Number(targetPo.approvedPrice || 0),
+                  proposedPrice: Number(targetPo.approvedPrice || 0),
+                  priority: 'Urgent',
+                  needApproved: false,
+                  priceApproved: true,
+                  selectedSupplier: targetPo.supplier,
+                  stage: 'Pending Re-approval (Not Available)',
+                  owner: 'Cost Control Office',
+                  isReorder: true,
+                  previousPoId: poId,
+                  previousSupplier: targetPo.supplier,
+                  unavailableNote: chefNote || 'Not delivered at all (Out of stock)',
+                  note: `Previously ordered on ${poId} (${targetPo.supplier}) — was Not Available`,
+                },
+              ],
+            },
+            ...prev.prs,
+          ]
+        : prev.prs
 
       return {
         ...prev,
@@ -1355,23 +1431,36 @@ export default function App() {
             : {
                 ...p,
                 receivedQty: newReceived,
-                status: !techAccepted ? 'On hold (Tech)' : flaggedIssue ? 'Claim Sent to Cost Control Office' : fully ? 'Received' : 'Part received',
+                status: !techAccepted
+                  ? 'On hold (Tech)'
+                  : isNotAvailable
+                  ? 'Returned for Re-order'
+                  : flaggedIssue
+                  ? 'Claim Sent to Cost Control Office'
+                  : fully
+                  ? 'Received'
+                  : 'Part received',
                 postingStatus: 'Pending authorized review',
                 lastReceiptNote: receiptSummary || `DN ${deliveryNoteNo} · Accepted ${acceptedQty} ${targetPo.unit}`,
               }
         ),
+        prs: nextPrs,
         discrepancies: nextDiscrepancies,
         auditLog: appendAudit(
           prev,
           targetPo.branchId,
-          flaggedIssue
+          isNotAvailable
+            ? `${targetPo.itemName} marked Not Available on ${poId} (${targetPo.supplier}) -> created ${reorderPrId} for Cost Control Office re-approval`
+            : flaggedIssue
             ? `Chef flagged ${issueLabel} on ${poId} (Accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}, Invoice: ${deliveryNoteNo}) -> routed to Cost Control Office`
             : `Receipt confirmed on ${poId}: accepted ${acceptedQty} ${targetPo.unit} (DN: ${deliveryNoteNo}) in good condition`
         ),
       }
     })
     notify(
-      flaggedIssue
+      isNotAvailable
+        ? `Item marked Not Available on ${poId} — returned to Cost Control Office for re-approval & re-order`
+        : flaggedIssue
         ? `Shortage / Bad Condition claim + Invoice sent to Cost Control Office for ${poId}`
         : `All ${acceptedQty} confirmed received on ${poId}`
     )
@@ -2169,6 +2258,7 @@ export default function App() {
               onApproveAndCreatePO={handleApproveAndCreatePO}
               onSendBatchToSupplier={handleSendBatchToSupplier}
               onUpdatePOStatus={handleUpdatePOStatus}
+              onUpdatePOSupplier={handleUpdatePOSupplier}
               onResendClaimToSupplier={handleResendClaimToSupplier}
               onNavigate={handleNavigate}
             />

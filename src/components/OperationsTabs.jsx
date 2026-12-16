@@ -1735,10 +1735,23 @@ export function HistoryView({ state, branchFilter, role, lang }) {
   const transfers = (state.transfers || []).filter((tr) =>
     branchFilter === 'all' ? canSeeAuditLog : tr.sourceBranchId === branchFilter || tr.destBranchId === branchFilter
   )
+  const rejectedLines = (state.prs || [])
+    .filter((pr) => (branchFilter === 'all' ? canSeeAuditLog : pr.branchId === branchFilter))
+    .flatMap((pr) =>
+      (pr.lines || [])
+        .filter((l) => l.rejected)
+        .map((l) => ({
+          ...l,
+          prId: pr.id,
+          branchId: pr.branchId,
+          requestedBy: pr.requestedBy || pr.requester || 'Branch Staff',
+          createdAt: pr.createdAt,
+        }))
+    )
   const logs = canSeeAuditLog
     ? (state.auditLog || []).filter((a) => branchFilter === 'all' || a.branchId === branchFilter || a.branchId === 'all')
     : []
-  const [showActivityLog, setShowActivityLog] = useState(role?.id === 'receiving')
+  const [showActivityLog, setShowActivityLog] = useState(canSeeAuditLog)
 
   const fullyReceived = pos.filter((p) => p.status === 'Received' && p.receivedQty >= p.orderedQty).length
   const issueCount = pos.filter((p) => p.status === 'Part received' || p.receivedQty < p.orderedQty && p.receivedQty > 0).length +
@@ -1947,16 +1960,144 @@ export function HistoryView({ state, branchFilter, role, lang }) {
         </div>
       </div>
 
+      {/* Dedicated Inter-Branch Transfers History */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card-title">
+          <span>
+            <ArrowRightLeft size={16} style={{ verticalAlign: 'middle', marginInlineEnd: 6 }} />
+            {lang === 'ar' ? 'سجل التحويلات بين المطاعم' : 'Inter-Branch Transfers History'}
+          </span>
+          <span className="pill pill-blue">{transfers.length} {lang === 'ar' ? 'تحويل' : 'transfers'}</span>
+        </div>
+        <div className="table-wrap" style={{ border: 'none' }}>
+          <table>
+            <thead>
+              <tr>
+                <th>{lang === 'ar' ? 'رقم التحويل / التاريخ' : 'Transfer # / Date'}</th>
+                <th>{lang === 'ar' ? 'من ← إلى' : 'From → To'}</th>
+                <th>{lang === 'ar' ? 'الصنف والكمية' : 'Item & Qty'}</th>
+                <th>{lang === 'ar' ? 'النوع / المسؤول' : 'Type / Responsible'}</th>
+                <th>{lang === 'ar' ? 'المستلم' : 'Received'}</th>
+                <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {transfers.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)' }}>
+                    {lang === 'ar' ? 'لا توجد تحويلات بين المطاعم بعد.' : 'No inter-branch transfers recorded yet.'}
+                  </td>
+                </tr>
+              ) : (
+                transfers.map((tr) => {
+                  const trfDone = (tr.receivedQty || 0) >= (tr.dispatchedQty || 0)
+                  return (
+                    <tr key={`trf-hist-${tr.id}`}>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{tr.id}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{tr.dispatchedAt || tr.createdAt || '—'}</div>
+                      </td>
+                      <td>
+                        <strong>{branchName(tr.sourceBranchId, lang)}</strong> → <strong>{branchName(tr.destBranchId, lang)}</strong>
+                      </td>
+                      <td>
+                        <strong>{tr.emoji || '📦'} {lang === 'ar' ? translateProductNameAr(tr.itemName) : tr.itemName}</strong>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {tr.dispatchedQty} {tr.unit}
+                        </div>
+                      </td>
+                      <td style={{ fontSize: 12.5 }}>
+                        <div>{tr.type || 'Transfer'}</div>
+                        {tr.owner && <div style={{ color: 'var(--text-muted)' }}>{tr.owner}</div>}
+                      </td>
+                      <td>
+                        <strong style={{ color: trfDone ? '#15803d' : 'var(--text-muted)' }}>
+                          {tr.receivedQty || 0} / {tr.dispatchedQty} {tr.unit}
+                        </strong>
+                      </td>
+                      <td>
+                        <span className={`pill ${trfDone ? 'pill-green' : 'pill-blue'}`}>{tr.status}</span>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Dedicated Rejected Requests History */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card-title">
+          <span>
+            <AlertTriangle size={16} style={{ verticalAlign: 'middle', marginInlineEnd: 6, color: '#b42318' }} />
+            {lang === 'ar' ? 'سجل الطلبات المرفوضة' : 'Rejected Requests History'}
+          </span>
+          <span className="pill pill-red">{rejectedLines.length} {lang === 'ar' ? 'مرفوض' : 'rejected'}</span>
+        </div>
+        <div className="table-wrap" style={{ border: 'none' }}>
+          <table>
+            <thead>
+              <tr>
+                <th>{lang === 'ar' ? 'التاريخ / رقم الطلب' : 'Date / Request #'}</th>
+                <th>{lang === 'ar' ? 'المطعم والطالب (المرفوض له)' : 'Restaurant & Requester'}</th>
+                <th>{lang === 'ar' ? 'الصنف والكمية' : 'Item & Qty'}</th>
+                <th>{lang === 'ar' ? 'مرفوض من / السبب' : 'Rejected By & Reason'}</th>
+                <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rejectedLines.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)' }}>
+                    {lang === 'ar' ? 'لا توجد طلبات مرفوضة.' : 'No rejected requests recorded.'}
+                  </td>
+                </tr>
+              ) : (
+                rejectedLines.map((rl) => (
+                  <tr key={`rej-${rl.prId}-${rl.lineId}`}>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{rl.prId}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{rl.rejectedAt || rl.createdAt || '—'}</div>
+                    </td>
+                    <td>
+                      <div><strong>{branchName(rl.branchId, lang)}</strong></div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{rl.requestedBy}</div>
+                    </td>
+                    <td>
+                      <strong>{rl.emoji || '📦'} {lang === 'ar' ? translateProductNameAr(rl.itemNameAr || rl.itemName) : rl.itemName}</strong>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {rl.qty} {rl.unit} · {rl.category || 'Item'}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{rl.rejectedBy || rl.owner || 'Cost Control Office'}</div>
+                      <div style={{ fontSize: 12, color: '#b42318', fontWeight: 600 }}>
+                        {rl.rejectionReason || (lang === 'ar' ? 'لم يُذكر سبب' : 'No reason specified')}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="pill pill-red">✕ {lang === 'ar' ? 'مرفوض' : 'Rejected'}</span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {canSeeAuditLog && (!showActivityLog ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-outline" onClick={() => setShowActivityLog(true)}>
-            {lang === 'ar' ? `عرض سجل نشاط الموقع (${logs.length})` : `Show Website Activity Log (${logs.length})`}
+            {lang === 'ar' ? `عرض سجل العمليات اليومية (${logs.length})` : `Show Daily Operations Log (${logs.length})`}
           </button>
         </div>
       ) : (
         <div className="card">
           <div className="card-title">
-            <span>{lang === 'ar' ? 'سجل نشاط الموقع' : 'Website Activity Log'}</span>
+            <span>{lang === 'ar' ? 'سجل العمليات اليومية بالمطاعم' : 'Daily Restaurant Operations Log'}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="pill pill-gray">{logs.length} {lang === 'ar' ? 'حدث' : 'events'}</span>
               {(role?.id === 'owner' || role?.id === 'cost_control') && (

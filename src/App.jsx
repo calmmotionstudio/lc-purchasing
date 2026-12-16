@@ -917,33 +917,40 @@ export default function App() {
 
   const handleRejectNeed = (prId, lineId, reason = '') => {
     const cleanReason = String(reason || '').trim()
-    setState((prev) => ({
-      ...prev,
-      prs: prev.prs.map((pr) =>
-        pr.id !== prId
-          ? pr
-          : {
-              ...pr,
-              lines: pr.lines.map((l) =>
-                l.lineId === lineId
-                  ? {
-                      ...l,
-                      needApproved: false,
-                      rejected: true,
-                      rejectionReason: cleanReason,
-                      stage: 'Rejected',
-                      owner: 'Cost Control Office',
-                    }
-                  : l
-              ),
-            }
-      ),
-      auditLog: appendAudit(
-        prev,
-        branchFilter,
-        `${prId} line ${lineId} rejected by Cost Control Office${cleanReason ? ` (${cleanReason})` : ''}`
-      ),
-    }))
+    setState((prev) => {
+      const targetPr = prev.prs.find((p) => p.id === prId)
+      const targetLine = targetPr?.lines?.find((l) => l.lineId === lineId)
+      const rejector = role.actorName || 'Cost Control Office'
+      return {
+        ...prev,
+        prs: prev.prs.map((pr) =>
+          pr.id !== prId
+            ? pr
+            : {
+                ...pr,
+                lines: pr.lines.map((l) =>
+                  l.lineId === lineId
+                    ? {
+                        ...l,
+                        needApproved: false,
+                        rejected: true,
+                        rejectionReason: cleanReason,
+                        rejectedAt: nowStr(),
+                        rejectedBy: rejector,
+                        stage: 'Rejected',
+                        owner: rejector,
+                      }
+                    : l
+                ),
+              }
+        ),
+        auditLog: appendAudit(
+          prev,
+          targetPr?.branchId || branchFilter,
+          `${prId} · ${targetLine?.itemName || lineId} (${targetLine?.qty || ''} ${targetLine?.unit || ''}) rejected by ${rejector}${cleanReason ? ` — ${cleanReason}` : ''}`
+        ),
+      }
+    })
     notify(cleanReason ? `Line rejected: ${cleanReason}` : 'Line rejected')
   }
 

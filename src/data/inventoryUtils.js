@@ -985,8 +985,108 @@ const PRODUCT_AR_WORDS = {
   napkins: 'مناديل',
   cup: 'كوب',
   straw: 'شفاط',
+  straws: 'شفاطات',
   plate: 'طبق',
+  plates: 'أطباق',
+  bowl: 'بولة',
+  bowls: 'بولات',
+  tray: 'صينية',
+  trays: 'صواني',
   foil: 'فويل',
+  pepsi: 'بيبسي',
+  '7up': 'سفن أب',
+  mirinda: 'ميرندا',
+  schweppes: 'شويبس',
+  diet: 'دايت',
+  zero: 'زيرو',
+  sparkling: 'فوارة',
+  heineken: 'هاينكن',
+  sakara: 'سقارة',
+  gold: 'جولد',
+  beausoleil: 'بوسولي',
+  shahrazad: 'شهرزاد',
+  shahrazade: 'شهرزاد',
+  omar: 'عمر',
+  khayam: 'الخيام',
+  strawberries: 'فراولة',
+  vanilla: 'فانيليا',
+  caramel: 'كراميل',
+  hazelnut: 'بندق',
+  coconut: 'جوز هند',
+  peach: 'خوخ',
+  passion: 'باشن فروت',
+  cherry: 'كرز',
+  grenadine: 'جرينادين',
+  ice: 'ثلج',
+  small: 'صغير',
+  large: 'كبير',
+  medium: 'وسط',
+  extra: 'إكسترا',
+  free: 'فري',
+  full: 'كامل',
+  potato: 'بطاطس',
+  potatoes: 'بطاطس',
+  fries: 'بطاطس مقلية',
+  beans: 'فاصوليا',
+  noodles: 'نودلز',
+  soy: 'صويا',
+  mayo: 'مايونيز',
+  burger: 'برجر',
+  bun: 'عيش برجر',
+  buns: 'عيش برجر',
+  sesame: 'سمسم',
+  laptop: 'لابتوب',
+  paper: 'ورق',
+  roll: 'رول',
+  rolls: 'رولات',
+  tissue: 'مناديل',
+  tissues: 'مناديل',
+  towel: 'فوطة',
+  towels: 'فوط',
+  sanitizer: 'معقم',
+  cleaner: 'منظف',
+  bleach: 'كلور',
+  trash: 'قمامة',
+  garbage: 'قمامة',
+  bags: 'أكياس',
+  cups: 'أكواب',
+  lid: 'غطاء',
+  lids: 'أغطية',
+  fork: 'شوكة',
+  forks: 'شوك',
+  spoon: 'ملعقة',
+  spoons: 'ملاعق',
+  knife: 'سكينة',
+  knives: 'سكاكين',
+  apron: 'مريلة',
+  charcoal: 'فحم',
+  gas: 'غاز',
+  filter: 'فلتر',
+  filters: 'فلاتر',
+  pitcher: 'إبريق',
+  jug: 'دورق',
+  basket: 'سلة',
+  bucket: 'جردل',
+  pan: 'طاسة',
+  pot: 'حلة',
+}
+
+export function translateUnitAr(unit) {
+  const u = String(unit || '').trim()
+  if (!u) return 'قطعة'
+  const lower = u.toLowerCase()
+  if (lower === 'pcs' || lower === 'pc' || lower === 'piece') return 'قطعة'
+  if (lower === 'kg') return 'كجم'
+  if (lower === 'g' || lower === 'gr') return 'جم'
+  if (lower === 'l' || lower === 'ltr' || lower === 'liter') return 'لتر'
+  if (lower === 'ml') return 'مل'
+  if (lower === 'bottle') return 'زجاجة'
+  if (lower === 'pack') return 'باكت'
+  if (lower === 'box') return 'صندوق'
+  if (lower === 'case') return 'كرتونة'
+  if (lower.startsWith('case')) return u.replace(/case/i, 'كرتونة').replace(/pcs/i, 'قطعة')
+  if (lower.startsWith('box')) return u.replace(/box/i, 'صندوق').replace(/pcs/i, 'قطعة')
+  return u
 }
 
 export function translateProductNameAr(name) {

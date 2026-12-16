@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { FileText, CheckCircle2, Truck, AlertTriangle, Copy, Send, MessageSquare, Lock, ExternalLink, Upload, PlusCircle } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
 import { translateCategory, translateStatus } from '../data/i18n'
+import { translateProductNameAr, translateUnitAr } from '../data/inventoryUtils'
 
 export default function PurchasingView({
   state,
@@ -120,8 +121,19 @@ export default function PurchasingView({
   const supplierDueCount = state.pos.filter((p) => p.status === 'Sent' || p.status === 'Confirmed').length
   const lateCount = allLines.filter((l) => !l.rejected && l.overdue).length
 
+  const formatItemLineAr = (it) => {
+    const arRaw = it.itemNameAr && /[\u0600-\u06FF]/.test(it.itemNameAr) ? it.itemNameAr : translateProductNameAr(it.itemName)
+    const arName = arRaw || it.itemName
+    const arUnit = translateUnitAr(it.unit)
+    const enHint = arName !== it.itemName ? ` (${it.itemName})` : ''
+    const reorderTag = it.isReorder ? ' [إعادة طلب · كان غير متوفر]' : ''
+    const pricePart = it.approvedPrice > 0 ? ` @ ${it.approvedPrice} ج.م/${arUnit}` : ''
+    return `• ${arName}${enHint}${reorderTag}: ${it.orderedQty} ${arUnit}${pricePart}`
+  }
+
   const formatWhatsappMessage = (po) => {
     const b = BRANCHES.find((x) => x.id === po.branchId)
+    const branchDisplay = b ? `${b.nameAr || b.name} (${b.name})` : po.branchId
     const reorderItems = Array.isArray(po.items)
       ? po.items.filter((it) => it.isReorder)
       : po.isReorder
@@ -133,39 +145,38 @@ export default function PurchasingView({
     const sameSupplier = hasReorder && prevSup && String(po.supplier || '').trim().toLowerCase() === String(prevSup).trim().toLowerCase()
     const reorderNotice = hasReorder
       ? sameSupplier
-        ? `⚠️ URGENT RE-ORDER${prevPo ? ` (Ref ${prevPo})` : ''}: Item(s) were NOT AVAILABLE on the previous order. Please search again urgently — critically needed for restaurant operations.`
-        : `⚠️ URGENT RE-ORDER${prevPo ? ` (Ref ${prevPo})` : ''}: Previously unavailable from ${prevSup || 'previous supplier'}. Needed urgently for restaurant operations — please confirm availability.`
+        ? `⚠️ إعادة طلب عاجل${prevPo ? ` (مرجع ${prevPo})` : ''}: الصنف لم يكن متوفراً في الطلب السابق. يرجى البحث عنه بشكل عاجل — مطلوب فوراً للتشغيل بالمطعم.`
+        : `⚠️ إعادة طلب عاجل${prevPo ? ` (مرجع ${prevPo})` : ''}: كان غير متوفر لدى ${prevSup || 'المورد السابق'}. مطلوب فوراً للتشغيل — يرجى تأكيد التوفر.`
       : null
 
     if (Array.isArray(po.items) && po.items.length > 0) {
       const total = po.items.reduce((s, it) => s + Number(it.orderedQty || 0) * Number(it.approvedPrice || 0), 0)
       return [
-        `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'URGENT RE-ORDER' : 'ORDER'} (${po.id})*`,
-        `Branch / Delivery: ${b?.name || po.branchId}`,
-        `Supplier: ${po.supplier}`,
-        `Required date: ${po.expectedDate}`,
+        `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'طلب عاجل (إعادة طلب)' : 'طلب شراء'} (${po.id})*`,
+        `الفرع / التوصيل: ${branchDisplay}`,
+        `المورد: ${po.supplier}`,
+        `تاريخ التوصيل المطلوب: ${po.expectedDate}`,
         ...(reorderNotice ? [reorderNotice] : []),
         `---`,
-        ...po.items.map(
-          (it) =>
-            `• ${it.itemName}${it.isReorder ? ' [RE-ORDER · WAS NOT AVAILABLE]' : ''}: ${it.orderedQty} ${it.unit}${it.approvedPrice > 0 ? ` @ EGP ${it.approvedPrice}/${it.unit}` : ''}`
-        ),
+        ...po.items.map(formatItemLineAr),
         `---`,
-        ...(total > 0 ? [`Total (excl. tax): EGP ${total.toLocaleString()}`] : []),
-        `Please confirm availability and delivery time. (Ref: ${po.prId})`,
+        ...(total > 0 ? [`الإجمالي (قبل الضريبة): ${total.toLocaleString()} ج.م`] : []),
+        `يرجى تأكيد التوفر وموعد التوصيل. (Ref: ${po.prId})`,
       ].join('\n')
     }
     return [
-      `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'URGENT RE-ORDER' : po.id} (Rev ${po.revision})*`,
-      `Branch / Delivery: ${b?.name || po.branchId}`,
-      `Supplier: ${po.supplier}`,
-      `Required date: ${po.expectedDate}`,
+      `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'طلب عاجل (إعادة طلب)' : po.id} (Rev ${po.revision})*`,
+      `الفرع / التوصيل: ${branchDisplay}`,
+      `المورد: ${po.supplier}`,
+      `تاريخ التوصيل المطلوب: ${po.expectedDate}`,
       ...(reorderNotice ? [reorderNotice] : []),
       `---`,
-      `• ${po.itemName}${po.isReorder ? ' [RE-ORDER · WAS NOT AVAILABLE]' : ''}: ${po.orderedQty} ${po.unit} @ EGP ${po.approvedPrice}/${po.unit}`,
-      `Total (excl. tax): EGP ${(po.orderedQty * po.approvedPrice).toLocaleString()}`,
+      formatItemLineAr(po),
+      ...(po.orderedQty * po.approvedPrice > 0
+        ? [`الإجمالي (قبل الضريبة): ${(po.orderedQty * po.approvedPrice).toLocaleString()} ج.م`]
+        : []),
       `---`,
-      `Please confirm availability and delivery time. (Ref: ${po.prId})`,
+      `يرجى تأكيد التوفر وموعد التوصيل. (Ref: ${po.prId})`,
     ].join('\n')
   }
 
@@ -320,7 +331,7 @@ export default function PurchasingView({
                               </span>
                             )}
                           </div>
-                          <div style={{ fontWeight: 700 }}>{line.itemName}</div>
+                          <div style={{ fontWeight: 700 }}>{lang === 'ar' ? translateProductNameAr(line.itemNameAr || line.itemName) : line.itemName}</div>
                         </div>
                       </div>
                     </td>
@@ -352,7 +363,7 @@ export default function PurchasingView({
                 {checkedLines.map((l) => (
                   <div key={l.lineId} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px dashed #e5ece6', fontSize: 13 }}>
                     <span>
-                      {l.emoji} <strong>{l.itemName}</strong> × {l.qty} {l.unit}
+                      {l.emoji} <strong>{lang === 'ar' ? translateProductNameAr(l.itemNameAr || l.itemName) : l.itemName}</strong> × {l.qty} {lang === 'ar' ? translateUnitAr(l.unit) : l.unit}
                       {l.isReorder && (
                         <span className="pill pill-amber" style={{ marginInlineStart: 6, fontSize: 10, padding: '1px 5px' }}>
                           {lang === 'ar' ? 'إعادة طلب' : 'Re-order'}
@@ -458,7 +469,7 @@ export default function PurchasingView({
                   <td><strong>{po.id}</strong> · rev {po.revision}</td>
                   <td>{branchName(po.branchId)}</td>
                   <td>{po.supplier}</td>
-                  <td>{po.emoji} {po.itemName} ({po.orderedQty} {po.unit})</td>
+                  <td>{po.emoji} {lang === 'ar' ? translateProductNameAr(po.itemNameAr || po.itemName) : po.itemName} ({po.orderedQty} {lang === 'ar' ? translateUnitAr(po.unit) : po.unit})</td>
                   {canSeePrices && <td><strong>EGP {po.invoiceAmount.toLocaleString()}</strong></td>}
                   <td>
                     <span className={`pill ${po.status === 'Received' ? 'pill-green' : po.status === 'Part received' ? 'pill-amber' : 'pill-blue'}`}>

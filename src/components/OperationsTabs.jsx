@@ -1751,7 +1751,9 @@ export function HistoryView({ state, branchFilter, role, lang }) {
   const logs = canSeeAuditLog
     ? (state.auditLog || []).filter((a) => branchFilter === 'all' || a.branchId === branchFilter || a.branchId === 'all')
     : []
-  const [showActivityLog, setShowActivityLog] = useState(canSeeAuditLog)
+  const [showTransfersHistory, setShowTransfersHistory] = useState(false)
+  const [showRejectedHistory, setShowRejectedHistory] = useState(false)
+  const [showActivityLog, setShowActivityLog] = useState(false)
 
   const fullyReceived = pos.filter((p) => p.status === 'Received' && p.receivedQty >= p.orderedQty).length
   const issueCount = pos.filter((p) => p.status === 'Part received' || p.receivedQty < p.orderedQty && p.receivedQty > 0).length +
@@ -1960,14 +1962,56 @@ export function HistoryView({ state, branchFilter, role, lang }) {
         </div>
       </div>
 
+      {/* Toggle buttons for hidden detailed history sections */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+        <button
+          type="button"
+          className={`btn ${showTransfersHistory ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setShowTransfersHistory((v) => !v)}
+        >
+          <ArrowRightLeft size={15} />{' '}
+          {showTransfersHistory
+            ? lang === 'ar' ? 'إخفاء سجل التحويلات' : 'Hide Transfers History'
+            : lang === 'ar' ? `عرض سجل التحويلات (${transfers.length})` : `Show Transfers History (${transfers.length})`}
+        </button>
+        <button
+          type="button"
+          className={`btn ${showRejectedHistory ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setShowRejectedHistory((v) => !v)}
+        >
+          <AlertTriangle size={15} />{' '}
+          {showRejectedHistory
+            ? lang === 'ar' ? 'إخفاء سجل المرفوضات' : 'Hide Rejected History'
+            : lang === 'ar' ? `عرض سجل المرفوضات (${rejectedLines.length})` : `Show Rejected History (${rejectedLines.length})`}
+        </button>
+        {canSeeAuditLog && (
+          <button
+            type="button"
+            className={`btn ${showActivityLog ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setShowActivityLog((v) => !v)}
+          >
+            <History size={15} />{' '}
+            {showActivityLog
+              ? lang === 'ar' ? 'إخفاء سجل العمليات اليومية' : 'Hide Daily Operations Log'
+              : lang === 'ar' ? `عرض سجل العمليات اليومية (${logs.length})` : `Show Daily Operations Log (${logs.length})`}
+          </button>
+        )}
+      </div>
+
       {/* Dedicated Inter-Branch Transfers History */}
+      {showTransfersHistory && (
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-title">
           <span>
             <ArrowRightLeft size={16} style={{ verticalAlign: 'middle', marginInlineEnd: 6 }} />
             {lang === 'ar' ? 'سجل التحويلات بين المطاعم' : 'Inter-Branch Transfers History'}
           </span>
-          <span className="pill pill-blue">{transfers.length} {lang === 'ar' ? 'تحويل' : 'transfers'}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="pill pill-blue">{transfers.length} {lang === 'ar' ? 'تحويل' : 'transfers'}</span>
+            <button type="button" className="btn btn-outline" style={{ minHeight: 28, fontSize: 12, padding: '2px 10px' }} onClick={() => setShowTransfersHistory(false)}>
+              {lang === 'ar' ? 'إخفاء' : 'Hide'}
+            </button>
+          </div>
         </div>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table>
@@ -2026,15 +2070,22 @@ export function HistoryView({ state, branchFilter, role, lang }) {
           </table>
         </div>
       </div>
+      )}
 
       {/* Dedicated Rejected Requests History */}
+      {showRejectedHistory && (
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-title">
           <span>
             <AlertTriangle size={16} style={{ verticalAlign: 'middle', marginInlineEnd: 6, color: '#b42318' }} />
             {lang === 'ar' ? 'سجل الطلبات المرفوضة' : 'Rejected Requests History'}
           </span>
-          <span className="pill pill-red">{rejectedLines.length} {lang === 'ar' ? 'مرفوض' : 'rejected'}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="pill pill-red">{rejectedLines.length} {lang === 'ar' ? 'مرفوض' : 'rejected'}</span>
+            <button type="button" className="btn btn-outline" style={{ minHeight: 28, fontSize: 12, padding: '2px 10px' }} onClick={() => setShowRejectedHistory(false)}>
+              {lang === 'ar' ? 'إخفاء' : 'Hide'}
+            </button>
+          </div>
         </div>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table>
@@ -2087,24 +2138,17 @@ export function HistoryView({ state, branchFilter, role, lang }) {
           </table>
         </div>
       </div>
+      )}
 
-      {canSeeAuditLog && (!showActivityLog ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-outline" onClick={() => setShowActivityLog(true)}>
-            {lang === 'ar' ? `عرض سجل العمليات اليومية (${logs.length})` : `Show Daily Operations Log (${logs.length})`}
-          </button>
-        </div>
-      ) : (
+      {canSeeAuditLog && showActivityLog && (
         <div className="card">
           <div className="card-title">
             <span>{lang === 'ar' ? 'سجل العمليات اليومية بالمطاعم' : 'Daily Restaurant Operations Log'}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="pill pill-gray">{logs.length} {lang === 'ar' ? 'حدث' : 'events'}</span>
-              {(role?.id === 'owner' || role?.id === 'cost_control') && (
-                <button type="button" className="btn btn-outline" style={{ minHeight: 28, fontSize: 12, padding: '2px 10px' }} onClick={() => setShowActivityLog(false)}>
-                  {lang === 'ar' ? 'إخفاء' : 'Hide'}
-                </button>
-              )}
+              <button type="button" className="btn btn-outline" style={{ minHeight: 28, fontSize: 12, padding: '2px 10px' }} onClick={() => setShowActivityLog(false)}>
+                {lang === 'ar' ? 'إخفاء' : 'Hide'}
+              </button>
             </div>
           </div>
           <div className="table-wrap" style={{ border: 'none' }}>
@@ -2130,7 +2174,7 @@ export function HistoryView({ state, branchFilter, role, lang }) {
             </table>
           </div>
         </div>
-      ))}
+      )}
     </div>
   )
 }

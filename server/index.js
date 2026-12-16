@@ -221,6 +221,11 @@ function mergeConcurrentState(prev, incoming) {
     receivingReports: mergeArrayById(prev.receivingReports, incoming.receivingReports),
     dailyRequests: mergeArrayById(prev.dailyRequests, incoming.dailyRequests),
     periodicRequests: mergeArrayById(prev.periodicRequests, incoming.periodicRequests),
+    notifications: mergeArrayById(prev.notifications, incoming.notifications, (a, b) => ({
+      ...a,
+      ...b,
+      readBy: Array.from(new Set([...(Array.isArray(a.readBy) ? a.readBy : []), ...(Array.isArray(b.readBy) ? b.readBy : [])])),
+    })).slice(0, 150),
     auditLog: mergeAuditLog(prev.auditLog, incoming.auditLog),
     itemOverrides: { ...(prev.itemOverrides || {}), ...(incoming.itemOverrides || {}) },
     nearbyPrices: { ...(prev.nearbyPrices || {}), ...(incoming.nearbyPrices || {}) },

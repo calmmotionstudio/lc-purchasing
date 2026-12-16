@@ -28,6 +28,7 @@ import {
   ChefHat,
   Wine,
   Beef,
+  Bell,
 } from 'lucide-react'
 
 const ROLE_ICON_META = {
@@ -236,6 +237,10 @@ export default function App() {
   const [prefillOrderQty, setPrefillOrderQty] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [toast, setToast] = useState(null)
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [notifPerm, setNotifPerm] = useState(() =>
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+  )
   const [installPrompt, setInstallPrompt] = useState(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
   const serverVersionRef = useRef(0)
@@ -243,6 +248,7 @@ export default function App() {
   const skipNextPushRef = useRef(false)
   const saveTimerRef = useRef(null)
   const latestPosterRef = useRef(INITIAL_STATE.posterSnapshot)
+  const seenNotifIdsRef = useRef(null)
 
   const effectiveRoleId =
     authSession?.roleId === 'owner' && authSession?.inspectedRoleId
@@ -468,6 +474,107 @@ export default function App() {
   const notify = (msg) => {
     setToast(msg)
     setTimeout(() => setToast(null), 3500)
+  }
+
+  const appendNotifications = (prev, entries = []) => {
+    const existing = Array.isArray(prev.notifications) ? prev.notifications : []
+    const stamped = entries.map((e, i) => ({
+      id: e.id || `NTF-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+      createdAt: nowStr(),
+      createdAtMs: Date.now(),
+      readBy: [],
+      ...e,
+    }))
+    return [...stamped, ...existing].slice(0, 150)
+  }
+
+  const branchLabel = (id) => {
+    const b = BRANCHES.find((x) => x.id === id)
+    return b ? (lang === 'ar' ? b.nameAr : b.name) : id || 'All'
+  }
+
+  const notifReadKey = `${role.id}:${authSession?.actorName || role.actorName}`
+  const isNotificationForMe = (ntf) => {
+    if (!ntf || !role) return false
+    if (Array.isArray(ntf.targetRoles) && !ntf.targetRoles.includes(role.id)) return false
+    const isGlobalRole = role.id === 'receiving' || role.id === 'cost_control' || role.id === 'owner'
+    if (!isGlobalRole && ntf.branchId && ntf.branchId !== 'all') {
+      const allowed = authSession?.allowedBranches
+      if (Array.isArray(allowed) && allowed.length > 0) {
+        if (!allowed.includes(ntf.branchId)) return false
+      } else if (branchFilter !== 'all' && ntf.branchId !== branchFilter) {
+        return false
+      }
+    }
+    return true
+  }
+
+  const myNotifications = (state.notifications || []).filter(isNotificationForMe)
+  const unreadNotifications = myNotifications.filter((n) => !(n.readBy || []).includes(notifReadKey))
+
+  useEffect(() => {
+    if (!authSession) return
+    const allIds = new Set(myNotifications.map((n) => n.id))
+    if (seenNotifIdsRef.current === null) {
+      seenNotifIdsRef.current = allIds
+      return
+    }
+    const newlyArrived = unreadNotifications.filter((n) => !seenNotifIdsRef.current.has(n.id))
+    for (const id of allIds) seenNotifIdsRef.current.add(id)
+    if (newlyArrived.length > 0) {
+      const top = newlyArrived[0]
+      const title = lang === 'ar' ? top.titleAr || top.titleEn : top.titleEn
+      const body = lang === 'ar' ? top.bodyAr || top.bodyEn : top.bodyEn
+      notify(`🔔 ${title}`)
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          if (navigator.serviceWorker?.ready) {
+            navigator.serviceWorker.ready
+              .then((reg) => reg.showNotification(title, { body, icon: '/icon-192.png', tag: top.id }))
+              .catch(() => new Notification(title, { body }))
+          } else {
+            new Notification(title, { body })
+          }
+        } catch (e) {
+          // ignore browser notification errors
+        }
+      }
+    }
+  }, [state.notifications, authSession?.roleId, branchFilter, lang])
+
+  const markNotificationRead = (ntfId) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: (prev.notifications || []).map((n) =>
+        n.id === ntfId && !(n.readBy || []).includes(notifReadKey)
+          ? { ...n, readBy: [...(n.readBy || []), notifReadKey] }
+          : n
+      ),
+    }))
+  }
+
+  const markAllNotificationsRead = () => {
+    const ids = new Set(unreadNotifications.map((n) => n.id))
+    if (ids.size === 0) return
+    setState((prev) => ({
+      ...prev,
+      notifications: (prev.notifications || []).map((n) =>
+        ids.has(n.id) && !(n.readBy || []).includes(notifReadKey)
+          ? { ...n, readBy: [...(n.readBy || []), notifReadKey] }
+          : n
+      ),
+    }))
+  }
+
+  const requestBrowserNotifications = async () => {
+    if (typeof Notification === 'undefined') return
+    try {
+      const res = await Notification.requestPermission()
+      setNotifPerm(res)
+      if (res === 'granted') notify(lang === 'ar' ? 'تم تفعيل الإشعارات بنجاح' : 'Notifications enabled!')
+    } catch (e) {
+      // ignore
+    }
   }
 
   const nowStr = () => {
@@ -823,6 +930,21 @@ export default function App() {
         branchId,
         `Physical count for ${item.name}: Poster ${item.stock} ${item.unit}, Counted ${countedQty} ${item.unit} (Diff: ${diff})`
       ),
+      ...(diff !== 0
+        ? {
+            notifications: appendNotifications(prev, [
+              {
+                branchId,
+                targetRoles: ['cost_control'],
+                titleEn: `Stock Variance · ${branchLabel(branchId)}`,
+                titleAr: `فرق جرد · ${branchLabel(branchId)}`,
+                bodyEn: `${role.actorName} counted ${item.name}: ${countedQty} ${item.unit} (diff ${diff > 0 ? `+${diff}` : diff})`,
+                bodyAr: `${role.actorName} سجّل فرق جرد في ${item.name}: ${diff}`,
+                tab: 'stock_checks',
+              },
+            ]),
+          }
+        : {}),
     }))
     notify(`Count saved for ${item.name} (Poster stock unchanged)`)
   }
@@ -835,6 +957,8 @@ export default function App() {
       id: prId,
       branchId,
       requester: role.actorName,
+      requestedBy: role.actorName,
+      requesterRole: role.id,
       neededBy,
       priority,
       reason,
@@ -873,45 +997,91 @@ export default function App() {
       ...prev,
       prs: [newPR, ...prev.prs],
       auditLog: appendAudit(prev, branchId, `${prId} submitted (${lines.length} lines, Priority: ${priority})`),
+      notifications: appendNotifications(prev, [
+        {
+          branchId,
+          targetRoles: ['receiving', 'cost_control'],
+          titleEn: `New Order ${prId} · ${branchLabel(branchId)}`,
+          titleAr: `طلب جديد ${prId} · ${branchLabel(branchId)}`,
+          bodyEn: `${role.actorName} ordered ${lines.length} item(s) (${priority || 'Normal'})`,
+          bodyAr: `${role.actorName} طلب ${lines.length} صنف`,
+          tab: 'my_requests',
+        },
+      ]),
     }))
     notify(`${prId} submitted for review`)
   }
 
   const handleApproveNeed = (prId, lineId) => {
-    setState((prev) => ({
-      ...prev,
-      prs: prev.prs.map((pr) =>
-        pr.id !== prId
-          ? pr
-          : {
-              ...pr,
-              lines: pr.lines.map((l) =>
-                l.lineId === lineId ? { ...l, needApproved: true, rejected: false, stage: 'Need approved', owner: 'Cost Control Office' } : l
-              ),
-            }
-      ),
-      auditLog: appendAudit(prev, branchFilter, `${prId} line ${lineId} need-approved`),
-    }))
+    setState((prev) => {
+      const targetPr = prev.prs.find((p) => p.id === prId)
+      const targetLine = targetPr?.lines?.find((l) => l.lineId === lineId)
+      const branchId = targetPr?.branchId || branchFilter
+      const requesterTargets = Array.from(
+        new Set([targetPr?.requesterRole, 'manager', 'chef', 'bartender', 'butchery', 'staff'].filter(Boolean))
+      )
+      const notifyTargets = role.id === 'cost_control' ? [...requesterTargets, 'receiving'] : requesterTargets
+      return {
+        ...prev,
+        prs: prev.prs.map((pr) =>
+          pr.id !== prId
+            ? pr
+            : {
+                ...pr,
+                lines: pr.lines.map((l) =>
+                  l.lineId === lineId ? { ...l, needApproved: true, rejected: false, stage: 'Need approved', owner: 'Cost Control Office' } : l
+                ),
+              }
+        ),
+        auditLog: appendAudit(prev, branchId, `${prId} line ${lineId} need-approved`),
+        notifications: appendNotifications(prev, [
+          {
+            branchId,
+            targetRoles: notifyTargets,
+            titleEn: `Order Approved · ${prId}`,
+            titleAr: `تمت الموافقة على الطلب · ${prId}`,
+            bodyEn: `${role.actorName} approved ${targetLine?.itemName || 'item'} (${targetLine?.qty || ''} ${targetLine?.unit || ''})`,
+            bodyAr: `${role.actorName} وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
+            tab: 'my_requests',
+          },
+        ]),
+      }
+    })
     notify('Line need approved & routed to Purchasing')
   }
 
   const handleCostControlEscalateToOwner = (prId, lineId) => {
-    setState((prev) => ({
-      ...prev,
-      prs: prev.prs.map((pr) =>
-        pr.id !== prId
-          ? pr
-          : {
-              ...pr,
-              lines: pr.lines.map((l) =>
-                l.lineId === lineId
-                  ? { ...l, escalatedToOwner: true, needApproved: false, rejected: false, stage: 'Pending Owner Approval', owner: 'Owner' }
-                  : l
-              ),
-            }
-      ),
-      auditLog: appendAudit(prev, branchFilter, `${prId} line ${lineId} escalated to Owner by Cost Control`),
-    }))
+    setState((prev) => {
+      const targetPr = prev.prs.find((p) => p.id === prId)
+      const targetLine = targetPr?.lines?.find((l) => l.lineId === lineId)
+      return {
+        ...prev,
+        prs: prev.prs.map((pr) =>
+          pr.id !== prId
+            ? pr
+            : {
+                ...pr,
+                lines: pr.lines.map((l) =>
+                  l.lineId === lineId
+                    ? { ...l, escalatedToOwner: true, needApproved: false, rejected: false, stage: 'Pending Owner Approval', owner: 'Owner' }
+                    : l
+                ),
+              }
+        ),
+        auditLog: appendAudit(prev, targetPr?.branchId || branchFilter, `${prId} line ${lineId} escalated to Owner by Cost Control`),
+        notifications: appendNotifications(prev, [
+          {
+            branchId: targetPr?.branchId || 'all',
+            targetRoles: ['owner'],
+            titleEn: `Needs Owner Approval · ${prId}`,
+            titleAr: `طلب يحتاج موافقة المالك · ${prId}`,
+            bodyEn: `Cost Control escalated ${targetLine?.itemName || 'item'} (${branchLabel(targetPr?.branchId)})`,
+            bodyAr: `مراقبة التكاليف صعّدت ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
+            tab: 'history',
+          },
+        ]),
+      }
+    })
     notify('Sent to Owner for final approval')
   }
 
@@ -1050,22 +1220,38 @@ export default function App() {
   }
 
   const handleApproveOwnerLine = (prId, lineId) => {
-    setState((prev) => ({
-      ...prev,
-      prs: prev.prs.map((pr) =>
-        pr.id !== prId
-          ? pr
-          : {
-              ...pr,
-              lines: pr.lines.map((l) =>
-                l.lineId === lineId
-                  ? { ...l, priceApproved: true, escalatedToOwner: false, stage: 'Approved', owner: 'Cost Control Office' }
-                  : l
-              ),
-            }
-      ),
-      auditLog: appendAudit(prev, 'all', `Owner approved escalated spend for ${prId}`),
-    }))
+    setState((prev) => {
+      const targetPr = prev.prs.find((p) => p.id === prId)
+      const targetLine = targetPr?.lines?.find((l) => l.lineId === lineId)
+      const branchId = targetPr?.branchId || 'all'
+      return {
+        ...prev,
+        prs: prev.prs.map((pr) =>
+          pr.id !== prId
+            ? pr
+            : {
+                ...pr,
+                lines: pr.lines.map((l) =>
+                  l.lineId === lineId
+                    ? { ...l, needApproved: true, priceApproved: true, escalatedToOwner: false, stage: 'Approved', owner: 'Cost Control Office' }
+                    : l
+                ),
+              }
+        ),
+        auditLog: appendAudit(prev, branchId, `Owner approved escalated spend for ${prId}`),
+        notifications: appendNotifications(prev, [
+          {
+            branchId,
+            targetRoles: ['receiving', 'cost_control', targetPr?.requesterRole || 'manager'],
+            titleEn: `Owner Approved · ${prId}`,
+            titleAr: `تمت موافقة المالك · ${prId}`,
+            bodyEn: `Owner approved ${targetLine?.itemName || 'item'} — ready to purchase`,
+            bodyAr: `المالك وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
+            tab: 'purchasing',
+          },
+        ]),
+      }
+    })
     notify('Escalated spend approved by Owner')
   }
 
@@ -1173,6 +1359,17 @@ export default function App() {
         selectedLines[0]?.branchId || 'all',
         `Cost Control Office sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp (${createdPOs.map((p) => p.id).join(', ')})`
       ),
+      notifications: appendNotifications(prev, [
+        {
+          branchId: selectedLines[0]?.branchId || 'all',
+          targetRoles: ['cost_control', 'manager', 'chef', 'bartender', 'butchery', 'staff'],
+          titleEn: `Order Confirmed & Sent · ${branchLabel(selectedLines[0]?.branchId)}`,
+          titleAr: `تم تأكيد وإرسال الطلب · ${branchLabel(selectedLines[0]?.branchId)}`,
+          bodyEn: `Cost Control Office sent ${createdPOs.length} item(s) to ${resolvedSupplier}`,
+          bodyAr: `مكتب مراقبة التكاليف أرسل ${createdPOs.length} صنف إلى ${resolvedSupplier}`,
+          tab: 'my_requests',
+        },
+      ]),
     }))
     notify(`Sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp`)
     return {
@@ -1462,6 +1659,47 @@ export default function App() {
             ? `Chef flagged ${issueLabel} on ${poId} (Accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}, Invoice: ${deliveryNoteNo}) -> routed to Cost Control Office`
             : `Receipt confirmed on ${poId}: accepted ${acceptedQty} ${targetPo.unit} (DN: ${deliveryNoteNo}) in good condition`
         ),
+        notifications: appendNotifications(prev, [
+          isNotAvailable
+            ? {
+                branchId: targetPo.branchId,
+                targetRoles: ['receiving', 'cost_control'],
+                titleEn: `Not Available (Re-order) · ${poId}`,
+                titleAr: `غير متوفر (إعادة طلب) · ${poId}`,
+                bodyEn: `${targetPo.itemName} was not delivered at ${branchLabel(targetPo.branchId)} — needs re-approval`,
+                bodyAr: `${targetPo.itemName} لم يصل في ${branchLabel(targetPo.branchId)} — يحتاج إعادة موافقة`,
+                tab: 'my_requests',
+              }
+            : flaggedIssue
+            ? {
+                branchId: targetPo.branchId,
+                targetRoles: ['receiving', 'cost_control'],
+                titleEn: `Delivery Issue · ${poId}`,
+                titleAr: `مشكلة استلام · ${poId}`,
+                bodyEn: `${targetPo.itemName}: ${issueLabel} (${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit})`,
+                bodyAr: `${targetPo.itemName}: ${issueLabel}`,
+                tab: 'claims',
+              }
+            : fully
+            ? {
+                branchId: targetPo.branchId,
+                targetRoles: ['receiving', 'cost_control'],
+                titleEn: `Order Fully Received · ${poId}`,
+                titleAr: `تم الاستلام بالكامل · ${poId}`,
+                bodyEn: `${role.actorName} confirmed full delivery of ${targetPo.itemName} (${acceptedQty} ${targetPo.unit}) at ${branchLabel(targetPo.branchId)}`,
+                bodyAr: `${role.actorName} استلم ${targetPo.itemName} (${acceptedQty} ${targetPo.unit}) بالكامل`,
+                tab: 'history',
+              }
+            : {
+                branchId: targetPo.branchId,
+                targetRoles: ['receiving', 'cost_control'],
+                titleEn: `Partial Delivery · ${poId}`,
+                titleAr: `استلام جزئي · ${poId}`,
+                bodyEn: `${role.actorName} accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit} of ${targetPo.itemName}`,
+                bodyAr: `${role.actorName} استلم ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}`,
+                tab: 'history',
+              },
+        ]),
       }
     })
     notify(
@@ -1603,6 +1841,17 @@ export default function App() {
           ? `${trfId} received ${qty} ${unit} ${itemName} from ${sourceBranchId}`
           : `${trfId} dispatched ${qty} ${unit} ${itemName} -> ${destBranchId}`
       ),
+      notifications: appendNotifications(prev, [
+        {
+          branchId: destBranchId,
+          targetRoles: ['cost_control', 'manager'],
+          titleEn: `Transfer ${trfId} · ${branchLabel(sourceBranchId)} → ${branchLabel(destBranchId)}`,
+          titleAr: `تحويل ${trfId} · ${branchLabel(sourceBranchId)} ← ${branchLabel(destBranchId)}`,
+          bodyEn: `${qty} ${unit} ${itemName} (${autoReceive ? 'Received' : 'Dispatched'})`,
+          bodyAr: `${qty} ${unit} ${itemName}`,
+          tab: 'transfers',
+        },
+      ]),
     }))
     notify(autoReceive ? `${trfId} received` : `${trfId} dispatched`)
   }
@@ -1614,6 +1863,17 @@ export default function App() {
         tr.id === trfId ? { ...tr, receivedQty: tr.dispatchedQty, status: 'Received' } : tr
       ),
       auditLog: appendAudit(prev, 'all', `${trfId} destination arrival confirmed`),
+      notifications: appendNotifications(prev, [
+        {
+          branchId: 'all',
+          targetRoles: ['cost_control'],
+          titleEn: `Transfer Received · ${trfId}`,
+          titleAr: `تم استلام التحويل · ${trfId}`,
+          bodyEn: `${role.actorName} confirmed arrival of ${trfId}`,
+          bodyAr: `${role.actorName} أكد استلام ${trfId}`,
+          tab: 'transfers',
+        },
+      ]),
     }))
     notify(`${trfId} arrival confirmed`)
   }
@@ -1674,22 +1934,40 @@ export default function App() {
   }
 
   const handleApproveFoodBatch = (prId, lineIds) => {
-    setState((prev) => ({
-      ...prev,
-      prs: prev.prs.map((pr) =>
-        pr.id !== prId
-          ? pr
-          : {
-              ...pr,
-              lines: pr.lines.map((l) =>
-                lineIds.includes(l.lineId)
-                  ? { ...l, needApproved: true, stage: 'Need approved', owner: 'Cost Control Office' }
-                  : l
-              ),
-            }
-      ),
-      auditLog: appendAudit(prev, branchFilter, `${prId}: Approved ${lineIds.length} food line(s) & routed to Receiving/Purchasing`),
-    }))
+    setState((prev) => {
+      const targetPr = prev.prs.find((p) => p.id === prId)
+      const branchId = targetPr?.branchId || branchFilter
+      const requesterTargets = Array.from(
+        new Set([targetPr?.requesterRole, 'manager', 'chef', 'bartender', 'butchery', 'staff'].filter(Boolean))
+      )
+      return {
+        ...prev,
+        prs: prev.prs.map((pr) =>
+          pr.id !== prId
+            ? pr
+            : {
+                ...pr,
+                lines: pr.lines.map((l) =>
+                  lineIds.includes(l.lineId)
+                    ? { ...l, needApproved: true, stage: 'Need approved', owner: 'Cost Control Office' }
+                    : l
+                ),
+              }
+        ),
+        auditLog: appendAudit(prev, branchId, `${prId}: Approved ${lineIds.length} food line(s) & routed to Receiving/Purchasing`),
+        notifications: appendNotifications(prev, [
+          {
+            branchId,
+            targetRoles: requesterTargets,
+            titleEn: `Order Approved · ${prId}`,
+            titleAr: `تمت الموافقة على الطلب · ${prId}`,
+            bodyEn: `${role.actorName} approved ${lineIds.length} item(s)`,
+            bodyAr: `${role.actorName} وافق على ${lineIds.length} صنف`,
+            tab: 'my_requests',
+          },
+        ]),
+      }
+    })
     notify(`Approved ${lineIds.length} food item(s)`)
   }
 
@@ -2162,6 +2440,134 @@ export default function App() {
           </div>
 
           <div className="topbar-right">
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ minHeight: 38, padding: '0 10px', position: 'relative' }}
+                onClick={() => setNotifOpen((o) => !o)}
+                title={lang === 'ar' ? 'الإشعارات' : 'Notifications'}
+              >
+                <Bell size={16} />
+                {unreadNotifications.length > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: -5,
+                      right: -5,
+                      background: '#dc2626',
+                      color: '#fff',
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      borderRadius: 999,
+                      minWidth: 18,
+                      height: 18,
+                      padding: '0 5px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {unreadNotifications.length > 99 ? '99+' : unreadNotifications.length}
+                  </span>
+                )}
+              </button>
+              {notifOpen && (
+                <div
+                  style={{
+                    position: 'fixed',
+                    top: 62,
+                    right: 14,
+                    width: 'min(360px, calc(100vw - 28px))',
+                    maxHeight: '70vh',
+                    overflowY: 'auto',
+                    background: '#fff',
+                    border: '1px solid var(--border)',
+                    borderRadius: 14,
+                    boxShadow: '0 14px 36px rgba(0,0,0,0.16)',
+                    zIndex: 999,
+                    padding: 12,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+                    <strong style={{ fontSize: 14 }}>
+                      🔔 {lang === 'ar' ? 'الإشعارات' : 'Notifications'} ({unreadNotifications.length})
+                    </strong>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {unreadNotifications.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ minHeight: 26, fontSize: 11, padding: '2px 8px' }}
+                          onClick={markAllNotificationsRead}
+                        >
+                          {lang === 'ar' ? 'تحديد الكل كمقروء' : 'Mark all read'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ minHeight: 26, fontSize: 11, padding: '2px 8px' }}
+                        onClick={() => setNotifOpen(false)}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                  {notifPerm === 'default' && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ width: '100%', justifyContent: 'center', minHeight: 32, fontSize: 12, marginBottom: 8 }}
+                      onClick={requestBrowserNotifications}
+                    >
+                      📲 {lang === 'ar' ? 'تفعيل إشعارات الهاتف / المتصفح' : 'Enable Phone / Browser Alerts'}
+                    </button>
+                  )}
+                  {myNotifications.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)', fontSize: 13 }}>
+                      {lang === 'ar' ? 'لا توجد إشعارات بعد.' : 'No notifications yet.'}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {myNotifications.slice(0, 25).map((ntf) => {
+                        const isUnread = !(ntf.readBy || []).includes(notifReadKey)
+                        return (
+                          <button
+                            key={ntf.id}
+                            type="button"
+                            onClick={() => {
+                              markNotificationRead(ntf.id)
+                              setNotifOpen(false)
+                              if (ntf.tab) handleNavigate(ntf.tab)
+                            }}
+                            style={{
+                              textAlign: 'start',
+                              padding: '8px 10px',
+                              borderRadius: 10,
+                              border: `1px solid ${isUnread ? '#86efac' : 'var(--border)'}`,
+                              background: isUnread ? '#f0fdf4' : '#fafafa',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 12.5, fontWeight: 700 }}>
+                              <span>{lang === 'ar' ? ntf.titleAr || ntf.titleEn : ntf.titleEn}</span>
+                              {isUnread && <span style={{ color: '#15803d', fontSize: 10 }}>●</span>}
+                            </div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                              {lang === 'ar' ? ntf.bodyAr || ntf.bodyEn : ntf.bodyEn}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: 'var(--text-light)', marginTop: 3 }}>
+                              {ntf.createdAt}
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="lang-toggle">
               <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
               <button className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>مصري</button>

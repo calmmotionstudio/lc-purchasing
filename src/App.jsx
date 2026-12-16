@@ -2262,7 +2262,7 @@ export default function App() {
                   emoji: line.emoji,
                   spec: line.spec,
                 })
-                setActiveTab('order')
+                handleNavigate('new_request')
               }}
               onNavigate={handleNavigate}
             />

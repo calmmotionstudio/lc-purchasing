@@ -2153,6 +2153,9 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
       name: ov?.name || item.name,
       spec: ov?.spec ?? item.spec,
       posterStock: { ...(item.posterStock || {}), [activeBranch]: avail },
+      targetCoverage: item.targetCoverage || {},
+      incomingQty: item.incomingQty || {},
+      checkPolicy: item.checkPolicy || 'Optional',
     }
   }
 
@@ -2182,13 +2185,24 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
   const [staffItemId, setStaffItemId] = useState(branchCheckItems[0]?.id || '')
   const [staffCount, setStaffCount] = useState('0')
   const [staffPhysicalChecked, setStaffPhysicalChecked] = useState(false)
+  const [countItemId, setCountItemId] = useState(branchCheckItems[0]?.id || '')
+  const [countedVal, setCountedVal] = useState('0')
+  const [mgrPhysicalChecked, setMgrPhysicalChecked] = useState(false)
 
   // ULTRA-SIMPLE MONOBANK-STYLE "CHECK STOCK" FOR RECIPIENTS (Chef / Bartender / Butchery / Staff)
   if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery') {
     const item = branchCheckItems.find((x) => x.id === staffItemId) || branchCheckItems[0]
-    const recorded = item ? (item.posterStock[activeBranch] ?? 0) : 0
-    const target = item ? (item.targetCoverage[activeBranch] ?? 20) : 20
-    const incoming = item ? (item.incomingQty[activeBranch] ?? 0) : 0
+    if (!item) {
+      return (
+        <div className="card" style={{ maxWidth: 680 }}>
+          <h1 className="page-title">{lang === 'ar' ? 'جرد المخزن' : 'Check stock'}</h1>
+          <p className="page-subtitle">{lang === 'ar' ? 'لا توجد أصناف للجرد في هذا الفرع حالياً.' : 'No items available to check in this branch yet.'}</p>
+        </div>
+      )
+    }
+    const recorded = item.posterStock?.[activeBranch] ?? 0
+    const target = item.targetCoverage?.[activeBranch] ?? 20
+    const incoming = item.incomingQty?.[activeBranch] ?? 0
     const countedNum = Number(staffCount || 0)
     const diff = Number((countedNum - recorded).toFixed(2))
     const suggested = Math.max(0, Number((target - countedNum - incoming).toFixed(2)))
@@ -2356,11 +2370,8 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
     )
   }
 
-  const [countItemId, setCountItemId] = useState(branchCheckItems[0]?.id || '')
-  const [countedVal, setCountedVal] = useState('0')
-  const [mgrPhysicalChecked, setMgrPhysicalChecked] = useState(false)
   const selectedItem = branchCheckItems.find((x) => x.id === countItemId) || branchCheckItems[0]
-  const posterQty = selectedItem ? (selectedItem.posterStock[activeBranch] ?? 0) : 0
+  const posterQty = selectedItem ? (selectedItem.posterStock?.[activeBranch] ?? 0) : 0
   const liveDiff = Number((Number(countedVal || 0) - posterQty).toFixed(3))
 
   return (
@@ -2565,8 +2576,8 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
                 <tr key={it.id}>
                   <td><strong>{it.emoji} {it.name}</strong></td>
                   <td>{it.category}</td>
-                  <td>{it.posterStock[activeBranch] ?? 0} {it.unit}</td>
-                  <td>{it.targetCoverage[activeBranch] ?? 10} {it.unit}</td>
+                  <td>{it.posterStock?.[activeBranch] ?? 0} {it.unit}</td>
+                  <td>{it.targetCoverage?.[activeBranch] ?? 10} {it.unit}</td>
                   <td>
                     <span className={`pill ${it.checkPolicy === 'Count due' ? 'pill-amber' : 'pill-gray'}`}>
                       {it.checkPolicy === 'Count due' ? 'Critical daily check' : it.checkPolicy}

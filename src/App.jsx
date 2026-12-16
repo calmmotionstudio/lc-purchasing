@@ -951,8 +951,9 @@ export default function App() {
 
   const shortUid = () => Math.random().toString(36).slice(2, 5).toUpperCase()
 
-  const handleSubmitPR = ({ branchId, neededBy, priority, reason, lines }) => {
+  const handleSubmitPR = ({ branchId, neededBy, priority, reason, lines, isDirectSupplierOrder = false, supplier = '' }) => {
     const prId = `PR-${1043 + state.prs.length}-${shortUid()}`
+    const resolvedSupplier = supplier || 'Vegetables Supplier'
     const newPR = {
       id: prId,
       branchId,
@@ -963,12 +964,15 @@ export default function App() {
       priority,
       reason,
       createdAt: nowStr(),
+      ...(isDirectSupplierOrder ? { isDirectSupplierOrder: true, directSupplier: resolvedSupplier } : {}),
       lines: lines.map((l, idx) => ({
         lineId: `${prId}-${idx + 1}`,
         itemId: l.id,
         itemName: l.name,
         itemNameAr: l.nameAr || l.name,
         category: l.category || 'Food',
+        subCategory: l.subCategory || '',
+        isVegetable: Boolean(l.isVegetable),
         emoji: l.emoji || '📦',
         photo: l.photo || null,
         spec: l.spec || '',
@@ -979,37 +983,91 @@ export default function App() {
         note: l.note || '',
         lastPaid: l.lastPaid || 0,
         ceiling: l.ceiling || l.lastPaid || 0,
-        stage: role.id === 'buyer' ? 'Need approved' : 'Need review',
-        owner: 'Cost Control Office',
+        stage: isDirectSupplierOrder ? 'PO Sent (WhatsApp)' : role.id === 'buyer' ? 'Need approved' : 'Need review',
+        owner: isDirectSupplierOrder ? resolvedSupplier : 'Cost Control Office',
         due: 'Today 17:00',
-        selectedSupplier: l.defaultSupplier || 'Approved Supplier',
+        selectedSupplier: isDirectSupplierOrder ? resolvedSupplier : l.defaultSupplier || 'Approved Supplier',
         proposedPrice: l.lastPaid || 0,
         quotes: l.lastPaid
           ? [{ supplier: l.defaultSupplier || 'Approved Supplier', price: l.lastPaid, delivery: 'Included', taxBasis: 'Excluding tax', date: 'Today', pdf: 'ref.pdf' }]
           : [],
-        needApproved: role.id === 'buyer',
-        priceApproved: false,
+        needApproved: isDirectSupplierOrder || role.id === 'buyer',
+        priceApproved: Boolean(isDirectSupplierOrder),
         revision: 1,
       })),
     }
 
+    const basePoNum = 2062 + state.pos.length
+    const batchUid = shortUid()
+    const directPOs = isDirectSupplierOrder
+      ? newPR.lines.map((line, i) => ({
+          id: `PO-${basePoNum + i}-${batchUid}`,
+          prId,
+          branchId,
+          requestedBy: role.actorName,
+          requesterRole: role.id,
+          approvedBy: role.actorName,
+          supplier: resolvedSupplier,
+          category: line.category || 'Food',
+          itemId: line.itemId,
+          itemName: line.itemName,
+          itemNameAr: line.itemNameAr,
+          spec: `Unit: ${line.unit}`,
+          emoji: line.emoji,
+          orderedQty: line.qty,
+          receivedQty: 0,
+          unit: line.unit,
+          approvedPrice: Number(line.proposedPrice || 0),
+          invoiceAmount: Number(line.qty || 0) * Number(line.proposedPrice || 0),
+          expectedDate: neededBy,
+          revision: 1,
+          status: 'Sent to Supplier',
+          sentVia: 'WhatsApp',
+          sentAt: nowStr(),
+          postingStatus: 'Pending validation',
+          isDirectSupplierOrder: true,
+        }))
+      : []
+
     setState((prev) => ({
       ...prev,
       prs: [newPR, ...prev.prs],
-      auditLog: appendAudit(prev, branchId, `${prId} submitted (${lines.length} lines, Priority: ${priority})`),
+      pos: directPOs.length > 0 ? [...directPOs, ...prev.pos] : prev.pos,
+      auditLog: appendAudit(
+        prev,
+        branchId,
+        isDirectSupplierOrder
+          ? `${prId} (Vegetables) sent directly to ${resolvedSupplier} via WhatsApp by ${role.actorName} (${lines.length} items)`
+          : `${prId} submitted (${lines.length} lines, Priority: ${priority})`
+      ),
       notifications: appendNotifications(prev, [
         {
           branchId,
           targetRoles: ['receiving', 'cost_control'],
-          titleEn: `New Order ${prId} · ${branchLabel(branchId)}`,
-          titleAr: `طلب جديد ${prId} · ${branchLabel(branchId)}`,
-          bodyEn: `${role.actorName} ordered ${lines.length} item(s) (${priority || 'Normal'})`,
-          bodyAr: `${role.actorName} طلب ${lines.length} صنف`,
-          tab: 'my_requests',
+          titleEn: isDirectSupplierOrder
+            ? `Direct Vegetables Order ${prId} · ${branchLabel(branchId)}`
+            : `New Order ${prId} · ${branchLabel(branchId)}`,
+          titleAr: isDirectSupplierOrder
+            ? `طلب خضروات مباشر ${prId} · ${branchLabel(branchId)}`
+            : `طلب جديد ${prId} · ${branchLabel(branchId)}`,
+          bodyEn: isDirectSupplierOrder
+            ? `${role.actorName} sent ${lines.length} vegetable item(s) directly to ${resolvedSupplier}`
+            : `${role.actorName} ordered ${lines.length} item(s) (${priority || 'Normal'})`,
+          bodyAr: isDirectSupplierOrder
+            ? `${role.actorName} أرسل ${lines.length} صنف خضار مباشرة إلى ${resolvedSupplier}`
+            : `${role.actorName} طلب ${lines.length} صنف`,
+          tab: isDirectSupplierOrder ? 'history' : 'my_requests',
         },
       ]),
     }))
-    notify(`${prId} submitted for review`)
+    notify(
+      isDirectSupplierOrder
+        ? `${prId} (Vegetables) created & ready for WhatsApp to ${resolvedSupplier}`
+        : `${prId} submitted for review`
+    )
+    return isDirectSupplierOrder
+      ? { prId, branchId, supplier: resolvedSupplier, expectedDate: neededBy, items: directPOs }
+      : { prId }
   }
 
   const handleApproveNeed = (prId, lineId) => {

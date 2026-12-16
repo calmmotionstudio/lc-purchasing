@@ -14,6 +14,9 @@ import {
   FileText,
   Camera,
   Image as ImageIcon,
+  MessageSquare,
+  Copy,
+  ExternalLink,
 } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
@@ -25,6 +28,7 @@ import {
   normalizeArabicDigits,
   normalizeSearchText,
   translateProductNameAr,
+  translateUnitAr,
 } from '../data/inventoryUtils'
 import { translateCategory } from '../data/i18n'
 
@@ -137,6 +141,11 @@ export default function NewRequestView({
   const [orderListPhotoUrl, setOrderListPhotoUrl] = useState('')
   const [orderListText, setOrderListText] = useState('')
   const [parsedOrderRows, setParsedOrderRows] = useState([])
+  const [vegLockNotice, setVegLockNotice] = useState('')
+  const [vegSupplier, setVegSupplier] = useState('')
+  const [vegWhatsappOrder, setVegWhatsappOrder] = useState(null)
+  const [vegWhatsappText, setVegWhatsappText] = useState('')
+  const [vegCopied, setVegCopied] = useState(false)
 
   useEffect(() => {
     const onScroll = () => {
@@ -223,6 +232,7 @@ export default function NewRequestView({
         spec: ov?.spec || [it.poster_category || subCat, `Poster #${it.poster_id}`].join(' · '),
         category: uiCat,
         subCategory: subCat || uiCat,
+        isVegetable: subCat === 'Produce (Veg & Fruit)',
         unit: it.unit || 'pcs',
         emoji: getPosterEmoji(
           uiCat === 'Packaging & Cleaning' ? 'Consumables' : uiCat,
@@ -384,7 +394,44 @@ export default function NewRequestView({
     }
   }, [prefillOrderQty, onClearPrefill, catalogItems])
 
+  const isVegEntry = (obj) => Boolean(obj?.isVegetable || obj?.subCategory === 'Produce (Veg & Fruit)')
+  const selectedOrderRows = rows.filter((r) => r.itemId || (r.name || '').trim())
+  const orderMode =
+    selectedOrderRows.length === 0 ? 'any' : selectedOrderRows.some(isVegEntry) ? 'vegetables' : 'regular'
+  const branchSuppliers = posterBranchData?.suppliers || []
+  const defaultVegSupplier =
+    branchSuppliers.find((s) => /veg|fruit|abu amer|produce/i.test(s.name))?.name ||
+    branchSuppliers[0]?.name ||
+    'Vegetables Supplier'
+  const resolvedVegSupplier = vegSupplier || defaultVegSupplier
+
+  const checkMixViolation = (item) => {
+    const itemIsVeg = isVegEntry(item)
+    if (orderMode === 'vegetables' && !itemIsVeg) {
+      setVegLockNotice(
+        lang === 'ar'
+          ? 'يتم طلب الخضروات مباشرة للمورد. أنهِ وأرسل طلب الخضروات أولاً، ثم ابدأ طلباً جديداً لباقي الأصناف.'
+          : 'Vegetables are ordered directly from the supplier. Finish and send your Vegetables order first, then start a new order for other items.'
+      )
+      return true
+    }
+    if (orderMode === 'regular' && itemIsVeg) {
+      setVegLockNotice(
+        lang === 'ar'
+          ? 'أنهِ وأرسل طلب المطبخ الحالي أولاً، ثم اطلب الخضروات في طلب منفصل مباشرة للمورد.'
+          : 'Finish and send your current regular order first, then place Vegetables in a separate direct-to-supplier order.'
+      )
+      return true
+    }
+    setVegLockNotice('')
+    return false
+  }
+
   const selectCatalogItemForRow = (idx, item) => {
+    if (checkMixViolation(item)) {
+      setOpenComboIdx(null)
+      return
+    }
     setRows((prev) =>
       prev.map((r, i) =>
         i === idx
@@ -394,6 +441,8 @@ export default function NewRequestView({
               name: item.name,
               spec: item.spec,
               category: item.category,
+              subCategory: item.subCategory || '',
+              isVegetable: isVegEntry(item),
               baseUnit: item.unit || 'pcs',
               unit: item.unit === 'box' ? 'box (12 pcs)' : item.unit,
               emoji: item.emoji,
@@ -419,6 +468,8 @@ export default function NewRequestView({
         name: r.name.trim(),
         nameAr: matched?.nameAr || r.name.trim(),
         category: r.category || matched?.category || (role.allowedCategories?.length ? role.allowedCategories[0] : role.id === 'bartender' ? 'Drinks' : role.id === 'chef' || role.id === 'butchery' ? 'Food' : 'Non-food'),
+        subCategory: r.subCategory || matched?.subCategory || '',
+        isVegetable: Boolean(r.isVegetable || matched?.isVegetable || r.subCategory === 'Produce (Veg & Fruit)' || matched?.subCategory === 'Produce (Veg & Fruit)'),
         emoji: r.emoji || matched?.emoji || '📦',
         photo: r.photo || matched?.photo || null,
         spec: r.spec || matched?.spec || '',
@@ -436,6 +487,25 @@ export default function NewRequestView({
 
   const grandTotal = validOrderLines.reduce((sum, l) => sum + l.lastPaid * l.qty, 0)
 
+  const buildVegWhatsappText = (prId, supplierName, neededByDate, lines) => {
+    const branchDisplay = `${branchObj.nameAr || branchObj.name} (${branchObj.name})`
+    return [
+      `*${branchObj.entity || 'L&C Restaurant Group'} — طلب خضروات مباشر (${prId})*`,
+      `الفرع / التوصيل: ${branchDisplay}`,
+      `المورد: ${supplierName}`,
+      `تاريخ التوصيل المطلوب: ${neededByDate}`,
+      `---`,
+      ...lines.map((l) => {
+        const arName = l.nameAr && /[\u0600-\u06FF]/.test(l.nameAr) ? l.nameAr : translateProductNameAr(l.name)
+        const arUnit = translateUnitAr(l.unit)
+        const enHint = arName !== l.name ? ` (${l.name})` : ''
+        return `• ${arName}${enHint}: ${l.qty} ${arUnit}`
+      }),
+      `---`,
+      `يرجى تأكيد التوفر وموعد التوصيل. (Ref: ${prId})`,
+    ].join('\n')
+  }
+
   const handleSubmitOrder = () => {
     if (validOrderLines.length === 0) return
     const urgentDates = validOrderLines
@@ -445,13 +515,25 @@ export default function NewRequestView({
     const hasUrgent = urgentDates.length > 0
     const resolvedNeededBy = hasUrgent ? urgentDates[0] : datePlusDays(2)
     const combinedNotes = validOrderLines.map((l) => (l.note ? `${l.name}: ${l.note}` : '')).filter(Boolean).join(' · ')
-    onSubmitPR({
+    const isVegOrder = validOrderLines.every(isVegEntry)
+    const res = onSubmitPR({
       branchId: activeBranch,
       neededBy: resolvedNeededBy,
       priority: hasUrgent ? 'Urgent' : 'Normal',
-      reason: combinedNotes || reason || 'Daily replenishment',
+      reason: combinedNotes || reason || (isVegOrder ? 'Direct Vegetables Order' : 'Daily replenishment'),
       lines: validOrderLines,
+      isDirectSupplierOrder: isVegOrder,
+      supplier: isVegOrder ? resolvedVegSupplier : '',
     })
+    setVegLockNotice('')
+    if (isVegOrder) {
+      const prId = res?.prId || 'VEG-ORDER'
+      setVegCopied(false)
+      setVegWhatsappText(buildVegWhatsappText(prId, resolvedVegSupplier, resolvedNeededBy, validOrderLines))
+      setVegWhatsappOrder({ prId, supplier: resolvedVegSupplier, neededBy: resolvedNeededBy })
+      setRows([createEmptyRow()])
+      return
+    }
     setRows([createEmptyRow()])
     onNavigate('my_requests')
   }
@@ -958,6 +1040,15 @@ export default function NewRequestView({
         </div>
       )}
 
+      {vegLockNotice && (
+        <div className="notice notice-amber" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>⚠️ {vegLockNotice}</span>
+          <button type="button" className="btn btn-outline" style={{ minHeight: 28, fontSize: 12, padding: '2px 8px' }} onClick={() => setVegLockNotice('')}>
+            ✕
+          </button>
+        </div>
+      )}
+
       <div
         style={{
           marginTop: 14,
@@ -968,23 +1059,64 @@ export default function NewRequestView({
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 8, width: '100%', maxWidth: 420, marginLeft: 'auto' }}>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {lang === 'ar'
-              ? 'يُرسل الطلب مباشرة إلى مكتب مراقبة التكاليف للموافقة والإرسال للمورد عبر واتساب.'
-              : 'Request is sent directly to Cost Control Office for approval and WhatsApp order to the supplier.'}
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary btn-lg btn-full"
-            disabled={validOrderLines.length === 0}
-            onClick={handleSubmitOrder}
-          >
-            <Send size={16} />{' '}
-            {lang === 'ar'
-              ? `إرسال الطلب لمكتب مراقبة التكاليف (${validOrderLines.length})`
-              : `Send Request to Cost Control Office (${validOrderLines.length})`}
-          </button>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 8, width: '100%', maxWidth: 440, marginLeft: 'auto' }}>
+          {orderMode === 'vegetables' ? (
+            <>
+              <div className="notice notice-green" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                🥬 {lang === 'ar'
+                  ? 'طلب خضروات مباشر: يُرسل مباشرة إلى مورد الخضروات عبر واتساب ويمر بنفس دورة الاستلام والمتابعة.'
+                  : 'Direct Vegetables Order: sent straight to your vegetable supplier via WhatsApp and tracked through Receiving & History.'}
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>
+                  {lang === 'ar' ? 'مورد الخضروات:' : 'Vegetables Supplier:'}
+                </label>
+                <select
+                  className="input"
+                  style={{ width: '100%' }}
+                  value={resolvedVegSupplier}
+                  onChange={(e) => setVegSupplier(e.target.value)}
+                >
+                  <option value={resolvedVegSupplier}>{resolvedVegSupplier}</option>
+                  {branchSuppliers
+                    .filter((s) => s.name !== resolvedVegSupplier)
+                    .map((s) => (
+                      <option key={s.poster_supplier_id} value={s.name}>{s.name}</option>
+                    ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-lg btn-full"
+                disabled={validOrderLines.length === 0}
+                onClick={handleSubmitOrder}
+              >
+                <MessageSquare size={16} />{' '}
+                {lang === 'ar'
+                  ? `إرسال طلب الخضروات للمورد واتساب (${validOrderLines.length})`
+                  : `Send Vegetables Order to Supplier via WhatsApp (${validOrderLines.length})`}
+              </button>
+            </>
+          ) : (
+            <>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                {lang === 'ar'
+                  ? 'يُرسل الطلب مباشرة إلى مكتب مراقبة التكاليف للموافقة والإرسال للمورد عبر واتساب.'
+                  : 'Request is sent directly to Cost Control Office for approval and WhatsApp order to the supplier.'}
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary btn-lg btn-full"
+                disabled={validOrderLines.length === 0}
+                onClick={handleSubmitOrder}
+              >
+                <Send size={16} />{' '}
+                {lang === 'ar'
+                  ? `إرسال الطلب لمكتب مراقبة التكاليف (${validOrderLines.length})`
+                  : `Send Request to Cost Control Office (${validOrderLines.length})`}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -1039,6 +1171,7 @@ export default function NewRequestView({
           })
 
           const adjustFromCard = (item, delta) => {
+            if (delta > 0 && checkMixViolation(item)) return
             setRows((prev) => {
               const existingIdx = prev.findIndex((r) => r.itemId === item.id)
               if (existingIdx >= 0) {
@@ -1057,6 +1190,8 @@ export default function NewRequestView({
                 name: item.name,
                 spec: item.spec || '',
                 category: item.category || '',
+                subCategory: item.subCategory || '',
+                isVegetable: isVegEntry(item),
                 unit: item.unit || 'pcs',
                 emoji: item.emoji || '📦',
                 photo: item.photo || null,
@@ -1095,7 +1230,9 @@ export default function NewRequestView({
                       className={`visual-cat-pill ${activeBrowseTab === cat ? 'active' : ''}`}
                       onClick={() => setBrowseCat(cat)}
                     >
-                      {translateCategory(cat, lang)} ({count})
+                      {cat === 'Produce (Veg & Fruit)'
+                        ? (lang === 'ar' ? '🥬 الخضروات (مباشرة للمورد)' : '🥬 Vegetables (Direct)')
+                        : translateCategory(cat, lang)} ({count})
                     </button>
                   )
                 })}
@@ -1584,6 +1721,8 @@ export default function NewRequestView({
                         name: item.name,
                         spec: item.spec || '',
                         category: item.category || '',
+                        subCategory: item.subCategory || '',
+                        isVegetable: isVegEntry(item),
                         unit: item.unit || 'pcs',
                         emoji: item.emoji || '📦',
                         photo: item.photo || null,
@@ -1597,6 +1736,19 @@ export default function NewRequestView({
                     })
                     .filter(Boolean)
 
+                  const hasMixedInBulk = newRows.some(isVegEntry) && newRows.some((r) => !isVegEntry(r))
+                  const conflictWithCurrent =
+                    (orderMode === 'vegetables' && newRows.some((r) => !isVegEntry(r))) ||
+                    (orderMode === 'regular' && newRows.some(isVegEntry))
+                  if (hasMixedInBulk || conflictWithCurrent) {
+                    setVegLockNotice(
+                      lang === 'ar'
+                        ? 'لا يمكن خلط الخضروات مع باقي الأصناف في نفس الطلب. أرسل طلب الخضروات للمورد أولاً.'
+                        : 'Cannot mix Vegetables with other items in the same order. Send Vegetables directly to the supplier first.'
+                    )
+                    setShowOrderListModal(false)
+                    return
+                  }
                   setRows((prev) => {
                     const nonEmpty = prev.filter((r) => r.itemId && (r.name || '').trim())
                     return [...nonEmpty, ...newRows]
@@ -1608,6 +1760,68 @@ export default function NewRequestView({
                 {lang === 'ar'
                   ? `إضافة ${parsedOrderRows.length} صنف للطلب`
                   : `Add ${parsedOrderRows.length} Items to Order`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Direct Vegetables WhatsApp Modal */}
+      {vegWhatsappOrder && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setVegWhatsappOrder(null)
+            onNavigate('my_requests')
+          }}
+        >
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0 }}>
+              🥬 {lang === 'ar' ? `إرسال طلب الخضروات — ${vegWhatsappOrder.prId}` : `Send Vegetables Order — ${vegWhatsappOrder.prId}`}
+            </h2>
+            <p className="page-subtitle" style={{ marginBottom: 12 }}>
+              {lang === 'ar'
+                ? `تم تسجيل الطلب وإعداده للإرسال مباشرة إلى ${vegWhatsappOrder.supplier} عبر واتساب.`
+                : `Order logged in the system and ready to send straight to ${vegWhatsappOrder.supplier} via WhatsApp.`}
+            </p>
+            <textarea
+              className="textarea"
+              style={{ minHeight: 190, fontFamily: 'monospace', fontSize: 12.5 }}
+              value={vegWhatsappText}
+              onChange={(e) => setVegWhatsappText(e.target.value)}
+            />
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 14, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  navigator.clipboard?.writeText(vegWhatsappText)
+                  setVegCopied(true)
+                }}
+              >
+                <Copy size={15} /> {vegCopied ? (lang === 'ar' ? 'تم النسخ!' : 'Copied!') : (lang === 'ar' ? 'نسخ' : 'Copy')}
+              </button>
+              <a
+                className="btn btn-primary"
+                href={`https://wa.me/?text=${encodeURIComponent(vegWhatsappText)}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => {
+                  setVegWhatsappOrder(null)
+                  onNavigate('my_requests')
+                }}
+              >
+                <ExternalLink size={15} /> {lang === 'ar' ? 'إرسال عبر واتساب' : 'Open WhatsApp & Send'}
+              </a>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  setVegWhatsappOrder(null)
+                  onNavigate('my_requests')
+                }}
+              >
+                {lang === 'ar' ? 'تم / عرض طلباتي' : 'Done / View My Orders'}
               </button>
             </div>
           </div>

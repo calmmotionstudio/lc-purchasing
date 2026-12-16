@@ -2354,7 +2354,14 @@ export default function App() {
           )}
 
           {activeTab === 'history' && (
-            <HistoryView state={state} branchFilter={branchFilter} role={role} lang={lang} />
+            <HistoryView
+              state={state}
+              branchFilter={branchFilter}
+              role={role}
+              lang={lang}
+              onApproveOwnerLine={handleApproveOwnerLine}
+              onRejectNeed={handleRejectNeed}
+            />
           )}
 
           {activeTab === 'stock_checks' && (

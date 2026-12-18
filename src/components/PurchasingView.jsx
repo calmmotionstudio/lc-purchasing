@@ -473,7 +473,7 @@ export default function PurchasingView({
                   {canSeePrices && <td><strong>EGP {po.invoiceAmount.toLocaleString()}</strong></td>}
                   <td>
                     <span className={`pill ${po.status === 'Received' ? 'pill-green' : po.status === 'Part received' ? 'pill-amber' : 'pill-blue'}`}>
-                      {po.status}
+                      {translateStatus(po.status, lang)}
                     </span>
                   </td>
                   <td>

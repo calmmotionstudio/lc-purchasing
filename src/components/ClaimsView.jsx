@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, MessageSquare, PlusCircle, Upload } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
-import { translateStatus } from '../data/i18n'
+import { translateStatus, translateActorAr } from '../data/i18n'
+import { translateProductNameAr, translateUnitAr } from '../data/inventoryUtils'
 
 export default function ClaimsView({
   state,
@@ -148,26 +149,26 @@ export default function ClaimsView({
               >
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>
-                    {iss.id} · {iss.refDoc} · {branchName(iss.branchId)} · {iss.itemName}
+                    {iss.id} · {iss.refDoc} · {branchName(iss.branchId)} · {lang === 'ar' ? translateProductNameAr(iss.itemName) : iss.itemName}
                     {' '}
                     <span className={`pill ${iss.status === 'Resent to Supplier (WhatsApp)' ? 'pill-blue' : 'pill-red'}`}>
                       {translateStatus(iss.status, lang)}
                     </span>
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
-                    {lang === 'ar' ? 'المطلوب:' : 'Ordered:'} <strong>{iss.expectedQty} {iss.unit}</strong> →{' '}
-                    {lang === 'ar' ? 'المستلم:' : 'Received:'} <strong>{iss.actualQty} {iss.unit}</strong> ·{' '}
+                    {lang === 'ar' ? 'المطلوب:' : 'Ordered:'} <strong>{iss.expectedQty} {lang === 'ar' ? translateUnitAr(iss.unit) : iss.unit}</strong> →{' '}
+                    {lang === 'ar' ? 'المستلم:' : 'Received:'} <strong>{iss.actualQty} {lang === 'ar' ? translateUnitAr(iss.unit) : iss.unit}</strong> ·{' '}
                     {lang === 'ar' ? 'المشكلة:' : 'Issue:'} <strong>{translateStatus(iss.condition || iss.type, lang)}</strong> ·{' '}
                     {lang === 'ar' ? 'الفاتورة:' : 'Invoice:'} <strong>{iss.deliveryNoteNo || (lang === 'ar' ? 'معلق' : 'Pending')}</strong>
                   </div>
                   {iss.reportedBy && (
                     <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                      {lang === 'ar' ? 'بواسطة:' : 'Reported by:'} {iss.reportedBy}
+                      {lang === 'ar' ? 'بواسطة:' : 'Reported by:'} {translateActorAr(iss.reportedBy, lang)}
                     </div>
                   )}
                   {iss.chefNote && (
                     <div style={{ fontSize: 12.5, marginTop: 3 }}>
-                      {lang === 'ar' ? 'ملاحظة:' : 'Note:'} &quot;{iss.chefNote}&quot;
+                      {lang === 'ar' ? 'ملاحظة:' : 'Note:'} &quot;{translateStatus(iss.chefNote, lang)}&quot;
                     </div>
                   )}
                 </div>

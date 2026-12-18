@@ -162,23 +162,48 @@ const AR_CATEGORIES = {
   Consumables: 'التغليف والنظافة',
   Cleaning: 'النظافة',
   Overpaying: 'الأعلى سعراً',
+  'Operating Supplies & Smallwares': 'مستلزمات التشغيل والأدوات الصغيرة',
+  Assets: 'الأصول والمعدات',
+  Dinnerware: 'أطباق التقديم',
+  Glassware: 'الأواني الزجاجية',
+  Silverware: 'أدوات المائدة الفضية',
+  'Table Linen & Accessories': 'مفروشات الطاولات والإكسسوارات',
+  Serviceware: 'أدوات التقديم والخدمة',
+  'Kitchen Smallwares': 'أدوات المطبخ الصغيرة',
+  'Bar & Coffee Smallwares': 'أدوات البار والقهوة الصغيرة',
+  'Uniforms & Workwear': 'الزي الموحد وملابس العمل',
+  'Packaging & Disposables': 'التغليف والمستهلكات',
+  'Cleaning & Hygiene Supplies': 'مستلزمات التنظيف والنظافة',
+  'Kitchen & Refrigeration Equipment': 'معدات المطبخ والتبريد',
+  'Bar, Coffee & Catering Equipment': 'معدات البار والقهوة والضيافة',
+  'Furniture & Fixtures': 'الأثاث والتجهيزات',
+  'POS & IT Equipment': 'أجهزة الكاشير وتقنية المعلومات',
 }
 
 const AR_STATUSES = {
+  Open: 'مفتوح',
   'Need review': 'بانتظار المراجعة',
   'Need approved': 'تمت الموافقة',
   Approved: 'معتمد',
   Rejected: 'مرفوض',
   'PO Created': 'تم إنشاء أمر شراء',
   'PO Sent (WhatsApp)': 'تم الإرسال للمورد',
+  'Sent to Supplier': 'تم الإرسال للمورد',
   'Not sent': 'لم يُرسل',
   Sent: 'تم الإرسال',
   Confirmed: 'مؤكد',
+  Dispatched: 'تم الإرسال للفرع',
   Received: 'تم الاستلام',
   'Part received': 'استلام جزئي',
   'Not received': 'لم يصل',
+  'On hold (Tech)': 'معلق (فني)',
+  Matched: 'مطابق',
   'Pending validation': 'بانتظار التحقق',
   'Pending authorized review': 'بانتظار المراجعة',
+  'Pending Owner Approval': 'بانتظار موافقة المالك',
+  'Pending Re-approval (Not Available)': 'بانتظار إعادة الموافقة (غير متوفر)',
+  'Returned for clarification': 'مُرجع للتوضيح',
+  'Returned for Re-order': 'مُرجع لإعادة الطلب',
   Posted: 'مُرحّل لبوستر',
   'Claim Sent to Cost Control Office': 'تم إرسال شكوى لمكتب مراقبة التكاليف',
   'Resent to Supplier (WhatsApp)': 'أُعيد إرساله للمورد (واتساب)',
@@ -189,10 +214,29 @@ const AR_STATUSES = {
   Urgent: 'عاجل',
   Accepted: 'مقبول (حالة سليمة)',
   'Chilled OK': 'مبرد سليم',
+  'Not delivered at all': 'لم يصل نهائياً (غير متوفر)',
+  'Not delivered at all (Out of stock)': 'لم يصل نهائياً (غير متوفر)',
+  Shortage: 'نقص في الكمية',
+  'Shortage & Not delivered at all': 'نقص ولم يصل نهائياً (غير متوفر)',
+  'Short delivery': 'توريد ناقص',
+  'Damaged packaging': 'التغليف تالف / مقطوع',
+  'Wrong item / size': 'صنف أو مقاس خاطئ',
+  'Bad quality / expired': 'جودة سيئة / منتهي الصلاحية',
   'Damaged / Bad condition': 'تالف / حالة سيئة',
   'Spoiled / Expired': 'فاسد / منتهي الصلاحية',
   'Wrong temperature': 'درجة حرارة غير مناسبة',
   'Wrong item / spec': 'صنف أو مواصفات خاطئة',
+}
+
+const AR_ACTORS = {
+  'Head Bartender (Bar)': 'رئيس البار (البار)',
+  'Head Chef (Kitchen)': 'الشيف العمومي (المطبخ)',
+  'Restaurant Manager': 'مدير المطعم',
+  'Cost Control Office': 'مكتب مراقبة التكاليف',
+  'Cost Control': 'مراقبة التكاليف',
+  'Admin / Owner': 'الأدمن / المالكة',
+  Butchery: 'الجزارة',
+  'Mohamed Noman': 'مكتب مراقبة التكاليف',
 }
 
 export function translateCategory(cat, lang) {
@@ -202,5 +246,19 @@ export function translateCategory(cat, lang) {
 
 export function translateStatus(status, lang) {
   if (lang !== 'ar' || !status) return status
-  return AR_STATUSES[status] || status
+  if (AR_STATUSES[status]) return AR_STATUSES[status]
+  if (status.startsWith('Shortage & ')) {
+    const rest = status.slice('Shortage & '.length)
+    return `نقص و${AR_STATUSES[rest] || rest}`
+  }
+  if (status.startsWith('Bad Condition (')) {
+    const inner = status.slice('Bad Condition ('.length, -1)
+    return `حالة سيئة (${AR_STATUSES[inner] || inner})`
+  }
+  return status
+}
+
+export function translateActorAr(actor, lang) {
+  if (lang !== 'ar' || !actor) return actor
+  return AR_ACTORS[actor] || actor
 }

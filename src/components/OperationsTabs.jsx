@@ -7,7 +7,9 @@ import {
   normalizeArabicDigits,
   normalizeSearchText,
   translateProductNameAr,
+  translateUnitAr,
 } from '../data/inventoryUtils'
+import { translateStatus } from '../data/i18n'
 
 const branchName = (id, lang) => {
   const b = BRANCHES.find((x) => x.id === id)
@@ -188,7 +190,7 @@ export function MyRequestsView({
                   <div className="item-thumb">{c.emoji}</div>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 14.5 }}>{c.title}</div>
-                    <span className={`pill ${c.pillClass}`} style={{ marginTop: 4 }}>{c.status}</span>
+                    <span className={`pill ${c.pillClass}`} style={{ marginTop: 4 }}>{translateStatus(c.status, lang)}</span>
                   </div>
                 </div>
                 <span style={{ color: 'var(--text-light)', fontSize: 18 }}>›</span>
@@ -1963,7 +1965,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                         </td>
                         <td><strong>{p.orderedQty} {p.unit}</strong></td>
                         {canSeePrices && <td><strong>EGP {Number(p.invoiceAmount || 0).toLocaleString()}</strong></td>}
-                        <td><span className="pill pill-blue">{p.status}</span></td>
+                        <td><span className="pill pill-blue">{translateStatus(p.status, lang)}</span></td>
                       </tr>
                     ))}
                     {nonDailyManagerLines.map((nl) => (
@@ -2061,7 +2063,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                           </strong>
                         </td>
                         <td>
-                          <span className={`pill ${trfDone ? 'pill-green' : 'pill-blue'}`}>{tr.status}</span>
+                          <span className={`pill ${trfDone ? 'pill-green' : 'pill-blue'}`}>{translateStatus(tr.status, lang)}</span>
                         </td>
                       </tr>
                     )
@@ -2706,14 +2708,14 @@ export function StockChecksView({ state, branchFilter, role, lang, onResolveChec
                   </td>
                   <td>{c.countedBy} <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{c.countedAt}</div></td>
                   <td>{c.assignedTo}</td>
-                  <td><span className={`pill ${c.status === 'Resolved' || c.status === 'Matched' ? 'pill-green' : 'pill-amber'}`}>{c.status}</span></td>
+                  <td><span className={`pill ${c.status === 'Resolved' || c.status === 'Matched' ? 'pill-green' : 'pill-amber'}`}>{translateStatus(c.status, lang)}</span></td>
                   <td>
                     {c.status === 'Open' && (role.canApproveNeed || role.canApproveBudget || role.canApprovePrice) ? (
                       <button className="btn btn-primary" style={{ minHeight: 32, fontSize: 12 }} onClick={() => onResolveCheck(c.id)}>
-                        Mark Reviewed
+                        {lang === 'ar' ? 'تمت المراجعة' : 'Mark Reviewed'}
                       </button>
                     ) : (
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{c.status}</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{translateStatus(c.status, lang)}</span>
                     )}
                   </td>
                 </tr>

@@ -867,7 +867,7 @@ export default function App() {
     notify(`Item renamed to "${newName}"`)
   }
 
-  const handleAddCustomItem = ({ branchId, name, spec, category, subType, unit, initialQty, addedDate }) => {
+  const handleAddCustomItem = ({ branchId, name, spec, category, subType, unit, initialQty, addedDate, photo }) => {
     if (!name) return
     const newId = `CUST-${Date.now().toString().slice(-5)}`
     const resolvedDate = (addedDate || '').trim() || (branchId === 'cairo' ? CAIRO_ADDED_DATE : '02 Dec, 2026')
@@ -881,6 +881,7 @@ export default function App() {
       subType: subType || 'Tableware & Glassware',
       unit: unit || 'pcs',
       emoji: category === 'Food' ? '🍽️' : category === 'Drinks' ? '🥤' : '📦',
+      ...(photo ? { photo, customPhoto: photo } : {}),
       initialQty: Math.max(0, Number(initialQty || 0)),
       posterStock: { [branchId]: Math.max(0, Number(initialQty || 0)) },
       addedDate: resolvedDate,

@@ -126,6 +126,7 @@ export default function InventoryView({
     new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1')
   )
   const [newPhysicalChecked, setNewPhysicalChecked] = useState(false)
+  const [newPhotoDataUrl, setNewPhotoDataUrl] = useState('')
 
   // Daily Handwritten List (Photo + Free-Text Stock Parser) Modal state
   const [showDailyListModal, setShowDailyListModal] = useState(false)
@@ -408,6 +409,7 @@ export default function InventoryView({
                 setNewUnit('pcs')
                 setNewInitialQty('10')
                 setNewAddedDate(activeBranch === 'cairo' ? CAIRO_ADDED_DATE : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'))
+                setNewPhotoDataUrl('')
                 setShowAddModal(true)
               }}
             >
@@ -1230,6 +1232,55 @@ export default function InventoryView({
               </div>
             </div>
 
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                📷 {isAr ? 'صورة الصنف (اختياري):' : 'Item Photo (optional):'}
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    const reader = new FileReader()
+                    reader.onload = () => {
+                      const img = new Image()
+                      img.onload = () => {
+                        const maxSide = 480
+                        const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
+                        const canvas = document.createElement('canvas')
+                        canvas.width = Math.round(img.width * scale)
+                        canvas.height = Math.round(img.height * scale)
+                        const ctx = canvas.getContext('2d')
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+                        setNewPhotoDataUrl(canvas.toDataURL('image/jpeg', 0.72))
+                      }
+                      img.src = String(reader.result || '')
+                    }
+                    reader.readAsDataURL(file)
+                  }}
+                />
+                {newPhotoDataUrl && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <img
+                      src={newPhotoDataUrl}
+                      alt="Preview"
+                      style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ minHeight: 28, fontSize: 11.5, padding: '2px 8px' }}
+                      onClick={() => setNewPhotoDataUrl('')}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn btn-outline" onClick={() => setShowAddModal(false)}>Cancel</button>
               <button
@@ -1250,6 +1301,7 @@ export default function InventoryView({
                       unit: newUnit,
                       initialQty: Math.max(0, Number(newInitialQty || 0)),
                       addedDate: newAddedDate.trim() || CAIRO_ADDED_DATE,
+                      photo: newPhotoDataUrl || undefined,
                     })
                   }
                   setInvCategory(newCategory)

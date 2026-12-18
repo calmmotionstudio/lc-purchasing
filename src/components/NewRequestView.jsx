@@ -301,47 +301,51 @@ export default function NewRequestView({
       .split(/\r?\n|[;،]+|,(?!\d)/)
       .map((l) => l.trim())
       .filter(Boolean)
-    return lines.map((rawLine, idx) => {
-      const asciiLine = normalizeArabicDigits(rawLine)
-      const qtyMatch = asciiLine.match(/(\d+(?:[.,]\d+)?)/)
-      const qty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
-      const cleaned = asciiLine
-        .toLowerCase()
-        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
-        .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles)\b/gi, ' ')
-        .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|كيس|زجاجه|عبوه)/g, ' ')
-        .replace(/[-:–—•*.,/()]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-      const expanded = expandArabicQuery(cleaned)
-      let bestItem = null
-      let bestScore = 0
-      for (const it of catalogItems) {
-        const nameLow = normalizeSearchText(it.name)
-        if (nameLow === normalizeSearchText(cleaned)) {
-          bestItem = it
-          bestScore = 100
-          break
+    return lines
+      .map((rawLine, idx) => {
+        const asciiLine = normalizeArabicDigits(rawLine)
+        const qtyMatch = asciiLine.match(/(\d+(?:[.,]\d+)?)/)
+        const qty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
+        const cleaned = asciiLine
+          .toLowerCase()
+          .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
+          .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles)\b/gi, ' ')
+          .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|كيس|زجاجه|عبوه)/g, ' ')
+          .replace(/[-:–—•*.,/()]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+        if (!cleaned) return null
+        const normClean = normalizeSearchText(cleaned)
+        const expanded = expandArabicQuery(cleaned)
+        let bestItem = null
+        let bestScore = 0
+        for (const it of catalogItems) {
+          const nameLow = normalizeSearchText(it.name)
+          const nameArLow = normalizeSearchText(it.nameAr || translateProductNameAr(it.name))
+          if (nameLow === normClean || (nameArLow && nameArLow === normClean)) {
+            bestItem = it
+            bestScore = 100
+            break
+          }
+          let score = 0
+          if (normClean && (nameLow.includes(normClean) || (nameArLow && nameArLow.includes(normClean)))) score += 50
+          for (const term of expanded) {
+            if (term.length >= 2 && (nameLow.includes(term) || (nameArLow && nameArLow.includes(term)))) score += 35
+          }
+          if (score > bestScore) {
+            bestScore = score
+            bestItem = it
+          }
         }
-        let score = 0
-        if (cleaned && nameLow.includes(normalizeSearchText(cleaned))) score += 50
-        for (const term of expanded) {
-          if (term.length >= 2 && nameLow.includes(term)) score += 35
+        return {
+          key: `ORDL-${idx}-${Date.now()}`,
+          rawLine,
+          itemId: bestItem && bestScore > 0 ? bestItem.id : '',
+          qty: String(qty || 1),
+          matched: Boolean(bestItem && bestScore > 0),
         }
-        if (score > bestScore) {
-          bestScore = score
-          bestItem = it
-        }
-      }
-      const fallback = bestItem || catalogItems[0]
-      return {
-        key: `ORDL-${idx}-${Date.now()}`,
-        rawLine,
-        itemId: fallback?.id || '',
-        qty: String(qty || 1),
-        matched: Boolean(bestItem && bestScore > 0),
-      }
-    })
+      })
+      .filter(Boolean)
   }
 
   useEffect(() => {
@@ -1646,22 +1650,30 @@ export default function NewRequestView({
                           <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                             {pr.rawLine}
                             {!pr.matched && (
-                              <div style={{ color: '#b45309', fontWeight: 600 }}>
-                                {lang === 'ar' ? 'تحقق من الاختيار' : 'Verify match'}
+                              <div style={{ color: '#b42318', fontWeight: 700 }}>
+                                {lang === 'ar' ? '⚠️ لم يتم التعرف عليه — اختر يدوياً أو احذفه' : '⚠️ Not matched — pick item or remove (✕)'}
                               </div>
                             )}
                           </td>
                           <td>
                             <select
                               className="input"
-                              style={{ width: '100%', fontSize: 12.5, padding: '4px 8px' }}
+                              style={{
+                                width: '100%',
+                                fontSize: 12.5,
+                                padding: '4px 8px',
+                                borderColor: !pr.itemId ? '#dc2626' : undefined,
+                              }}
                               value={pr.itemId}
                               onChange={(e) =>
                                 setParsedOrderRows((prev) =>
-                                  prev.map((r, ri) => (ri === i ? { ...r, itemId: e.target.value, matched: true } : r))
+                                  prev.map((r, ri) => (ri === i ? { ...r, itemId: e.target.value, matched: Boolean(e.target.value) } : r))
                                 )
                               }
                             >
+                              <option value="">
+                                {lang === 'ar' ? '— اختر الصنف يدوياً —' : '— Select item manually —'}
+                              </option>
                               {catalogItems.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.emoji} {lang === 'ar' ? c.nameAr || c.name : c.name} ({c.unit})
@@ -1709,9 +1721,19 @@ export default function NewRequestView({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={parsedOrderRows.length === 0}
+                disabled={parsedOrderRows.length === 0 || parsedOrderRows.some((r) => !r.itemId)}
                 onClick={() => {
-                  const newRows = parsedOrderRows
+                  const mergedByItem = new Map()
+                  for (const pr of parsedOrderRows) {
+                    if (!pr.itemId) continue
+                    const prevEntry = mergedByItem.get(pr.itemId)
+                    if (prevEntry) {
+                      prevEntry.qty = Number((prevEntry.qty + Number(pr.qty || 1)).toFixed(2))
+                    } else {
+                      mergedByItem.set(pr.itemId, { itemId: pr.itemId, qty: Number(pr.qty || 1) })
+                    }
+                  }
+                  const newRows = Array.from(mergedByItem.values())
                     .map((pr, idx) => {
                       const item = catalogItems.find((c) => c.id === pr.itemId)
                       if (!item) return null

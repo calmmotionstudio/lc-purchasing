@@ -1784,6 +1784,31 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
   const [openOpsLog, setOpenOpsLog] = useState(false)
   const [expandedLogIds, setExpandedLogIds] = useState({})
 
+  // Group active daily PRs (Need review / Need approved, not yet sent as PO) by prId
+  const dailyPrGroups = (() => {
+    const map = new Map()
+    for (const l of dailyPrLines) {
+      if (l.stage === 'PO Sent (WhatsApp)' || l.rejected) continue
+      const key = `PR|${l.prId}|${l.branchId}`
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          prId: l.prId,
+          branchId: l.branchId,
+          date: l.createdAt || l.neededBy || '—',
+          requestedBy: l.requestedBy || 'Branch Staff',
+          items: [],
+          estCost: 0,
+        })
+      }
+      const g = map.get(key)
+      g.items.push(l)
+      const mult = /case\s*\(24/i.test(l.unit) ? 24 : /box\s*\(12/i.test(l.unit) ? 12 : 1
+      g.estCost += Number(l.lastPaid || 0) * Number(l.qty || 0) * mult
+    }
+    return Array.from(map.values())
+  })()
+
   // Group daily POs into clean order cards by prId + branchId + supplier
   const dailyOrderGroups = (() => {
     const map = new Map()
@@ -2219,18 +2244,106 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
             {lang === 'ar' ? 'الطلبات اليومية (الأكل والمشروبات)' : 'Daily Orders & Requests (Food & Drinks)'}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="pill pill-gray">{dailyOrderGroups.length} {lang === 'ar' ? 'طلب' : 'orders'} · {dailyPos.length} {lang === 'ar' ? 'صنف' : 'items'}</span>
+            <span className="pill pill-gray">
+              {dailyPrGroups.length + dailyOrderGroups.length} {lang === 'ar' ? 'طلب' : 'orders'} · {dailyPrGroups.reduce((s, g) => s + g.items.length, 0) + dailyPos.length} {lang === 'ar' ? 'صنف' : 'items'}
+            </span>
             <span style={{ fontSize: 14, color: 'var(--text-muted)', fontWeight: 700 }}>{openDailyOrders ? '▾' : '▸'}</span>
           </div>
         </div>
         {openDailyOrders && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {dailyOrderGroups.length === 0 ? (
+            {dailyPrGroups.length === 0 && dailyOrderGroups.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)' }}>
-                {lang === 'ar' ? 'لا توجد طلبات يومية مرسلة بعد.' : 'No daily orders sent yet.'}
+                {lang === 'ar' ? 'لا توجد طلبات يومية مرسلة بعد.' : 'No daily orders or requests recorded yet.'}
               </div>
             ) : (
-              dailyOrderGroups.map((grp) => {
+              <>
+                {dailyPrGroups.map((grp) => {
+                  const isExpanded = Boolean(expandedDailyOrderKeys[grp.key])
+                  const allApproved = grp.items.every((l) => l.needApproved)
+                  const anyApproved = grp.items.some((l) => l.needApproved)
+                  return (
+                    <div
+                      key={grp.key}
+                      style={{
+                        border: '1px solid var(--border)',
+                        borderRadius: 12,
+                        padding: 12,
+                        background: '#fffdf7',
+                      }}
+                    >
+                      <div
+                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap', cursor: 'pointer' }}
+                        onClick={() => setExpandedDailyOrderKeys((prev) => ({ ...prev, [grp.key]: !prev[grp.key] }))}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <strong>{grp.prId}</strong>
+                            <span className="pill pill-gray">{branchName(grp.branchId, lang)}</span>
+                            <span className={`pill ${allApproved ? 'pill-green' : 'pill-amber'}`}>
+                              {allApproved
+                                ? (lang === 'ar' ? 'تمت الموافقة · بانتظار الإرسال للمورد' : 'Approved · Ready for Supplier')
+                                : anyApproved
+                                ? (lang === 'ar' ? 'موافقة جزئية' : 'Partially Approved')
+                                : (lang === 'ar' ? 'بانتظار مراجعة مكتب التكاليف' : 'Pending Cost Control Review')}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                            📅 {grp.date} · {lang === 'ar' ? 'الطلب من:' : 'Ordered by:'} <strong>{grp.requestedBy}</strong>
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'end', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                          {canSeePrices && (
+                            <strong style={{ fontSize: 15, color: 'var(--sidebar-bg)' }}>
+                              {lang === 'ar' ? 'تقدير:' : 'Est.'} EGP {grp.estCost.toLocaleString()}
+                            </strong>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ minHeight: 28, fontSize: 12, padding: '2px 10px' }}
+                          >
+                            {isExpanded
+                              ? (lang === 'ar' ? `إخفاء الأصناف (${grp.items.length}) ▴` : `Hide ${grp.items.length} items ▴`)
+                              : (lang === 'ar' ? `عرض كل الأصناف (${grp.items.length}) ▾` : `View all ${grp.items.length} items ▾`)}
+                          </button>
+                        </div>
+                      </div>
+                      {isExpanded && (
+                        <div className="table-wrap" style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>{lang === 'ar' ? 'الصنف' : 'Item'}</th>
+                                <th>{lang === 'ar' ? 'المطلوب' : 'Qty'}</th>
+                                {canSeePrices && <th>{lang === 'ar' ? 'التقدير' : 'Est. Cost'}</th>}
+                                <th>{lang === 'ar' ? 'الحالة' : 'Stage'}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {grp.items.map((l) => {
+                                const mult = /case\s*\(24/i.test(l.unit) ? 24 : /box\s*\(12/i.test(l.unit) ? 12 : 1
+                                return (
+                                  <tr key={l.lineId}>
+                                    <td><strong>{l.emoji} {lang === 'ar' ? translateProductNameAr(l.itemNameAr || l.itemName) : l.itemName}</strong></td>
+                                    <td><strong>{l.qty} {l.unit}</strong></td>
+                                    {canSeePrices && <td>EGP {(Number(l.lastPaid || 0) * Number(l.qty || 0) * mult).toLocaleString()}</td>}
+                                    <td>
+                                      <span className={`pill ${l.needApproved ? 'pill-green' : 'pill-amber'}`}>
+                                        {translateStatus(l.stage, lang)}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              {dailyOrderGroups.map((grp) => {
                 const isExpanded = Boolean(expandedDailyOrderKeys[grp.key])
                 const anyProblem = grp.items.some((p) => {
                   const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
@@ -2337,7 +2450,8 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                     )}
                   </div>
                 )
-              })
+              })}
+              </>
             )}
           </div>
         )}

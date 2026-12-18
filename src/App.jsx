@@ -493,19 +493,11 @@ export default function App() {
     return b ? (lang === 'ar' ? b.nameAr : b.name) : id || 'All'
   }
 
+  const canReceiveNotifications = role?.id === 'owner' || role?.id === 'cost_control' || role?.id === 'receiving'
   const notifReadKey = `${role.id}:${authSession?.actorName || role.actorName}`
   const isNotificationForMe = (ntf) => {
-    if (!ntf || !role) return false
+    if (!ntf || !role || !canReceiveNotifications) return false
     if (Array.isArray(ntf.targetRoles) && !ntf.targetRoles.includes(role.id)) return false
-    const isGlobalRole = role.id === 'receiving' || role.id === 'cost_control' || role.id === 'owner'
-    if (!isGlobalRole && ntf.branchId && ntf.branchId !== 'all') {
-      const allowed = authSession?.allowedBranches
-      if (Array.isArray(allowed) && allowed.length > 0) {
-        if (!allowed.includes(ntf.branchId)) return false
-      } else if (branchFilter !== 'all' && ntf.branchId !== branchFilter) {
-        return false
-      }
-    }
     return true
   }
 
@@ -2500,6 +2492,7 @@ export default function App() {
           </div>
 
           <div className="topbar-right">
+            {canReceiveNotifications && (
             <div style={{ position: 'relative' }}>
               <button
                 type="button"
@@ -2628,6 +2621,7 @@ export default function App() {
                 </div>
               )}
             </div>
+            )}
             <div className="lang-toggle">
               <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
               <button className={lang === 'ar' ? 'active' : ''} onClick={() => setLang('ar')}>مصري</button>

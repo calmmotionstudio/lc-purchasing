@@ -1500,11 +1500,15 @@ export default function App() {
 
   const handleUpdatePOStatus = (poId, status) => {
     const idSet = new Set(String(poId || '').split(',').map((s) => s.trim()).filter(Boolean))
-    setState((prev) => ({
-      ...prev,
-      pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, status, sentAt: nowStr() } : p)),
-      auditLog: appendAudit(prev, 'all', `${poId} marked ${status}`),
-    }))
+    setState((prev) => {
+      const matchedPos = prev.pos.filter((p) => idSet.has(p.id))
+      const resolvedBranch = matchedPos[0]?.branchId || 'all'
+      return {
+        ...prev,
+        pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, status, sentAt: nowStr() } : p)),
+        auditLog: appendAudit(prev, resolvedBranch, `${poId} marked ${status}`),
+      }
+    })
     notify(`${poId} marked ${status}`)
   }
 
@@ -1520,11 +1524,15 @@ export default function App() {
             .filter(Boolean)
     )
     if (idSet.size === 0) return
-    setState((prev) => ({
-      ...prev,
-      pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, supplier: cleanSupplier } : p)),
-      auditLog: appendAudit(prev, 'all', `${[...idSet].join(', ')} supplier changed to ${cleanSupplier}`),
-    }))
+    setState((prev) => {
+      const matchedPos = prev.pos.filter((p) => idSet.has(p.id))
+      const resolvedBranch = matchedPos[0]?.branchId || 'all'
+      return {
+        ...prev,
+        pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, supplier: cleanSupplier } : p)),
+        auditLog: appendAudit(prev, resolvedBranch, `${[...idSet].join(', ')} supplier changed to ${cleanSupplier}`),
+      }
+    })
     notify(`Supplier updated to ${cleanSupplier}`)
   }
 
@@ -2378,7 +2386,7 @@ export default function App() {
   const navItems = allNavItems.filter((item) => role.navTabs.includes(item.id))
   const bottomNavOrder =
     role.id === 'owner'
-      ? ['overview', 'inventory', 'my_requests', 'purchasing', 'transfers']
+      ? ['overview', 'inventory', 'my_requests', 'purchasing', 'history']
       : role.id === 'cost_control'
       ? ['overview', 'my_requests', 'inventory', 'purchasing', 'transfers']
       : role.id === 'receiving'

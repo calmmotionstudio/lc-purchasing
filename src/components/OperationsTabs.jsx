@@ -1780,7 +1780,55 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
   const [openTransfers, setOpenTransfers] = useState(true)
   const [openRejected, setOpenRejected] = useState(false)
   const [openDailyOrders, setOpenDailyOrders] = useState(false)
+  const [expandedDailyOrderKeys, setExpandedDailyOrderKeys] = useState({})
   const [openOpsLog, setOpenOpsLog] = useState(false)
+  const [expandedLogIds, setExpandedLogIds] = useState({})
+
+  // Group daily POs into clean order cards by prId + branchId + supplier
+  const dailyOrderGroups = (() => {
+    const map = new Map()
+    for (const p of dailyPos) {
+      const key = `${p.prId || p.id}|${p.branchId}|${p.supplier || ''}`
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          prId: p.prId || p.id,
+          branchId: p.branchId,
+          supplier: p.supplier || 'Approved Supplier',
+          date: p.sentAt || p.expectedDate || '—',
+          requestedBy: p.requestedBy || '',
+          approvedBy: p.approvedBy || 'Cost Control Office',
+          items: [],
+          totalCost: 0,
+        })
+      }
+      const g = map.get(key)
+      g.items.push(p)
+      g.totalCost += Number(p.invoiceAmount || 0)
+      if (!g.requestedBy && p.requestedBy) g.requestedBy = p.requestedBy
+    }
+    return Array.from(map.values())
+  })()
+
+  const resolveLogMeta = (entry) => {
+    const actionStr = String(entry.action || '')
+    const poMatches = actionStr.match(/PO-\d+-[A-Z0-9]+/g) || []
+    const prMatch = actionStr.match(/PR-\d+-[A-Z0-9]+/)
+    const issMatch = actionStr.match(/ISS-\d+-[A-Z0-9]+/)
+    const linkedPos = poMatches.length > 0 ? (state.pos || []).filter((p) => poMatches.includes(p.id)) : []
+    const linkedPr = prMatch ? (state.prs || []).find((p) => p.id === prMatch[0]) : null
+    const linkedIss = issMatch ? (state.discrepancies || []).find((d) => d.id === issMatch[0]) : null
+    let resolvedBranchId = entry.branchId
+    if (!resolvedBranchId || resolvedBranchId === 'all') {
+      resolvedBranchId = linkedPos[0]?.branchId || linkedPr?.branchId || linkedIss?.branchId || 'all'
+    }
+    const branchDisplay =
+      resolvedBranchId === 'all'
+        ? (lang === 'ar' ? 'كل المطاعم' : 'All Restaurants')
+        : branchName(resolvedBranchId, lang)
+    const totalCost = linkedPos.reduce((s, p) => s + Number(p.invoiceAmount || 0), 0)
+    return { branchDisplay, linkedPos, linkedPr, linkedIss, totalCost }
+  }
 
   const fullyReceived = pos.filter((p) => p.status === 'Received' && p.receivedQty >= p.orderedQty).length
   const issueCount = pos.filter((p) => p.status === 'Part received' || p.receivedQty < p.orderedQty && p.receivedQty > 0).length +
@@ -2171,101 +2219,126 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
             {lang === 'ar' ? 'الطلبات اليومية (الأكل والمشروبات)' : 'Daily Orders & Requests (Food & Drinks)'}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="pill pill-gray">{dailyPos.length} {lang === 'ar' ? 'طلب' : 'orders'}</span>
+            <span className="pill pill-gray">{dailyOrderGroups.length} {lang === 'ar' ? 'طلب' : 'orders'} · {dailyPos.length} {lang === 'ar' ? 'صنف' : 'items'}</span>
             <span style={{ fontSize: 14, color: 'var(--text-muted)', fontWeight: 700 }}>{openDailyOrders ? '▾' : '▸'}</span>
           </div>
         </div>
         {openDailyOrders && (
-          <div className="table-wrap" style={{ border: 'none' }}>
-            <table>
-              <thead>
-                <tr>
-                  <th>{lang === 'ar' ? 'التاريخ / رقم الطلب' : 'Date / Order #'}</th>
-                  <th>{lang === 'ar' ? 'المطعم والمرسل' : 'Restaurant / From'}</th>
-                  <th>{lang === 'ar' ? 'الصنف' : 'Item'}</th>
-                  <th>{lang === 'ar' ? 'المطلوب' : 'Ordered'}</th>
-                  <th>{lang === 'ar' ? 'المستلم' : 'Received'}</th>
-                  <th>{lang === 'ar' ? 'الناقص / الملاحظات' : 'Missing / Notes'}</th>
-                  {canSeePrices && <th>{lang === 'ar' ? 'المورد والتكلفة' : 'Supplier & Cost'}</th>}
-                  <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dailyPos.length === 0 ? (
-                  <tr>
-                    <td colSpan={canSeePrices ? 8 : 7} style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)' }}>
-                      {lang === 'ar' ? 'لا توجد طلبات يومية مرسلة بعد.' : 'No daily orders sent yet.'}
-                    </td>
-                  </tr>
-                ) : (
-                  dailyPos.map((p) => {
-                    const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
-                    const missingQty = diff < 0 ? Math.abs(diff) : 0
-                    const linkedIssue = (state.discrepancies || []).find((d) => d.refDoc === p.id)
-                    const isOk = p.status === 'Received' && diff >= 0 && !linkedIssue
-                    const hasProblem = Boolean(linkedIssue) || (p.receivedQty > 0 && diff < 0)
-                    return (
-                      <tr key={p.id}>
-                        <td>
-                          <div style={{ fontWeight: 700 }}>{p.id}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.sentAt || p.expectedDate}</div>
-                        </td>
-                        <td>
-                          <div>{branchName(p.branchId, lang)}</div>
-                          {p.requestedBy && (
-                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                              {lang === 'ar' ? 'الطلب من:' : 'From:'} <strong>{p.requestedBy}</strong>
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <strong>{p.emoji} {lang === 'ar' ? translateProductNameAr(p.itemNameAr || p.itemName) : p.itemName}</strong>
-                        </td>
-                        <td><strong>{p.orderedQty} {p.unit}</strong></td>
-                        <td>
-                          <strong style={{ color: hasProblem ? '#be123c' : p.receivedQty > 0 ? '#15803d' : 'var(--text-muted)' }}>
-                            {p.receivedQty || 0} {p.unit}
-                          </strong>
-                        </td>
-                        <td style={{ fontSize: 12.5 }}>
-                          {linkedIssue ? (
-                            <span style={{ color: '#be123c', fontWeight: 600 }}>
-                              {linkedIssue.condition || linkedIssue.type}
-                              {missingQty > 0 ? ` · Missing ${missingQty} ${p.unit}` : ''}
-                            </span>
-                          ) : missingQty > 0 && p.receivedQty > 0 ? (
-                            <span style={{ color: '#be123c', fontWeight: 600 }}>
-                              {lang === 'ar' ? `ناقص ${missingQty} ${p.unit}` : `Not arrived: ${missingQty} ${p.unit}`}
-                            </span>
-                          ) : p.receivedQty > 0 ? (
-                            <span style={{ color: '#15803d' }}>
-                              {lang === 'ar' ? 'مكتمل (0 ناقص)' : `All arrived (${p.lastReceiptNote || 'OK'})`}
-                            </span>
-                          ) : (
-                            <span style={{ color: 'var(--text-muted)' }}>
-                              {lang === 'ar' ? `بانتظار التوصيل (${p.orderedQty} ${p.unit})` : `Pending arrival (${p.orderedQty} ${p.unit})`}
-                            </span>
-                          )}
-                        </td>
-                        {canSeePrices && (
-                          <td>
-                            <div style={{ fontWeight: 600 }}>{p.supplier}</div>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              EGP {Number(p.invoiceAmount || 0).toLocaleString()}
-                            </div>
-                          </td>
-                        )}
-                        <td>
-                          <span className={`pill ${isOk ? 'pill-green' : hasProblem ? 'pill-red' : 'pill-blue'}`}>
-                            {hasProblem ? (lang === 'ar' ? 'نقص / مشكلة' : 'Issue / Shortage') : p.status}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {dailyOrderGroups.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)' }}>
+                {lang === 'ar' ? 'لا توجد طلبات يومية مرسلة بعد.' : 'No daily orders sent yet.'}
+              </div>
+            ) : (
+              dailyOrderGroups.map((grp) => {
+                const isExpanded = Boolean(expandedDailyOrderKeys[grp.key])
+                const anyProblem = grp.items.some((p) => {
+                  const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
+                  const linkedIssue = (state.discrepancies || []).find((d) => d.refDoc === p.id)
+                  return Boolean(linkedIssue) || (p.receivedQty > 0 && diff < 0)
+                })
+                const allReceived = grp.items.every((p) => p.status === 'Received' && (p.receivedQty || 0) >= (p.orderedQty || 0))
+                return (
+                  <div
+                    key={grp.key}
+                    style={{
+                      border: '1px solid var(--border)',
+                      borderRadius: 12,
+                      padding: 12,
+                      background: '#fafcfa',
+                    }}
+                  >
+                    <div
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap', cursor: 'pointer' }}
+                      onClick={() => setExpandedDailyOrderKeys((prev) => ({ ...prev, [grp.key]: !prev[grp.key] }))}
+                    >
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong>{grp.prId}</strong>
+                          <span className="pill pill-gray">{branchName(grp.branchId, lang)}</span>
+                          <span className={`pill ${allReceived ? 'pill-green' : anyProblem ? 'pill-red' : 'pill-blue'}`}>
+                            {allReceived
+                              ? (lang === 'ar' ? 'تم الاستلام' : 'Received')
+                              : anyProblem
+                              ? (lang === 'ar' ? 'نقص / مشكلة' : 'Issue / Shortage')
+                              : translateStatus(grp.items[0]?.status || 'Sent', lang)}
                           </span>
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                          📅 {grp.date} · 🏪 {grp.supplier}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                          {grp.requestedBy && (
+                            <span>{lang === 'ar' ? 'الطلب من:' : 'Ordered by:'} <strong>{grp.requestedBy}</strong> · </span>
+                          )}
+                          {lang === 'ar' ? 'الموافقة:' : 'Approved by:'} <strong>{grp.approvedBy}</strong>
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'end', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                        {canSeePrices && (
+                          <strong style={{ fontSize: 15, color: 'var(--sidebar-bg)' }}>
+                            EGP {grp.totalCost.toLocaleString()}
+                          </strong>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ minHeight: 28, fontSize: 12, padding: '2px 10px' }}
+                        >
+                          {isExpanded
+                            ? (lang === 'ar' ? `إخفاء الأصناف (${grp.items.length}) ▴` : `Hide ${grp.items.length} items ▴`)
+                            : (lang === 'ar' ? `عرض كل الأصناف (${grp.items.length}) ▾` : `View all ${grp.items.length} items ▾`)}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="table-wrap" style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{lang === 'ar' ? 'الصنف' : 'Item'}</th>
+                              <th>{lang === 'ar' ? 'المطلوب' : 'Ordered'}</th>
+                              <th>{lang === 'ar' ? 'المستلم' : 'Received'}</th>
+                              {canSeePrices && <th>{lang === 'ar' ? 'التكلفة' : 'Cost'}</th>}
+                              <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {grp.items.map((p) => {
+                              const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
+                              const linkedIssue = (state.discrepancies || []).find((d) => d.refDoc === p.id)
+                              const isOk = p.status === 'Received' && diff >= 0 && !linkedIssue
+                              const hasProblem = Boolean(linkedIssue) || (p.receivedQty > 0 && diff < 0)
+                              return (
+                                <tr key={p.id}>
+                                  <td>
+                                    <strong>{p.emoji} {lang === 'ar' ? translateProductNameAr(p.itemNameAr || p.itemName) : p.itemName}</strong>
+                                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.id}</div>
+                                  </td>
+                                  <td><strong>{p.orderedQty} {p.unit}</strong></td>
+                                  <td>
+                                    <strong style={{ color: hasProblem ? '#be123c' : p.receivedQty > 0 ? '#15803d' : 'var(--text-muted)' }}>
+                                      {p.receivedQty || 0} {p.unit}
+                                    </strong>
+                                  </td>
+                                  {canSeePrices && <td>EGP {Number(p.invoiceAmount || 0).toLocaleString()}</td>}
+                                  <td>
+                                    <span className={`pill ${isOk ? 'pill-green' : hasProblem ? 'pill-red' : 'pill-blue'}`}>
+                                      {hasProblem ? (lang === 'ar' ? 'نقص / مشكلة' : 'Issue / Shortage') : translateStatus(p.status, lang)}
+                                    </span>
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            )}
           </div>
         )}
       </div>
@@ -2288,27 +2361,67 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
             </div>
           </div>
           {openOpsLog && (
-            <div className="table-wrap" style={{ border: 'none' }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>Actor</th>
-                    <th>Branch</th>
-                    <th>Event</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.map((a) => (
-                    <tr key={a.id}>
-                      <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{a.time}</td>
-                      <td><strong>{a.actor}</strong></td>
-                      <td>{branchName(a.branchId, lang)}</td>
-                      <td>{a.action}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {logs.map((a) => {
+                const meta = resolveLogMeta(a)
+                const hasItems = meta.linkedPos.length > 0 || (meta.linkedPr?.lines?.length || 0) > 0
+                const isLogOpen = Boolean(expandedLogIds[a.id])
+                const summaryTitle =
+                  meta.linkedPos.length > 0
+                    ? `${meta.linkedPos.length} ${lang === 'ar' ? 'صنف' : 'item(s)'} · ${meta.linkedPos[0]?.supplier || ''}${canSeePrices && meta.totalCost > 0 ? ` · EGP ${meta.totalCost.toLocaleString()}` : ''}`
+                    : a.action
+                return (
+                  <div
+                    key={a.id}
+                    style={{
+                      border: '1px solid var(--border)',
+                      borderRadius: 10,
+                      padding: '10px 12px',
+                      background: '#fafafa',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
+                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>📅 {a.time}</span>
+                        <span className="pill pill-gray">{meta.branchDisplay}</span>
+                        <strong>{a.actor}</strong>
+                      </div>
+                      {hasItems && (
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ minHeight: 26, fontSize: 11.5, padding: '2px 8px' }}
+                          onClick={() => setExpandedLogIds((prev) => ({ ...prev, [a.id]: !prev[a.id] }))}
+                        >
+                          {isLogOpen
+                            ? (lang === 'ar' ? 'إخفاء التفاصيل ▴' : 'Hide items ▴')
+                            : (lang === 'ar' ? 'عرض الأصناف ▾' : 'View items ▾')}
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 13, marginTop: 6, fontWeight: 600, wordBreak: 'break-word' }}>
+                      {meta.linkedPos.length > 0 ? `${meta.linkedPos[0]?.status || 'Order'}: ${summaryTitle}` : a.action}
+                    </div>
+                    {isLogOpen && hasItems && (
+                      <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed var(--border)', fontSize: 12.5 }}>
+                        {meta.linkedPos.length > 0
+                          ? meta.linkedPos.map((lp) => (
+                              <div key={lp.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', gap: 8 }}>
+                                <span>{lp.emoji} {lang === 'ar' ? translateProductNameAr(lp.itemNameAr || lp.itemName) : lp.itemName} × <strong>{lp.orderedQty} {lp.unit}</strong></span>
+                                {canSeePrices && <strong>EGP {Number(lp.invoiceAmount || 0).toLocaleString()}</strong>}
+                              </div>
+                            ))
+                          : (meta.linkedPr?.lines || []).map((ln) => (
+                              <div key={ln.lineId} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', gap: 8 }}>
+                                <span>{ln.emoji} {lang === 'ar' ? translateProductNameAr(ln.itemNameAr || ln.itemName) : ln.itemName} × <strong>{ln.qty} {ln.unit}</strong></span>
+                                {canSeePrices && <strong>EGP {(Number(ln.lastPaid || 0) * Number(ln.qty || 0)).toLocaleString()}</strong>}
+                              </div>
+                            ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>

@@ -64,6 +64,8 @@ export const ROLES = [
     pin: '2648',
     pinAccess: {
       '2648': { branches: ['boho', 'saigon'], labelEn: 'Boho Café & Saigon', labelAr: 'بوهو كافيه وسايغون' },
+      '4719': { branches: ['boho'], actorName: 'Head Chef (Boho Café)', labelEn: 'Boho Café (Chef)', labelAr: 'شيف بوهو كافيه' },
+      '6384': { branches: ['saigon'], actorName: 'Head Chef (Saigon)', labelEn: 'Saigon (Chef)', labelAr: 'شيف سايغون' },
       '9173': { branches: ['cairo'], labelEn: 'Le Garage Cairo', labelAr: 'لو غاراج القاهرة' },
       '3582': { branches: ['gouna'], labelEn: 'Le Garage El Gouna', labelAr: 'لو غاراج الجونة' },
     },

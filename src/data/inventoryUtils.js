@@ -444,6 +444,12 @@ export function getBranchItemPhoto(item, branchId) {
   if (item?.id === 'CUST-14221' || /\bhand\s*mixer\b/i.test(String(item?.name || ''))) {
     return `${import.meta.env.BASE_URL}items/gouna/hand_mixer.jpg`
   }
+  if (item?.id === 'CUST-GOUNA-SF24' || (branchId === 'gouna' && /\bsmall\s*forks?\b/i.test(String(item?.name || '')))) {
+    return `${import.meta.env.BASE_URL}items/gouna/small_forks.jpg`
+  }
+  if (item?.id === 'CUST-GOUNA-SK24' || (branchId === 'gouna' && /\bsmall\s*knif[e]s?\b/i.test(String(item?.name || '')))) {
+    return `${import.meta.env.BASE_URL}items/gouna/small_knife.jpg`
+  }
   const cairoPhoto = getBranchCairoPhoto(item?.id, branchId)
   if (cairoPhoto) return cairoPhoto
   if (branchId === 'boho') {

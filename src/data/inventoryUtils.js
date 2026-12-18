@@ -1134,7 +1134,9 @@ export function classifyOperatingOrAsset(item) {
     return { cat: 'Operating Supplies & Smallwares', sub: explicit }
   }
 
-  const n = `${item?.name || ''} ${item?.spec || ''} ${item?.subType || ''}`.toLowerCase()
+  const cleanSpec = String(item?.spec || '').replace(/tableware\s*(&|and)\s*glassware/gi, '')
+  const cleanSub = String(item?.subType || '').replace(/tableware\s*(&|and)\s*glassware/gi, '')
+  const n = `${item?.name || ''} ${cleanSpec} ${cleanSub}`.toLowerCase()
 
   // 1. Assets
   if (/(pos\b|printer|tablet|ipad|router|camera|cctv|network|lock\s*16|rolls?\s*cashier|visa\s*machine|charger\s*cable|power\s*plug|adapter)/.test(n)) {
@@ -1163,14 +1165,14 @@ export function classifyOperatingOrAsset(item) {
   if (/(glass\s*measure|glass\s*jar\s*for\s*dry|milk\s*pitcher|milk\s*carafe|milk\s*jar|shaker|jigger|measure|muddler|bar\s*spoon|bar\s*strainer|bar\s*knife|bar\s*storage|barware|ice\s*pockets|ice\s*scoop|ice\s*cream\s*scoop|ice\s*bucket|ice\s*tong|champagne\s*(bucket|cooler)|wine\s*stand|garnish\s*box|tea\s*box|honey\s*spoon|citrus\s*squeezer|hawthorne|boston\s*shaker|tamper|knock\s*box|tea\s*pot)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Bar & Coffee Smallwares' }
   }
-  if (/(glass\b|glasses|glassware|goblet|tumbler|hi-?ball|high\s*ball|old\s*fashion|cocktail|martini|wine\s*glass|champagne|beer\s*glass|hurricane|daiquiri|tulip|shot|latte\s*glass)/.test(n)) {
+  if (/(burger\s*plate|wings\s*holder|wings\s*plate|nachos\s*plate|tray|pitcher|carafe|jug|cloche|skillet|basket|sauce\s*boat|sugar\s*jar|cutlery\s*jar|cutlery\s*box|serviceware|serving\s*tool)/.test(n) && !/(frying\s*basket|stainless\s*basket)/.test(n)) {
+    return { cat: 'Operating Supplies & Smallwares', sub: 'Serviceware' }
+  }
+  if (/(glass\b|glasses|goblet|tumbler|hi-?ball|high\s*ball|old\s*fashion|cocktail|martini|wine\s*glass|champagne|beer\s*glass|hurricane|daiquiri|tulip|shot|latte\s*glass)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Glassware' }
   }
   if (/(plate|bowl|saucer|dinnerware|porcelain|ceramic|espresso\s*cup|cappuccino|americano|long\s*cup|mug\b|underliner|coffee\s*&\s*tea|wings\s*holder|soup\s*holder|ice\s*cream\s*cup)/.test(n) && !/(foam|paper|plastic|take\s*away|silver\s*plate|420|1135)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Dinnerware' }
-  }
-  if (/(tray|pitcher|carafe|jug|cloche|skillet|basket|sauce\s*boat|sugar\s*jar|cutlery\s*jar|cutlery\s*box|serviceware|serving\s*tool)/.test(n) && !/(frying\s*basket|stainless\s*basket)/.test(n)) {
-    return { cat: 'Operating Supplies & Smallwares', sub: 'Serviceware' }
   }
   if (/(sponge|sponsh|soap|dettol|sanitizer|disinfectant|bactrojell|descaler|dishwasher|d-fence|polish|wipe|wiper|broom|mop|moub|squeegee|squazer|sweeper|duster|glove|tissue|hand\s*paper|air\s*fresh|pest|cleaning|hygiene|gel\b|alcohol\s*70|steel\s*brush)/.test(n) || item?.category === 'Cleaning') {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Cleaning & Hygiene Supplies' }

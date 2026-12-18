@@ -271,7 +271,7 @@ export default function NewRequestView({
           subCategory: c.subType || mappedCat,
           unit: c.unit || 'pcs',
           emoji: c.emoji || '📦',
-          photo: null,
+          photo: c.photo || getBranchItemPhoto({ id: c.id, name: ov?.name || c.name }, activeBranch),
           stock: Number(state.inventoryRecords?.[activeBranch]?.[c.id]?.initialQty ?? c.initialQty ?? 0),
           lastPaid: 0,
           ceiling: 0,

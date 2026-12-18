@@ -441,6 +441,9 @@ export function getBranchItemPhoto(item, branchId) {
   if (item?.photo && (!item?.branchId || item.branchId === branchId || item.branchId === 'all')) {
     return item.photo
   }
+  if (item?.id === 'CUST-14221' || /\bhand\s*mixer\b/i.test(String(item?.name || ''))) {
+    return `${import.meta.env.BASE_URL}items/gouna/hand_mixer.jpg`
+  }
   const cairoPhoto = getBranchCairoPhoto(item?.id, branchId)
   if (cairoPhoto) return cairoPhoto
   if (branchId === 'boho') {

@@ -388,7 +388,7 @@ export default function InventoryView({
           </p>
         </div>
         <div className="inv-action-row">
-          {role.id === 'manager' && !needsBranchPick && (
+          {(role.id === 'manager' || role.id === 'receiving') && !needsBranchPick && (
             <button
               type="button"
               className="btn btn-primary"

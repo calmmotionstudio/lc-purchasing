@@ -2345,12 +2345,16 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                 })}
               {dailyOrderGroups.map((grp) => {
                 const isExpanded = Boolean(expandedDailyOrderKeys[grp.key])
-                const anyProblem = grp.items.some((p) => {
+                const isItemProblem = (p) => {
                   const diff = Number(((p.receivedQty || 0) - (p.orderedQty || 0)).toFixed(3))
                   const linkedIssue = (state.discrepancies || []).find((d) => d.refDoc === p.id)
                   return Boolean(linkedIssue) || (p.receivedQty > 0 && diff < 0)
-                })
+                }
+                const anyProblem = grp.items.some(isItemProblem)
+                const allProblem = grp.items.length > 0 && grp.items.every(isItemProblem)
                 const allReceived = grp.items.every((p) => p.status === 'Received' && (p.receivedQty || 0) >= (p.orderedQty || 0))
+                const anyReceived = grp.items.some((p) => (p.receivedQty || 0) > 0 || p.status === 'Received')
+                const isMixed = !allReceived && !allProblem && (anyProblem || anyReceived)
                 return (
                   <div
                     key={grp.key}
@@ -2369,13 +2373,15 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <strong>{grp.prId}</strong>
                           <span className="pill pill-gray">{branchName(grp.branchId, lang)}</span>
-                          <span className={`pill ${allReceived ? 'pill-green' : anyProblem ? 'pill-red' : 'pill-blue'}`}>
-                            {allReceived
-                              ? (lang === 'ar' ? 'تم الاستلام' : 'Received')
-                              : anyProblem
-                              ? (lang === 'ar' ? 'نقص / مشكلة' : 'Issue / Shortage')
-                              : translateStatus(grp.items[0]?.status || 'Sent', lang)}
-                          </span>
+                          {!isMixed && (
+                            <span className={`pill ${allReceived ? 'pill-green' : allProblem ? 'pill-red' : 'pill-blue'}`}>
+                              {allReceived
+                                ? (lang === 'ar' ? 'تم الاستلام' : 'Received')
+                                : allProblem
+                                ? (lang === 'ar' ? 'نقص / مشكلة' : 'Issue / Shortage')
+                                : translateStatus(grp.items[0]?.status || 'Sent', lang)}
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
                           📅 {grp.date} · 🏪 {grp.supplier}

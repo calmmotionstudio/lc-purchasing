@@ -447,7 +447,7 @@ export function MyRequestsView({
                           <div>
                             <div style={{ fontWeight: 700 }}>{lang === 'ar' ? l.itemNameAr : l.itemName}</div>
                             <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                              {l.qty} {l.unit} · Last supply · EGP {l.lastPaid}/{l.unit}
+                              {l.qty} {l.unit}{canSeePrices ? ` · Last supply · EGP ${l.lastPaid}/${l.baseUnit || l.unit}` : ''}
                             </div>
                           </div>
                         </div>
@@ -460,9 +460,11 @@ export function MyRequestsView({
                             />
                             Approve need
                           </label>
-                          <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>
-                            Est. EGP {(l.qty * l.lastPaid).toLocaleString()}
-                          </div>
+                          {canSeePrices && (
+                            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>
+                              Est. EGP {(l.qty * (/case\s*\(24/i.test(l.unit) ? 24 : /box\s*\(12/i.test(l.unit) ? 12 : 1) * l.lastPaid).toLocaleString()}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -479,22 +481,26 @@ export function MyRequestsView({
                         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>Assigned to: {l.owner} · {l.due}</div>
                       </div>
                     </div>
-                    <div style={{ textAlign: 'end' }}>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Estimate</div>
-                      <strong>EGP {(l.qty * l.lastPaid).toLocaleString()}</strong>
-                    </div>
+                    {canSeePrices && (
+                      <div style={{ textAlign: 'end' }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Estimate</div>
+                        <strong>EGP {(l.qty * (/case\s*\(24/i.test(l.unit) ? 24 : /box\s*\(12/i.test(l.unit) ? 12 : 1) * l.lastPaid).toLocaleString()}</strong>
+                      </div>
+                    )}
                   </div>
                 ))}
 
                 {foodLines.length > 0 && (
                   <>
-                    <div className="card" style={{ background: 'var(--bg-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                      <div>
-                        <strong>Food estimate</strong>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Estimates are not supplier quotes.</div>
+                    {canSeePrices && (
+                      <div className="card" style={{ background: 'var(--bg-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <div>
+                          <strong>Food estimate</strong>
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Estimates are not supplier quotes.</div>
+                        </div>
+                        <strong style={{ fontSize: 18 }}>EGP {foodEstimate.toLocaleString()}</strong>
                       </div>
-                      <strong style={{ fontSize: 18 }}>EGP {foodEstimate.toLocaleString()}</strong>
-                    </div>
+                    )}
                     <div className="notice notice-gray" style={{ marginBottom: 12 }}>
                       <span>Food can continue while uniforms & equipment are checked.</span>
                     </div>
@@ -755,10 +761,18 @@ export function MyRequestsView({
                             </div>
                           </div>
                         </td>
-                        <td><span className="pill pill-gray">{stockVal} {l.unit}</span></td>
-                        <td><strong>{l.qty} {l.unit}</strong></td>
-                        {canSeePrices && <td>EGP {l.lastPaid}/{l.unit}</td>}
-                        {canSeePrices && <td><strong>EGP {(l.qty * l.lastPaid).toLocaleString()}</strong></td>}
+                        <td><span className="pill pill-gray">{stockVal} {l.baseUnit || (/case|box/i.test(l.unit) ? 'pcs' : l.unit)}</span></td>
+                        <td>
+                          <strong>{l.qty} {l.unit}</strong>
+                          {/case\s*\(24/i.test(l.unit) && (
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>= {Number((l.qty * 24).toFixed(2))} pcs</div>
+                          )}
+                          {/box\s*\(12/i.test(l.unit) && (
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>= {Number((l.qty * 12).toFixed(2))} pcs</div>
+                          )}
+                        </td>
+                        {canSeePrices && <td>EGP {l.lastPaid}/{l.baseUnit || (/case|box/i.test(l.unit) ? 'pcs' : l.unit)}</td>}
+                        {canSeePrices && <td><strong>EGP {(l.qty * (/case\s*\(24/i.test(l.unit) ? 24 : /box\s*\(12/i.test(l.unit) ? 12 : 1) * l.lastPaid).toLocaleString()}</strong></td>}
                         <td>
                           <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}>
                             {l.rejected

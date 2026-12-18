@@ -979,6 +979,7 @@ export default function App() {
         spec: l.spec || '',
         qty: l.qty,
         inStock: l.inStock ?? 0,
+        baseUnit: l.baseUnit || 'pcs',
         unit: l.unit,
         priority: l.priority || priority || 'Normal',
         note: l.note || '',

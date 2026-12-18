@@ -477,6 +477,7 @@ export default function NewRequestView({
         emoji: r.emoji || matched?.emoji || '📦',
         photo: r.photo || matched?.photo || null,
         spec: r.spec || matched?.spec || '',
+        baseUnit: r.baseUnit || matched?.unit || 'pcs',
         unit: r.unit || matched?.unit || 'pcs',
         qty: Number(r.qty),
         inStock: matched?.stock ?? (r.inStock !== null && r.inStock !== undefined ? Number(r.inStock) : 0),
@@ -489,7 +490,8 @@ export default function NewRequestView({
       }
     })
 
-  const grandTotal = validOrderLines.reduce((sum, l) => sum + l.lastPaid * l.qty, 0)
+  const unitPackMult = (u) => (/case\s*\(24/i.test(u) ? 24 : /box\s*\(12/i.test(u) ? 12 : 1)
+  const grandTotal = validOrderLines.reduce((sum, l) => sum + l.lastPaid * l.qty * unitPackMult(l.unit), 0)
 
   const buildVegWhatsappText = (prId, supplierName, neededByDate, lines) => {
     const branchDisplay = `${branchObj.nameAr || branchObj.name} (${branchObj.name})`
@@ -1283,42 +1285,62 @@ export default function NewRequestView({
 
                         <div style={{ marginTop: 'auto', paddingTop: 4 }}>
                           {isAdded ? (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                style={{ minHeight: 36, padding: '0 10px', fontWeight: 800 }}
-                                onClick={() => adjustFromCard(item, inOrderQty > 0 ? -1 : 0)}
-                              >
-                                −
-                              </button>
-                              <input
-                                type="number"
-                                min="0"
-                                step="any"
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{ minHeight: 36, padding: '0 10px', fontWeight: 800 }}
+                                  onClick={() => adjustFromCard(item, inOrderQty > 0 ? -1 : 0)}
+                                >
+                                  −
+                                </button>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  className="input"
+                                  placeholder="0"
+                                  aria-label={item.name}
+                                  style={{
+                                    flex: 1,
+                                    minWidth: 54,
+                                    textAlign: 'center',
+                                    fontWeight: 800,
+                                    fontSize: 13.5,
+                                    color: 'var(--primary)',
+                                    padding: '6px 4px',
+                                  }}
+                                  value={inOrderRow?.qty ?? ''}
+                                  onChange={(e) => setCardQty(item, e.target.value)}
+                                />
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  style={{ minHeight: 36, padding: '0 10px', fontWeight: 800 }}
+                                  onClick={() => adjustFromCard(item, 1)}
+                                >
+                                  +
+                                </button>
+                              </div>
+                              <select
                                 className="input"
-                                placeholder="0"
-                                aria-label={item.name}
-                                style={{
-                                  flex: 1,
-                                  minWidth: 54,
-                                  textAlign: 'center',
-                                  fontWeight: 800,
-                                  fontSize: 13.5,
-                                  color: 'var(--primary)',
-                                  padding: '6px 4px',
-                                }}
-                                value={inOrderRow?.qty ?? ''}
-                                onChange={(e) => setCardQty(item, e.target.value)}
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-primary"
-                                style={{ minHeight: 36, padding: '0 10px', fontWeight: 800 }}
-                                onClick={() => adjustFromCard(item, 1)}
+                                style={{ width: '100%', minHeight: 30, fontSize: 12, padding: '2px 6px', fontWeight: 600 }}
+                                value={inOrderRow?.unit || item.unit || 'pcs'}
+                                onChange={(e) =>
+                                  setRows((prev) =>
+                                    prev.map((r) => (r.itemId === item.id ? { ...r, unit: e.target.value } : r))
+                                  )
+                                }
                               >
-                                +
-                              </button>
+                                {Array.from(
+                                  new Set([inOrderRow?.unit || item.unit || 'pcs', 'pcs', 'box (12 pcs)', 'case (24 pcs)', 'pack', 'kg', 'L'])
+                                ).map((u) => (
+                                  <option key={u} value={u}>
+                                    {u === 'box' ? 'box (12 pcs)' : u}
+                                  </option>
+                                ))}
+                              </select>
                             </div>
                           ) : (
                             <button

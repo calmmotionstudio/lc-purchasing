@@ -1768,7 +1768,9 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
   const dailyCategories = ['Food', 'Drinks', 'Bar & Beverages']
   const pendingOwnerLines = scopedPrLines.filter((l) => l.escalatedToOwner && !l.needApproved && !l.rejected)
   const rejectedLines = scopedPrLines.filter((l) => l.rejected)
-  const nonDailyManagerLines = scopedPrLines.filter((l) => !dailyCategories.includes(l.category))
+  const nonDailyManagerLines = scopedPrLines.filter(
+    (l) => !dailyCategories.includes(l.category) && l.stage !== 'PO Sent (WhatsApp)'
+  )
   const nonDailyPos = pos.filter((p) => !dailyCategories.includes(p.category))
   const dailyPos = pos.filter((p) => dailyCategories.includes(p.category))
   const dailyPrLines = scopedPrLines.filter((l) => dailyCategories.includes(l.category))

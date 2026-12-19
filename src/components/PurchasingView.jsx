@@ -271,7 +271,7 @@ export default function PurchasingView({
 
       <div className="grid-2" style={{ marginBottom: 20, alignItems: 'start' }}>
         {/* Left: Approved Items Checklist (uncheck any item to exclude) */}
-        <div className="table-wrap">
+        <div className="table-wrap mobile-stack-table">
           <table>
             <thead>
               <tr>
@@ -450,7 +450,7 @@ export default function PurchasingView({
           <span>{lang === 'ar' ? 'أوامر شراء الموردين وسجل واتساب' : 'Supplier Purchase Orders (POs) & WhatsApp Evidence'}</span>
           <span className="pill pill-gray">{state.pos.length} {lang === 'ar' ? 'أمر شراء' : 'POs'}</span>
         </div>
-        <div className="table-wrap" style={{ border: 'none' }}>
+        <div className="table-wrap mobile-stack-table" style={{ border: 'none' }}>
           <table>
             <thead>
               <tr>

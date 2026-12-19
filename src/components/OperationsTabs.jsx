@@ -686,7 +686,7 @@ export function MyRequestsView({
                 </div>
               </div>
 
-              <div className="table-wrap">
+              <div className="table-wrap desktop-only-table">
                 <table>
                   <thead>
                     <tr>
@@ -922,6 +922,142 @@ export function MyRequestsView({
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Mobile-friendly zero-scroll cards for Requests (Mohamed Noman & Reviewers) */}
+              <div className="mobile-only-cards">
+                {pr.lines.map((l) => {
+                  const fallbackPoster = state.posterSnapshot?.branches?.[pr.branchId]?.items?.find(
+                    (p) => `POS-${pr.branchId}-${p.poster_id}` === l.itemId || p.name.toLowerCase() === l.itemName?.toLowerCase()
+                  )
+                  const curatedFallback = CURATED_CATALOG.find(
+                    (c) => c.id === l.itemId || c.name.toLowerCase() === l.itemName?.toLowerCase()
+                  )
+                  const linePhoto = l.photo || curatedFallback?.branchPhotos?.[pr.branchId] || curatedFallback?.photo || null
+                  const stockVal = l.inStock !== undefined && l.inStock !== null ? l.inStock : (fallbackPoster?.poster_stock ?? '—')
+                  const packMult = /case\s*\(24/i.test(l.unit) ? 24 : /box\s*\(12/i.test(l.unit) ? 12 : 1
+                  const baseU = l.baseUnit || (/case|box/i.test(l.unit) ? 'pcs' : l.unit)
+                  return (
+                    <div
+                      key={`mob-${l.lineId}`}
+                      style={{
+                        border: '1px solid var(--border)',
+                        borderRadius: 12,
+                        padding: 12,
+                        background: '#ffffff',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => setZoomedReqLine({ ...l, photo: linePhoto, stockVal, branchId: pr.branchId })}
+                            style={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: 10,
+                              border: '1.5px solid var(--border)',
+                              background: '#f4f7f3',
+                              padding: 0,
+                              overflow: 'hidden',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {linePhoto ? (
+                              <img src={linePhoto} alt={l.itemName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                              <span style={{ fontSize: 22 }}>{l.emoji || '📦'}</span>
+                            )}
+                          </button>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: 14, wordBreak: 'break-word' }}>
+                              {lang === 'ar' ? translateProductNameAr(l.itemNameAr || l.itemName) : l.itemName}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {l.category || 'Item'}
+                              {l.isReorder && ` · 🔁 Re-order (${l.previousPoId || ''})`}
+                              {l.priority === 'Urgent' && ' · 🔴 Urgent'}
+                            </div>
+                          </div>
+                        </div>
+                        <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`} style={{ flexShrink: 0, fontSize: 11 }}>
+                          {l.rejected
+                            ? (lang === 'ar' ? 'مرفوض' : 'Rejected')
+                            : l.needApproved
+                            ? (lang === 'ar' ? 'موافق' : l.stage)
+                            : (lang === 'ar' ? 'مراجعة' : l.stage)}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: canSeePrices ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: 6, background: '#f7faf7', padding: '8px 10px', borderRadius: 8, fontSize: 12 }}>
+                        <div>
+                          <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>{lang === 'ar' ? 'المخزون' : 'In Stock'}</div>
+                          <strong>{stockVal} {baseU}</strong>
+                        </div>
+                        <div>
+                          <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>{lang === 'ar' ? 'المطلوب' : 'Order Qty'}</div>
+                          <strong>{l.qty} {l.unit}</strong>
+                        </div>
+                        {canSeePrices && (
+                          <div>
+                            <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>{lang === 'ar' ? 'التقدير' : 'Estimate'}</div>
+                            <strong>EGP {(l.qty * packMult * l.lastPaid).toLocaleString()}</strong>
+                          </div>
+                        )}
+                      </div>
+
+                      {!(role.id === 'cost_control' && ['Food', 'Drinks'].includes(l.category)) && !l.needApproved && !l.rejected && !l.escalatedToOwner && role.canApproveNeed && (
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ flex: 1, justifyContent: 'center', minHeight: 38, fontSize: 13 }}
+                            onClick={() => onApproveNeed(pr.id, l.lineId)}
+                          >
+                            <CheckCircle2 size={15} /> {lang === 'ar' ? 'موافقة' : 'Approve need'}
+                          </button>
+                          {onRejectNeed && (
+                            <button
+                              type="button"
+                              className="btn btn-danger-outline"
+                              style={{ flex: 1, justifyContent: 'center', minHeight: 38, fontSize: 13 }}
+                              onClick={() => {
+                                setRejectPreset('Not needed / sufficient stock')
+                                setRejectCustom('')
+                                setRejectTarget({ prId: pr.id, lineId: l.lineId, itemName: l.itemName })
+                              }}
+                            >
+                              ✕ {lang === 'ar' ? 'رفض' : 'Reject'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {l.needApproved && !l.rejected && role.canApproveNeed && onRejectNeed && (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            className="btn btn-danger-outline"
+                            style={{ minHeight: 32, fontSize: 12, padding: '4px 12px' }}
+                            onClick={() => {
+                              setRejectPreset('Not needed / sufficient stock')
+                              setRejectCustom('')
+                              setRejectTarget({ prId: pr.id, lineId: l.lineId, itemName: l.itemName })
+                            }}
+                          >
+                            ✕ {lang === 'ar' ? 'رفض' : 'Reject'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
               {isBuyerRole && pr.lines.some((l) => l.needApproved) && (
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
@@ -1927,7 +2063,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
           </div>
         </div>
         {openPendingOwner && (
-          <div className="table-wrap" style={{ border: 'none' }}>
+          <div className="table-wrap mobile-stack-table" style={{ border: 'none' }}>
             <table>
               <thead>
                 <tr>
@@ -1948,24 +2084,24 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                 ) : (
                   pendingOwnerLines.map((pl) => (
                     <tr key={`pend-own-${pl.prId}-${pl.lineId}`}>
-                      <td>
+                      <td data-label={lang === 'ar' ? 'رقم الطلب' : 'Request #'}>
                         <div style={{ fontWeight: 700 }}>{pl.prId}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{pl.createdAt || pl.neededBy || '—'}</div>
                       </td>
-                      <td>
+                      <td data-label={lang === 'ar' ? 'المطعم' : 'Restaurant'}>
                         <div><strong>{branchName(pl.branchId, lang)}</strong></div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{pl.requestedBy}</div>
                       </td>
-                      <td>
+                      <td data-label={lang === 'ar' ? 'الصنف' : 'Item'}>
                         <strong>{pl.emoji || '📦'} {lang === 'ar' ? translateProductNameAr(pl.itemNameAr || pl.itemName) : pl.itemName}</strong>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                           {pl.qty} {pl.unit} · {pl.category || 'Item'}
                         </div>
                       </td>
                       {canSeePrices && (
-                        <td><strong>EGP {(Number(pl.lastPaid || 0) * Number(pl.qty || 0)).toLocaleString()}</strong></td>
+                        <td data-label={lang === 'ar' ? 'التقدير' : 'Estimate'}><strong>EGP {(Number(pl.lastPaid || 0) * Number(pl.qty || 0)).toLocaleString()}</strong></td>
                       )}
-                      <td>
+                      <td data-label={lang === 'ar' ? 'الحالة' : 'Status'}>
                         {isOwnerOrAdmin && onApproveOwnerLine ? (
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             <button
@@ -2017,7 +2153,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
           </div>
         </div>
         {openNonDaily && (
-          <div className="table-wrap" style={{ border: 'none' }}>
+          <div className="table-wrap mobile-stack-table" style={{ border: 'none' }}>
             <table>
               <thead>
                 <tr>
@@ -2105,7 +2241,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
           </div>
         </div>
         {openTransfers && (
-          <div className="table-wrap" style={{ border: 'none' }}>
+          <div className="table-wrap mobile-stack-table" style={{ border: 'none' }}>
             <table>
               <thead>
                 <tr>
@@ -2181,7 +2317,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
           </div>
         </div>
         {openRejected && (
-          <div className="table-wrap" style={{ border: 'none' }}>
+          <div className="table-wrap mobile-stack-table" style={{ border: 'none' }}>
             <table>
               <thead>
                 <tr>
@@ -2312,7 +2448,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                         </div>
                       </div>
                       {isExpanded && (
-                        <div className="table-wrap" style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
+                        <div className="table-wrap mobile-stack-table" style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
                           <table>
                             <thead>
                               <tr>

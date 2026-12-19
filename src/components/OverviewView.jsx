@@ -128,6 +128,7 @@ export default function OverviewView({
   })
   const [openCategories, setOpenCategories] = useState({})
   const [expandedOrderKeys, setExpandedOrderKeys] = useState({})
+  const [selectedIssue, setSelectedIssue] = useState(null)
 
   const toggleCategory = (catKey) => {
     setOpenCategories((prev) => ({ ...prev, [catKey]: !prev[catKey] }))
@@ -408,6 +409,270 @@ export default function OverviewView({
       kind: 'issues',
     },
   ]
+
+  // Dedicated full-chain detail screen when clicking "Open" on an issue
+  if (selectedIssue) {
+    const iss = (state.discrepancies || []).find((d) => d.id === selectedIssue.id) || selectedIssue
+    const linkedPO = (state.pos || []).find((p) => p.id === iss.refDoc) || null
+    const linkedPR = linkedPO?.prId ? (state.prs || []).find((r) => r.id === linkedPO.prId) : null
+
+    const requestedBy =
+      linkedPR?.requestedBy ||
+      linkedPR?.requester ||
+      linkedPO?.requestedBy ||
+      (lang === 'ar' ? 'فريق المطعم' : 'Restaurant Staff')
+    const requestedAt = linkedPR?.createdAt || linkedPO?.expectedDate || '—'
+    const approvedBy = linkedPO?.approvedBy || 'Cost Control Office'
+    const sentAt = linkedPO?.sentAt || '—'
+    const supplierName = iss.supplier || linkedPO?.supplier || '—'
+
+    // Check if there is any newer PR or PO (reorder) for this exact item & branch after original PR/PO
+    const normItem = String(iss.itemName || '').trim().toLowerCase()
+    const origTime = String(linkedPR?.createdAt || linkedPO?.sentAt || '')
+    const reorderedPOs = (state.pos || []).filter(
+      (p) =>
+        p.id !== linkedPO?.id &&
+        p.branchId === iss.branchId &&
+        String(p.itemName || '').trim().toLowerCase() === normItem &&
+        String(p.sentAt || p.createdAt || '') > origTime
+    )
+    const reorderedPRs = (state.prs || []).filter(
+      (r) =>
+        r.id !== linkedPR?.id &&
+        r.branchId === iss.branchId &&
+        String(r.createdAt || '') > origTime &&
+        (r.lines || []).some((l) => String(l.itemName || '').trim().toLowerCase() === normItem)
+    )
+
+    const hasCostControlReply =
+      iss.status === 'Resent to Supplier (WhatsApp)' ||
+      iss.status === 'Closed' ||
+      Boolean(iss.resolvedAt || iss.resolutionNote)
+
+    const hasReorder = reorderedPOs.length > 0 || reorderedPRs.length > 0
+
+    // Chronological audit log events referencing this ISS / PO / PR
+    const relatedIds = [iss.id, linkedPO?.id, linkedPR?.id].filter(Boolean)
+    const chainLogs = (state.auditLog || [])
+      .filter((entry) => {
+        const txt = String(entry.action || '')
+        return relatedIds.some((id) => txt.includes(id))
+      })
+      .slice()
+      .reverse()
+
+    return (
+      <div>
+        <div style={{ marginBottom: 14 }}>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ minHeight: 36, fontSize: 13 }}
+            onClick={() => setSelectedIssue(null)}
+          >
+            ← {lang === 'ar' ? 'الرجوع للملخص' : 'Back to Overview'}
+          </button>
+        </div>
+
+        {/* Header Summary Card */}
+        <div className="card" style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 24 }}>{linkedPO?.emoji || '⚠️'}</span>
+                <h2 style={{ fontSize: 19, fontWeight: 800, margin: 0 }}>{iss.itemName}</h2>
+                <span className="pill pill-gray">{getBranchLabel(iss.branchId, lang)}</span>
+                <span className={`pill ${iss.status === 'Closed' ? 'pill-green' : iss.status === 'Open' ? 'pill-red' : 'pill-amber'}`}>
+                  {iss.status}
+                </span>
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 6 }}>
+                {iss.id} · {iss.refDoc}
+                {linkedPR ? ` · ${linkedPR.id}` : ''}
+                {iss.deliveryNoteNo ? ` · DN: ${iss.deliveryNoteNo}` : ''}
+              </div>
+            </div>
+            {canSeePrices && (
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  {lang === 'ar' ? 'قيمة العجز / التأثير' : 'Unmatched / Order Value'}
+                </div>
+                <strong style={{ fontSize: 18, color: '#b91c1c' }}>
+                  EGP {Number(iss.unmatchedEgp || linkedPO?.invoiceAmount || 0).toLocaleString()}
+                </strong>
+              </div>
+            )}
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: 10,
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: '1px solid var(--border)',
+              fontSize: 13,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{lang === 'ar' ? 'المطلوب' : 'Ordered'}</div>
+              <strong>{iss.expectedQty} {iss.unit}</strong>
+            </div>
+            <div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{lang === 'ar' ? 'المستلم فعلياً' : 'Actually Received'}</div>
+              <strong style={{ color: '#b91c1c' }}>{iss.actualQty} {iss.unit}</strong>
+            </div>
+            <div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{lang === 'ar' ? 'المورد' : 'Supplier'}</div>
+              <strong>{supplierName}</strong>
+            </div>
+            <div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{lang === 'ar' ? 'السبب / الحالة' : 'Condition / Note'}</div>
+              <strong>{iss.condition || iss.type}</strong>
+            </div>
+          </div>
+
+          {iss.invoicePhotoDataUrl && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>
+                {lang === 'ar' ? 'صورة الفاتورة المرفقة:' : 'Attached Invoice Photo:'}
+              </div>
+              <img
+                src={iss.invoicePhotoDataUrl}
+                alt="Invoice"
+                style={{ maxWidth: 260, borderRadius: 10, border: '1px solid var(--border)' }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Full Chain Breakdown */}
+        <div className="card" style={{ marginBottom: 14 }}>
+          <div className="card-title">
+            <span>{lang === 'ar' ? 'تسلسل الطلب والمتابعة بالكامل' : 'Full Order & Escalation Chain'}</span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* Step 1: Requested */}
+            <div style={{ padding: '10px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid var(--border)' }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                <span>1. {lang === 'ar' ? 'من طلب الصنف ومتى' : 'Who Ordered & When'}</span>
+                <span className="pill pill-green">{linkedPR?.id || 'PR'}</span>
+              </div>
+              <div style={{ fontSize: 13, marginTop: 4 }}>
+                <strong>{requestedBy}</strong> · {requestedAt}
+                {linkedPR?.neededBy ? ` (${lang === 'ar' ? 'مطلوب ليوم' : 'Needed by'}: ${linkedPR.neededBy})` : ''}
+              </div>
+            </div>
+
+            {/* Step 2: Approved & Sent to Supplier */}
+            <div style={{ padding: '10px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid var(--border)' }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                <span>2. {lang === 'ar' ? 'الاعتماد والإرسال للمورد' : 'Approved & Sent to Supplier'}</span>
+                <span className="pill pill-blue">{iss.refDoc}</span>
+              </div>
+              <div style={{ fontSize: 13, marginTop: 4 }}>
+                {lang === 'ar' ? 'تم الاعتماد بواسطة' : 'Approved by'}: <strong>{approvedBy}</strong> · {sentAt}
+                {' '}({lang === 'ar' ? 'عبر' : 'via'} {linkedPO?.sentVia || 'WhatsApp'} → <strong>{supplierName}</strong>)
+              </div>
+            </div>
+
+            {/* Step 3: Delivery Issue Reported */}
+            <div style={{ padding: '10px 12px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca' }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                <span>3. {lang === 'ar' ? 'تسجيل مشكلة الاستلام' : 'Delivery Issue Reported'}</span>
+                <span className="pill pill-red">{iss.condition || iss.type}</span>
+              </div>
+              <div style={{ fontSize: 13, marginTop: 4 }}>
+                {lang === 'ar' ? 'المُبلّغ' : 'Reported by'}: <strong>{iss.reportedBy || 'Branch Staff'}</strong>
+                {iss.deliveryNoteNo ? ` · DN: ${iss.deliveryNoteNo}` : ''}
+              </div>
+              {iss.chefNote && (
+                <div style={{ fontSize: 12.5, color: '#7f1d1d', marginTop: 4 }}>
+                  {lang === 'ar' ? 'ملاحظة:' : 'Note:'} "{iss.chefNote}"
+                </div>
+              )}
+            </div>
+
+            {/* Step 4: Cost Control Office Response & Reorder Status */}
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: hasCostControlReply ? '#f0fdf4' : '#fff9ee',
+                border: `1px solid ${hasCostControlReply ? '#bbf7d0' : '#f5d89a'}`,
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                <span>4. {lang === 'ar' ? 'رد Cost Control Office وحالة إعادة الطلب' : 'Cost Control Office Response & Reorder Status'}</span>
+                <span className={`pill ${hasCostControlReply ? 'pill-green' : 'pill-amber'}`}>
+                  {hasCostControlReply
+                    ? lang === 'ar'
+                      ? 'تم الرد / المتابعة'
+                      : 'Responded / Action Taken'
+                    : lang === 'ar'
+                    ? 'بانتظار رد Cost Control Office'
+                    : 'Waiting for Cost Control Office'}
+                </span>
+              </div>
+              <div style={{ fontSize: 13, marginTop: 6 }}>
+                <div>
+                  <strong>{lang === 'ar' ? 'الحالة الحالية:' : 'Current Action:'}</strong> {iss.nextAction}
+                </div>
+                <div style={{ marginTop: 6 }}>
+                  <strong>{lang === 'ar' ? 'حالة إعادة الطلب:' : 'Reorder Status:'}</strong>{' '}
+                  {hasReorder ? (
+                    <span style={{ color: '#15803d', fontWeight: 700 }}>
+                      {reorderedPOs.length > 0
+                        ? `Reordered (${reorderedPOs.map((p) => `${p.id} · ${p.orderedQty} ${p.unit} · ${p.status}`).join(', ')})`
+                        : `New Request Created (${reorderedPRs.map((r) => `${r.id} · ${r.createdAt}`).join(', ')})`}
+                    </span>
+                  ) : (
+                    <span style={{ color: '#a15206', fontWeight: 600 }}>
+                      {lang === 'ar'
+                        ? 'لم يتم إنشاء طلب جديد لهذا الصنف بعد'
+                        : 'No separate reorder placed for this item yet'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Chronological Event Log */}
+        {chainLogs.length > 0 && (
+          <div className="card">
+            <div className="card-title">
+              <span>{lang === 'ar' ? 'سجل الأحداث الزمني' : 'Timeline Log'}</span>
+              <span className="pill pill-gray">{chainLogs.length}</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
+              {chainLogs.map((ev) => (
+                <div
+                  key={ev.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '6px 0',
+                    borderBottom: '1px dashed var(--border)',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <strong>{ev.actor}</strong>: {ev.action}
+                  </div>
+                  <span style={{ color: 'var(--text-muted)' }}>{ev.time}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div>
@@ -717,7 +982,7 @@ export default function OverviewView({
                 <button
                   className="btn btn-outline"
                   style={{ minHeight: 32, padding: '4px 10px', fontSize: 12.5 }}
-                  onClick={() => onNavigate('history')}
+                  onClick={() => setSelectedIssue(iss)}
                 >
                   {lang === 'ar' ? 'عرض' : 'Open'}
                 </button>

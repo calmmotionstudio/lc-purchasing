@@ -450,6 +450,12 @@ export function getBranchItemPhoto(item, branchId) {
   if (item?.id === 'CUST-GOUNA-SK24' || (branchId === 'gouna' && /\bsmall\s*knif[e]s?\b/i.test(String(item?.name || '')))) {
     return `${import.meta.env.BASE_URL}items/gouna/small_knife.jpg`
   }
+  if (item?.id === 'GOUNA-UNI-01' || (branchId === 'gouna' && /\bblack\s*long[-\s]*sleeve\b/i.test(String(item?.name || '')))) {
+    return `${import.meta.env.BASE_URL}items/gouna/uniform_black_shirt.jpg`
+  }
+  if (item?.id === 'GOUNA-UNI-02' || (branchId === 'gouna' && /\bblue\s*overalls\b/i.test(String(item?.name || '')))) {
+    return `${import.meta.env.BASE_URL}items/gouna/uniform_blue_overalls.jpg`
+  }
   const cairoPhoto = getBranchCairoPhoto(item?.id, branchId)
   if (cairoPhoto) return cairoPhoto
   if (branchId === 'boho') {
@@ -1187,7 +1193,7 @@ export function classifyOperatingOrAsset(item) {
   }
 
   // 2. Operating Supplies & Smallwares
-  if (/(uniform|apron|chef\s*jacket|shirt|cap\b|hairnet|heirnet|workwear)/.test(n)) {
+  if (/(uniform|apron|chef\s*jacket|shirt|sweatshirt|overall|overalls|jumpsuit|cap\b|hairnet|heirnet|workwear)/.test(n)) {
     return { cat: 'Operating Supplies & Smallwares', sub: 'Uniforms & Workwear' }
   }
   if (/(table\s*linen|tablecloth|table\s*napkin|table\s*decor|placemat|coaster|ashtray|folder|bill\s*presenter|candle|blanket|flower\s*vase|salt\s*(&|and)\s*pepper|salt.*mill|pepper.*mill)/.test(n) || explicit === 'Linen & Textiles') {

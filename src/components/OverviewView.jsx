@@ -688,9 +688,8 @@ export default function OverviewView({
                         : 'No activity in this category for the selected date/period.'}
                     </div>
                   ) : sec.kind === 'orders' ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       {sec.groups.map((g) => {
-                        const isOrderExpanded = Boolean(expandedOrderKeys[g.key])
                         const allReceived = g.kind === 'PO' && g.receivedCount === g.items.length
                         const statusPill =
                           g.kind === 'PR'
@@ -712,13 +711,11 @@ export default function OverviewView({
                             }}
                           >
                             <div
-                              onClick={() => toggleOrder(g.key)}
                               style={{
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 gap: 8,
-                                cursor: 'pointer',
                                 flexWrap: 'wrap',
                               }}
                             >
@@ -738,50 +735,45 @@ export default function OverviewView({
                                   {g.supplier} · {g.date} · {g.items.length} {lang === 'ar' ? 'أصناف' : 'items'}
                                 </div>
                               </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                {canSeePrices && (
-                                  <strong style={{ fontSize: 13.5 }}>
-                                    EGP {Math.round(g.totalCost).toLocaleString()}
-                                  </strong>
-                                )}
-                                {isOrderExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                              </div>
+                              {canSeePrices && (
+                                <strong style={{ fontSize: 13.5 }}>
+                                  EGP {Math.round(g.totalCost).toLocaleString()}
+                                </strong>
+                              )}
                             </div>
 
-                            {isOrderExpanded && (
-                              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                {g.items.map((it) => (
-                                  <div
-                                    key={it.id}
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'space-between',
-                                      gap: 8,
-                                      fontSize: 12.5,
-                                      flexWrap: 'wrap',
-                                    }}
-                                  >
-                                    <div>
-                                      <span>{it.emoji} </span>
-                                      <strong>{it.name}</strong>
-                                      <span style={{ color: 'var(--text-muted)' }}>
-                                        {' '}· {it.qty} {it.unit}
-                                        {it.receivedQty != null && it.receivedQty !== it.qty
-                                          ? ` (${lang === 'ar' ? 'وصل' : 'rec'}: ${it.receivedQty})`
-                                          : ''}
-                                      </span>
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                      <span className="pill pill-gray" style={{ fontSize: 11 }}>{it.status}</span>
-                                      {canSeePrices && it.amount > 0 && (
-                                        <span style={{ fontWeight: 600 }}>EGP {Math.round(it.amount).toLocaleString()}</span>
-                                      )}
-                                    </div>
+                            <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              {g.items.map((it) => (
+                                <div
+                                  key={it.id}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                    fontSize: 12.5,
+                                    flexWrap: 'wrap',
+                                  }}
+                                >
+                                  <div>
+                                    <span>{it.emoji} </span>
+                                    <strong>{it.name}</strong>
+                                    <span style={{ color: 'var(--text-muted)' }}>
+                                      {' '}· {it.qty} {it.unit}
+                                      {it.receivedQty != null && it.receivedQty !== it.qty
+                                        ? ` (${lang === 'ar' ? 'وصل' : 'rec'}: ${it.receivedQty})`
+                                        : ''}
+                                    </span>
                                   </div>
-                                ))}
-                              </div>
-                            )}
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <span className="pill pill-gray" style={{ fontSize: 11 }}>{it.status}</span>
+                                    {canSeePrices && it.amount > 0 && (
+                                      <span style={{ fontWeight: 600 }}>EGP {Math.round(it.amount).toLocaleString()}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         )
                       })}

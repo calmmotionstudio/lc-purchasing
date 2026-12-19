@@ -2669,6 +2669,7 @@ export default function App() {
               t={t}
               onNavigate={handleNavigate}
               onApproveOwnerLine={handleApproveOwnerLine}
+              onRejectNeed={handleRejectNeed}
             />
           )}
 

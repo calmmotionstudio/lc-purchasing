@@ -23,7 +23,7 @@ export default function PurchasingView({
   const [catTab, setCatTab] = useState('All')
   const [uncheckedIds, setUncheckedIds] = useState({})
   const [batchSupplier, setBatchSupplier] = useState('')
-  const [batchDate, setBatchDate] = useState('2026-11-22')
+  const [batchDate, setBatchDate] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10))
   const [whatsappPo, setWhatsappPo] = useState(null)
   const [whatsappText, setWhatsappText] = useState('')
   const [customModalSupplier, setCustomModalSupplier] = useState('')
@@ -125,15 +125,13 @@ export default function PurchasingView({
     const arRaw = it.itemNameAr && /[\u0600-\u06FF]/.test(it.itemNameAr) ? it.itemNameAr : translateProductNameAr(it.itemName)
     const arName = arRaw || it.itemName
     const arUnit = translateUnitAr(it.unit)
-    const enHint = arName !== it.itemName ? ` (${it.itemName})` : ''
     const reorderTag = it.isReorder ? ' [إعادة طلب · كان غير متوفر]' : ''
-    const pricePart = it.approvedPrice > 0 ? ` @ ${it.approvedPrice} ج.م/${arUnit}` : ''
-    return `• ${arName}${enHint}${reorderTag}: ${it.orderedQty} ${arUnit}${pricePart}`
+    return `• ${arName}${reorderTag}: ${it.orderedQty} ${arUnit}`
   }
 
   const formatWhatsappMessage = (po) => {
     const b = BRANCHES.find((x) => x.id === po.branchId)
-    const branchDisplay = b ? `${b.nameAr || b.name} (${b.name})` : po.branchId
+    const branchDisplay = b ? (b.nameAr || b.name) : po.branchId
     const reorderItems = Array.isArray(po.items)
       ? po.items.filter((it) => it.isReorder)
       : po.isReorder
@@ -150,9 +148,8 @@ export default function PurchasingView({
       : null
 
     if (Array.isArray(po.items) && po.items.length > 0) {
-      const total = po.items.reduce((s, it) => s + Number(it.orderedQty || 0) * Number(it.approvedPrice || 0), 0)
       return [
-        `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'طلب عاجل (إعادة طلب)' : 'طلب شراء'} (${po.id})*`,
+        `*طلب شراء (${po.id})*`,
         `الفرع / التوصيل: ${branchDisplay}`,
         `المورد: ${po.supplier}`,
         `تاريخ التوصيل المطلوب: ${po.expectedDate}`,
@@ -160,23 +157,19 @@ export default function PurchasingView({
         `---`,
         ...po.items.map(formatItemLineAr),
         `---`,
-        ...(total > 0 ? [`الإجمالي (قبل الضريبة): ${total.toLocaleString()} ج.م`] : []),
-        `يرجى تأكيد التوفر وموعد التوصيل. (Ref: ${po.prId})`,
+        `يرجى تأكيد التوفر وموعد التوصيل. (مرجع: ${po.prId})`,
       ].join('\n')
     }
     return [
-      `*${b?.entity || 'L&C Restaurant Group'} — ${hasReorder ? 'طلب عاجل (إعادة طلب)' : po.id} (Rev ${po.revision})*`,
+      `*طلب شراء (${po.id})*`,
       `الفرع / التوصيل: ${branchDisplay}`,
       `المورد: ${po.supplier}`,
       `تاريخ التوصيل المطلوب: ${po.expectedDate}`,
       ...(reorderNotice ? [reorderNotice] : []),
       `---`,
       formatItemLineAr(po),
-      ...(po.orderedQty * po.approvedPrice > 0
-        ? [`الإجمالي (قبل الضريبة): ${(po.orderedQty * po.approvedPrice).toLocaleString()} ج.م`]
-        : []),
       `---`,
-      `يرجى تأكيد التوفر وموعد التوصيل. (Ref: ${po.prId})`,
+      `يرجى تأكيد التوفر وموعد التوصيل. (مرجع: ${po.prId})`,
     ].join('\n')
   }
 
@@ -193,18 +186,21 @@ export default function PurchasingView({
   const formatClaimWhatsapp = (iss) => {
     const b = BRANCHES.find((x) => x.id === iss.branchId)
     const missingQty = Math.max(0, Number(((iss.expectedQty || 0) - (iss.actualQty || 0)).toFixed(3)))
+    const arItem = translateProductNameAr(iss.itemName)
+    const arUnit = translateUnitAr(iss.unit)
+    const arReason = translateStatus(iss.condition || iss.type, 'ar')
     return [
-      `*${b?.entity || 'L&C Restaurant Group'} — DELIVERY CLAIM (${iss.refDoc})*`,
-      `Branch: ${b?.name || iss.branchId}`,
-      `Supplier: ${iss.supplier || 'Supplier'}`,
-      `Invoice / Delivery Note: ${iss.deliveryNoteNo || 'See attached invoice'}`,
+      `*بلاغ نقص / مشكلة توريد (${iss.refDoc})*`,
+      `الفرع: ${b ? (b.nameAr || b.name) : iss.branchId}`,
+      `المورد: ${iss.supplier || 'المورد'}`,
+      `رقم الفاتورة: ${iss.deliveryNoteNo || 'مرفق صورة الفاتورة'}`,
       `---`,
-      `• Item: ${iss.itemName}`,
-      `• Ordered: ${iss.expectedQty} ${iss.unit} | Accepted: ${iss.actualQty} ${iss.unit} | Missing/Rejected: ${missingQty} ${iss.unit}`,
-      `• Condition / Reason: ${iss.condition || iss.type}${iss.chefNote ? ` (${iss.chefNote})` : ''}`,
-      iss.invoicePhotoName ? `• Attached Invoice Photo: ${iss.invoicePhotoName}` : `• Please refer to attached supplier invoice ${iss.deliveryNoteNo || ''}`,
+      `• الصنف: ${arItem}`,
+      `• المطلوب: ${iss.expectedQty} ${arUnit} | المستلم: ${iss.actualQty} ${arUnit} | الناقص/المرفوض: ${missingQty} ${arUnit}`,
+      `• الحالة / السبب: ${arReason}${iss.chefNote ? ` (${translateStatus(iss.chefNote, 'ar')})` : ''}`,
+      iss.invoicePhotoName ? `• صورة الفاتورة المرفقة: ${iss.invoicePhotoName}` : `• يرجى مراجعة الفاتورة المرفقة ${iss.deliveryNoteNo || ''}`,
       `---`,
-      `Please replace the missing/damaged items or issue credit note immediately. — Cost Control Office`,
+      `يرجى تعويض النواقص/التالف أو إصدار إشعار دائن فوراً. — مكتب مراقبة التكاليف`,
     ].join('\n')
   }
 

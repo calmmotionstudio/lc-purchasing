@@ -494,9 +494,9 @@ export default function NewRequestView({
   const grandTotal = validOrderLines.reduce((sum, l) => sum + l.lastPaid * l.qty * unitPackMult(l.unit), 0)
 
   const buildVegWhatsappText = (prId, supplierName, neededByDate, lines) => {
-    const branchDisplay = `${branchObj.nameAr || branchObj.name} (${branchObj.name})`
+    const branchDisplay = branchObj.nameAr || branchObj.name
     return [
-      `*${branchObj.entity || 'L&C Restaurant Group'} — طلب خضروات مباشر (${prId})*`,
+      `*طلب خضروات مباشر (${prId})*`,
       `الفرع / التوصيل: ${branchDisplay}`,
       `المورد: ${supplierName}`,
       `تاريخ التوصيل المطلوب: ${neededByDate}`,
@@ -504,11 +504,10 @@ export default function NewRequestView({
       ...lines.map((l) => {
         const arName = l.nameAr && /[\u0600-\u06FF]/.test(l.nameAr) ? l.nameAr : translateProductNameAr(l.name)
         const arUnit = translateUnitAr(l.unit)
-        const enHint = arName !== l.name ? ` (${l.name})` : ''
-        return `• ${arName}${enHint}: ${l.qty} ${arUnit}`
+        return `• ${arName}: ${l.qty} ${arUnit}`
       }),
       `---`,
-      `يرجى تأكيد التوفر وموعد التوصيل. (Ref: ${prId})`,
+      `يرجى تأكيد التوفر وموعد التوصيل. (مرجع: ${prId})`,
     ].join('\n')
   }
 

@@ -31,20 +31,23 @@ export default function ClaimsView({
   const formatClaimWhatsapp = (iss) => {
     const b = BRANCHES.find((x) => x.id === iss.branchId)
     const missingQty = Math.max(0, Number(((iss.expectedQty || 0) - (iss.actualQty || 0)).toFixed(3)))
+    const arItem = translateProductNameAr(iss.itemName)
+    const arUnit = translateUnitAr(iss.unit)
+    const arReason = translateStatus(iss.condition || iss.type, 'ar')
     return [
-      `*${b?.entity || 'L&C Restaurant Group'} — DELIVERY CLAIM (${iss.refDoc})*`,
-      `Branch: ${b?.name || iss.branchId}`,
-      `Supplier: ${iss.supplier || 'Supplier'}`,
-      `Invoice / Delivery Note: ${iss.deliveryNoteNo || 'See attached invoice'}`,
+      `*بلاغ نقص / مشكلة توريد (${iss.refDoc})*`,
+      `الفرع: ${b ? (b.nameAr || b.name) : iss.branchId}`,
+      `المورد: ${iss.supplier || 'المورد'}`,
+      `رقم الفاتورة: ${iss.deliveryNoteNo || 'مرفق صورة الفاتورة'}`,
       `---`,
-      `• Item: ${iss.itemName}`,
-      `• Ordered: ${iss.expectedQty} ${iss.unit} | Accepted: ${iss.actualQty} ${iss.unit} | Missing/Rejected: ${missingQty} ${iss.unit}`,
-      `• Condition / Reason: ${iss.condition || iss.type}${iss.chefNote ? ` (${iss.chefNote})` : ''}`,
+      `• الصنف: ${arItem}`,
+      `• المطلوب: ${iss.expectedQty} ${arUnit} | المستلم: ${iss.actualQty} ${arUnit} | الناقص/المرفوض: ${missingQty} ${arUnit}`,
+      `• الحالة / السبب: ${arReason}${iss.chefNote ? ` (${translateStatus(iss.chefNote, 'ar')})` : ''}`,
       iss.invoicePhotoName
-        ? `• Attached Invoice Photo: ${iss.invoicePhotoName}`
-        : `• Please refer to attached supplier invoice ${iss.deliveryNoteNo || ''}`,
+        ? `• صورة الفاتورة المرفقة: ${iss.invoicePhotoName}`
+        : `• يرجى مراجعة الفاتورة المرفقة ${iss.deliveryNoteNo || ''}`,
       `---`,
-      `Please replace the missing/damaged items or issue credit note immediately. — Cost Control Office`,
+      `يرجى تعويض النواقص/التالف أو إصدار إشعار دائن فوراً. — مكتب مراقبة التكاليف`,
     ].join('\n')
   }
 

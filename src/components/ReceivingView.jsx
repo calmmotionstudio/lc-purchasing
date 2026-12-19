@@ -3,6 +3,7 @@ import { CheckCircle2, AlertTriangle, Database, Camera, Utensils, Shirt, Wrench,
 import { BRANCHES } from '../data/seedData'
 import { isCategoryAllowedForRole } from '../data/inventoryUtils'
 import { translateCategory, translateStatus } from '../data/i18n'
+import { translateProductNameAr, translateUnitAr } from '../data/inventoryUtils'
 
 export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier, onSaveReceivingReport }) {
   const canSeePrices = role.canViewPrices
@@ -92,18 +93,21 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
   const formatClaimWhatsapp = (iss) => {
     const b = BRANCHES.find((x) => x.id === iss.branchId)
     const missingQty = Math.max(0, Number(((iss.expectedQty || 0) - (iss.actualQty || 0)).toFixed(3)))
+    const arItem = translateProductNameAr(iss.itemName)
+    const arUnit = translateUnitAr(iss.unit)
+    const arReason = translateStatus(iss.condition || iss.type, 'ar')
     return [
-      `*${b?.entity || 'L&C Restaurant Group'} — DELIVERY CLAIM (${iss.refDoc})*`,
-      `Branch: ${b?.name || iss.branchId}`,
-      `Supplier: ${iss.supplier || 'Supplier'}`,
-      `Invoice / Delivery Note: ${iss.deliveryNoteNo || 'See attached invoice photo'}`,
+      `*بلاغ نقص / مشكلة توريد (${iss.refDoc})*`,
+      `الفرع: ${b ? (b.nameAr || b.name) : iss.branchId}`,
+      `المورد: ${iss.supplier || 'المورد'}`,
+      `رقم الفاتورة: ${iss.deliveryNoteNo || 'مرفق صورة الفاتورة'}`,
       `---`,
-      `• Item: ${iss.itemName}`,
-      `• Ordered: ${iss.expectedQty} ${iss.unit} | Accepted: ${iss.actualQty} ${iss.unit} | Missing/Rejected: ${missingQty} ${iss.unit}`,
-      `• Condition / Reason: ${iss.condition || iss.type}${iss.chefNote ? ` (${iss.chefNote})` : ''}`,
-      iss.invoicePhotoName ? `• Attached Invoice Photo: ${iss.invoicePhotoName}` : `• Please refer to attached supplier invoice ${iss.deliveryNoteNo || ''}`,
+      `• الصنف: ${arItem}`,
+      `• المطلوب: ${iss.expectedQty} ${arUnit} | المستلم: ${iss.actualQty} ${arUnit} | الناقص/المرفوض: ${missingQty} ${arUnit}`,
+      `• الحالة / السبب: ${arReason}${iss.chefNote ? ` (${translateStatus(iss.chefNote, 'ar')})` : ''}`,
+      iss.invoicePhotoName ? `• صورة الفاتورة المرفقة: ${iss.invoicePhotoName}` : `• يرجى مراجعة الفاتورة المرفقة ${iss.deliveryNoteNo || ''}`,
       `---`,
-      `Please replace the missing/damaged items or confirm credit note immediately. — Cost Control Office`,
+      `يرجى تعويض النواقص/التالف أو تأكيد إشعار دائن فوراً. — مكتب مراقبة التكاليف`,
     ].join('\n')
   }
 

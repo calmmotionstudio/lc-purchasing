@@ -214,9 +214,13 @@ export default function NewRequestView({
         if (/(clean|pack|dispos|hygiene|takeaway|paper|detergent|supplies)/.test(pCatLow)) {
           uiCat = 'Packaging & Cleaning'
           subCat = 'Packaging & Cleaning'
-        } else if (/(alcohol|beer|wine|beverage|drink|soft|coffee|tea|juice|syrup)/.test(pCatLow)) {
+        } else if (/(alcohol|beer|wine|beverage|drink|soft|coffee|tea|juice|syrup)/.test(pCatLow) && !/(sauces & oils|pastry)/.test(pCatLow)) {
           uiCat = 'Drinks'
-          subCat = classified.foodSub || 'Beverages'
+          if (/(coffee|tea|hot drink)/.test(pCatLow)) subCat = 'Coffee & Tea'
+          else if (/(alcohol|beer|wine)/.test(pCatLow)) subCat = 'Alcohol'
+          else if (/(syrup|juice)/.test(pCatLow)) subCat = 'Syrups & Juices'
+          else if (subCat === 'Produce (Veg & Fruit)') subCat = 'Beverages'
+          else subCat = classified.foodSub || 'Beverages'
         }
       }
       const itemId = `POS-${activeBranch}-${it.poster_id}`
@@ -283,8 +287,13 @@ export default function NewRequestView({
     const catOrder = { 'Packaging & Cleaning': 0, 'Non-Food Supplies': 1, Drinks: 2, Food: 3 }
     return [...customMapped, ...nonFoodSupplies, ...posterMapped]
       .filter((it) => {
+        if (role.id === 'bartender') {
+          if (it.subCategory === 'Produce (Veg & Fruit)') return false
+          if (it.category === 'Drinks') return true
+          if (it.category === 'Food' && /\b(milk|lamar)\b/i.test(it.name)) return true
+          return false
+        }
         if (allowedCategories.includes(it.category)) return true
-        if (role.id === 'bartender' && it.category === 'Food' && /\b(milk|lamar)\b/i.test(it.name)) return true
         return false
       })
       .sort((a, b) => (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9))

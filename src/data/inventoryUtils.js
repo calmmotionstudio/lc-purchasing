@@ -55,13 +55,13 @@ export function classifyPosterItem(name, posterCategory = '') {
   if (/(shrimp|prawn|beef|chicken|steak|burger|patty|meat|lamb|duck|turkey|fish|salmon|calamari|tuna|crab|bacon|sausage|pepperoni|bresaola|prosciutto|veal|filet|ribeye|striploin|tenderloin|brisket|minced|kofta|shawarma)/.test(n)) {
     return { cat: 'Food', foodSub: 'Meat & Seafood' }
   }
-  if (/(tomato|onion|garlic|lettuce|potato|carrot|cucumber|\bpepper\b|lemon|lime|orange|apple|banana|berry|berries|strawberry|strawbery|strawberries|blueberry|blueberries|blackberry|blackberries|mango|avocado|mushroom|spinach|arugula|rocca|basil|mint|parsley|coriander|cilantro|ginger|chili|zucchini|eggplant|cabbage|broccoli|corn|pineapple|watermelon|melon|grape|pear|peach|kiwi|celery|leek|radish|beet|herb|jalapeno|rucola|green beans|red beans|batavia|oakleaf)/.test(n) || /(vegetables|fruits|frozen fruit)/.test(rawCat)) {
-    if (!/(syrup|monin|puree|juice|cordial|nectar|mojito)/.test(rawName) && !/(syrup|juice)/.test(rawCat)) {
+  if (/(tea bag|jasmine tea|green tea|black tea|herbal tea|orange tea|mango.*tea|passion.*tea|pepper\s*mint|peppermint|coffee|espresso|coffee beans|espresso beans|nescafe|\btea\b|matcha|chai|cocoa|hot chocolate|nesquik)/.test(n) && !/(sauce|marinade|steak)/.test(n)) {
+    return { cat: 'Drinks', foodSub: 'Coffee & Tea' }
+  }
+  if (/(tomato|onion|garlic|lettuce|potato|carrot|cucumber|\bpepper\b|lemon|lime|orange|apple|banana|berry|berries|strawberry|strawbery|strawberries|blueberry|blueberries|blackberry|blackberries|mango|avocado|mushroom|spinach|arugula|rocca|basil|mint|parsley|coriander|cilantro|ginger|chili|zucchini|eggplant|cabbage|broccoli|corn|pineapple|watermelon|melon|grape|pear|peach|kiwi|celery|leek|radish|beet|\bherb\b|jalapeno|rucola|green beans|red beans|batavia|oakleaf)/.test(n) || /(vegetables|fruits|frozen fruit)/.test(rawCat)) {
+    if (!/(syrup|monin|puree|juice|cordial|nectar|mojito|\btea\b|coffee|hot drink|sauce|powder|stock|tablet)/.test(n)) {
       return { cat: 'Food', foodSub: 'Produce (Veg & Fruit)' }
     }
-  }
-  if (/(tea bag|jasmine tea|green tea|black tea|herbal tea|coffee|espresso|coffee beans|espresso beans|nescafe|\btea\b|matcha|chai|cocoa|hot chocolate)/.test(n)) {
-    return { cat: 'Drinks', foodSub: 'Coffee & Tea' }
   }
   if (/(rice paper)/.test(rawName) || (rawCat.includes('spices') && /\bglove\b/.test(rawName))) {
     return { cat: 'Food', foodSub: 'Dry, Sauces & Bakery' }
@@ -73,17 +73,17 @@ export function classifyPosterItem(name, posterCategory = '') {
   if (/(sauce\s*bowel|sauce\s*bowl|stainless\s*basket)/.test(n)) {
     return { cat: 'Non-food', foodSub: 'Tableware & Glassware' }
   }
-  if (/(beer|birel|meister|luxor|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|champenoise|bubolos|stella|sakara|sakkara|heineken|desperados|corona|alcohol|ouzo|arak|sake|soju|jagermeister|baileys|kahlua|amaretto|triple sec|bitters|sangria|limoncello|limoncillo|chateau|chatue|granville|jardin|baila|nala|lavita|la vita|aria white|xo white|xo rose|beausoleil|beasoliel|shahrazad|omar|le baron|grand marquis|cape bay|valmont|gianaclis|obelisk|ayadina)/.test(n)) {
+  if (/(beer|birel|meister|luxor|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|champenoise|bubolos|stella|sakara|sakkara|heineken|desperados|corona|alcohol|ouzo|arak|sake|soju|jagermeister|baileys|kahlua|amaretto|triple sec|bitters|sangria|limoncello|limoncillo|chateau|chatue|granville|jardin|baila|nala|lavita|la vita|aria white|xo white|xo rose|beausoleil|beasoliel|shahrazad|omar|le baron|grand marquis|cape bay|valmont|gianaclis|obelisk|ayadina)/.test(n) && !/(sauce|vinegar|marinade|glaze|reduction|sauces & oils)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Alcohol' }
+  }
+  if (/(milk|cheese|mozzarella|cheddar|parmesan|feta|cream|butter|yogurt|egg|ricotta|mascarpone|brie|gouda|emmental|halloumi|labneh|ghee)/.test(n) && !/(ice cream)/.test(n)) {
+    return { cat: 'Food', foodSub: 'Dairy & Eggs' }
   }
   if (/(syrup|monin|puree|juice|cordial|nectar|grenadine|sour mix|cocktail mix|margarita mix|mojito|daiquiri)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Syrups & Juices' }
   }
-  if (/(soda|cola|pepsi|sprite|fanta|schweppes|tonic|red bull|water|dasani|aquafina|kombucha|beverage|drink|soft drink|ginger ale|7up|mirinda|sparkling|sparcling)/.test(n)) {
+  if (/(soda|\bcola\b|\bcoca[-\s]*cola\b|\bcoca\b|pepsi|sprite|\bsprit\b|fanta|schweppes|tonic|red bull|\bwater\b|dasani|aquafina|povana|puvana|kombucha|beverage|soft drink|ginger ale|7up|mirinda|sparkling|sparcling|\banise\b|\bhibiscus\b)/.test(n) && !/(chocolate|sauce|pastry|mousse)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Beverages' }
-  }
-  if (/(milk|cheese|mozzarella|cheddar|parmesan|feta|cream|butter|yogurt|egg|ricotta|mascarpone|brie|gouda|emmental|halloumi|labneh|ghee)/.test(n)) {
-    return { cat: 'Food', foodSub: 'Dairy & Eggs' }
   }
   return { cat: 'Food', foodSub: 'Dry, Sauces & Bakery' }
 }

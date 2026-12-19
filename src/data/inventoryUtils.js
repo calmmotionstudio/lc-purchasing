@@ -429,6 +429,12 @@ export function getSmartItemEmoji(cat, foodSub, name = '') {
 export function getStockPhotoByName(name) {
   const n = (name || '').toLowerCase()
   if (!n) return null
+  if (
+    /\b(bag|bags|paper|box|boxes|cup|cups|lid|lids|container|take\s*away|takeaway|wrapper|wrap|foil|napkin|tissue|straw|bowl|bowel|tray)\b/.test(n) &&
+    !/\b(tea\s*bag|rice\s*paper)\b/.test(n)
+  ) {
+    return null
+  }
   for (const [re, path] of STOCK_PHOTO_RULES) {
     if (re.test(n)) return path
   }

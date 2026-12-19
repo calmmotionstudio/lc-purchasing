@@ -5,6 +5,7 @@ import {
   ShoppingBag,
   Clock,
   Calendar,
+  ChevronLeft,
   ChevronDown,
   ChevronRight,
   Utensils,
@@ -21,6 +22,32 @@ function getLocalYMD(dateObj = new Date()) {
   const m = String(dateObj.getMonth() + 1).padStart(2, '0')
   const d = String(dateObj.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
+}
+
+function formatShortDate(ymd, lang) {
+  if (!ymd) return ''
+  const [y, m, d] = ymd.split('-').map(Number)
+  const dt = new Date(y, (m || 1) - 1, d || 1)
+  return dt.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function buildMonthDays(year, monthIdx) {
+  const first = new Date(year, monthIdx, 1)
+  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate()
+  // Monday-first offset (0=Mon .. 6=Sun)
+  const offset = (first.getDay() + 6) % 7
+  const cells = []
+  for (let i = 0; i < offset; i++) cells.push(null)
+  for (let day = 1; day <= daysInMonth; day++) {
+    const mStr = String(monthIdx + 1).padStart(2, '0')
+    const dStr = String(day).padStart(2, '0')
+    cells.push({ day, ymd: `${year}-${mStr}-${dStr}` })
+  }
+  return cells
 }
 
 function getYesterdayYMD() {
@@ -90,10 +117,15 @@ export default function OverviewView({
   const todayYMD = useMemo(() => getLocalYMD(), [])
   const yesterdayYMD = useMemo(() => getYesterdayYMD(), [])
 
-  const [dateMode, setDateMode] = useState('today') // 'today' | 'yesterday' | 'single' | 'range'
-  const [singleDate, setSingleDate] = useState(todayYMD)
+  const [dateMode, setDateMode] = useState('today') // 'today' | 'yesterday' | 'custom'
   const [rangeStart, setRangeStart] = useState(todayYMD)
   const [rangeEnd, setRangeEnd] = useState(todayYMD)
+  const [calendarOpen, setCalendarOpen] = useState(false)
+  const [pickStep, setPickStep] = useState(0) // 0 = start fresh, 1 = waiting for end date
+  const [calView, setCalView] = useState(() => {
+    const now = new Date()
+    return { year: now.getFullYear(), month: now.getMonth() }
+  })
   const [openCategories, setOpenCategories] = useState({})
   const [expandedOrderKeys, setExpandedOrderKeys] = useState({})
 
@@ -101,22 +133,31 @@ export default function OverviewView({
     setOpenCategories((prev) => ({ ...prev, [catKey]: !prev[catKey] }))
   }
 
-  const toggleOrder = (orderKey) => {
-    setExpandedOrderKeys((prev) => ({ ...prev, [orderKey]: !prev[orderKey] }))
-  }
-
   const inSelectedPeriod = (rawDate) => {
     const ymd = extractYMD(rawDate)
     if (!ymd) return false
     if (dateMode === 'today') return ymd === todayYMD
     if (dateMode === 'yesterday') return ymd === yesterdayYMD
-    if (dateMode === 'single') return ymd === singleDate
-    if (dateMode === 'range') {
-      const start = rangeStart || '0000-00-00'
-      const end = rangeEnd || '9999-12-31'
-      return ymd >= start && ymd <= end
+    const start = rangeStart || '0000-00-00'
+    const end = rangeEnd || rangeStart || '9999-12-31'
+    return ymd >= start && ymd <= end
+  }
+
+  const handleDayTap = (ymd) => {
+    setDateMode('custom')
+    if (pickStep === 0 || rangeStart !== rangeEnd) {
+      setRangeStart(ymd)
+      setRangeEnd(ymd)
+      setPickStep(1)
+    } else {
+      if (ymd < rangeStart) {
+        setRangeEnd(rangeStart)
+        setRangeStart(ymd)
+      } else {
+        setRangeEnd(ymd)
+      }
+      setPickStep(0)
     }
-    return true
   }
 
   const matchBranch = (bId) => isAllBranches || bId === branchFilter
@@ -163,7 +204,7 @@ export default function OverviewView({
       (state.pos || []).filter(
         (p) => matchBranch(p.branchId) && inSelectedPeriod(p.sentAt || p.createdAt || p.expectedDate)
       ),
-    [state.pos, branchFilter, dateMode, singleDate, rangeStart, rangeEnd]
+    [state.pos, branchFilter, dateMode, rangeStart, rangeEnd]
   )
 
   const periodPendingPRLines = useMemo(
@@ -174,7 +215,7 @@ export default function OverviewView({
           l.stage !== 'PO Sent (WhatsApp)' &&
           inSelectedPeriod(l.createdAt || l.neededBy)
       ),
-    [scopedPrLines, dateMode, singleDate, rangeStart, rangeEnd]
+    [scopedPrLines, dateMode, rangeStart, rangeEnd]
   )
 
   const buildOrderGroupsForBucket = (bucketKey) => {
@@ -272,7 +313,7 @@ export default function OverviewView({
           (isAllBranches || tr.sourceBranchId === branchFilter || tr.destBranchId === branchFilter) &&
           inSelectedPeriod(tr.dispatchedAt || tr.createdAt || tr.date)
       ),
-    [state.transfers, branchFilter, dateMode, singleDate, rangeStart, rangeEnd]
+    [state.transfers, branchFilter, dateMode, rangeStart, rangeEnd]
   )
 
   const periodIssues = useMemo(() => {
@@ -305,7 +346,7 @@ export default function OverviewView({
       }))
 
     return [...discs, ...rejected]
-  }, [state.discrepancies, scopedPrLines, branchFilter, dateMode, singleDate, rangeStart, rangeEnd, lang])
+  }, [state.discrepancies, scopedPrLines, branchFilter, dateMode, rangeStart, rangeEnd, lang])
 
   const sumCost = (groups) => groups.reduce((s, g) => s + Number(g.totalCost || 0), 0)
   const countItems = (groups) => groups.reduce((s, g) => s + g.items.length, 0)
@@ -316,9 +357,9 @@ export default function OverviewView({
   const periodLabel = useMemo(() => {
     if (dateMode === 'today') return `${lang === 'ar' ? 'اليوم' : 'Today'} (${todayYMD})`
     if (dateMode === 'yesterday') return `${lang === 'ar' ? 'أمس' : 'Yesterday'} (${yesterdayYMD})`
-    if (dateMode === 'single') return singleDate
-    return `${rangeStart} → ${rangeEnd}`
-  }, [dateMode, todayYMD, yesterdayYMD, singleDate, rangeStart, rangeEnd, lang])
+    if (rangeStart === rangeEnd) return formatShortDate(rangeStart, lang)
+    return `${formatShortDate(rangeStart, lang)} → ${formatShortDate(rangeEnd, lang)}`
+  }, [dateMode, todayYMD, yesterdayYMD, rangeStart, rangeEnd, lang])
 
   const categorySections = [
     {
@@ -382,75 +423,196 @@ export default function OverviewView({
       </div>
 
       {/* Date / Period Filter Bar */}
-      <div className="card" style={{ marginBottom: 14, padding: '12px 14px' }}>
+      <div className="card" style={{ marginBottom: 14, padding: '12px 14px', position: 'relative' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--text-muted)', marginRight: 4 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setDateMode('today')
+              setRangeStart(todayYMD)
+              setRangeEnd(todayYMD)
+              setPickStep(0)
+              setCalendarOpen(false)
+            }}
+            className={`btn ${dateMode === 'today' ? 'btn-primary' : 'btn-outline'}`}
+            style={{ minHeight: 36, padding: '6px 14px', fontSize: 13 }}
+          >
+            {lang === 'ar' ? 'اليوم' : 'Today'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDateMode('yesterday')
+              setRangeStart(yesterdayYMD)
+              setRangeEnd(yesterdayYMD)
+              setPickStep(0)
+              setCalendarOpen(false)
+            }}
+            className={`btn ${dateMode === 'yesterday' ? 'btn-primary' : 'btn-outline'}`}
+            style={{ minHeight: 36, padding: '6px 14px', fontSize: 13 }}
+          >
+            {lang === 'ar' ? 'أمس' : 'Yesterday'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCalendarOpen((v) => !v)}
+            className={`btn ${dateMode === 'custom' || calendarOpen ? 'btn-primary' : 'btn-outline'}`}
+            style={{ minHeight: 36, padding: '6px 14px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
             <Calendar size={15} />
-            {lang === 'ar' ? 'الفترة:' : 'Period:'}
-          </span>
-
-          {[
-            { id: 'today', label: lang === 'ar' ? 'اليوم' : 'Today' },
-            { id: 'yesterday', label: lang === 'ar' ? 'أمس' : 'Yesterday' },
-            { id: 'single', label: lang === 'ar' ? 'تاريخ محدد' : 'Specific Date' },
-            { id: 'range', label: lang === 'ar' ? 'من - إلى' : 'Date Range' },
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setDateMode(m.id)}
-              className={`btn ${dateMode === m.id ? 'btn-primary' : 'btn-outline'}`}
-              style={{ minHeight: 34, padding: '5px 12px', fontSize: 13 }}
-            >
-              {m.label}
-            </button>
-          ))}
-
-          {dateMode === 'single' && (
-            <input
-              type="date"
-              value={singleDate}
-              onChange={(e) => setSingleDate(e.target.value || todayYMD)}
-              style={{
-                padding: '6px 10px',
-                borderRadius: 8,
-                border: '1px solid var(--border)',
-                fontSize: 13,
-                background: '#fff',
-              }}
-            />
-          )}
-
-          {dateMode === 'range' && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-              <input
-                type="date"
-                value={rangeStart}
-                onChange={(e) => setRangeStart(e.target.value)}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: 8,
-                  border: '1px solid var(--border)',
-                  fontSize: 13,
-                  background: '#fff',
-                }}
-              />
-              <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>→</span>
-              <input
-                type="date"
-                value={rangeEnd}
-                onChange={(e) => setRangeEnd(e.target.value)}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: 8,
-                  border: '1px solid var(--border)',
-                  fontSize: 13,
-                  background: '#fff',
-                }}
-              />
-            </div>
-          )}
+            <span>
+              {dateMode === 'custom'
+                ? rangeStart === rangeEnd
+                  ? formatShortDate(rangeStart, lang)
+                  : `${formatShortDate(rangeStart, lang)} – ${formatShortDate(rangeEnd, lang)}`
+                : lang === 'ar'
+                ? 'التقويم'
+                : 'Calendar'}
+            </span>
+          </button>
         </div>
+
+        {calendarOpen && (
+          <div
+            style={{
+              marginTop: 12,
+              padding: 14,
+              borderRadius: 14,
+              border: '1px solid var(--border)',
+              background: '#fff',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+              maxWidth: 340,
+            }}
+          >
+            {/* Month Header */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ minHeight: 30, padding: '4px 8px' }}
+                onClick={() =>
+                  setCalView((v) =>
+                    v.month === 0 ? { year: v.year - 1, month: 11 } : { year: v.year, month: v.month - 1 }
+                  )
+                }
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <strong style={{ fontSize: 14 }}>
+                {new Date(calView.year, calView.month, 1).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </strong>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ minHeight: 30, padding: '4px 8px' }}
+                onClick={() =>
+                  setCalView((v) =>
+                    v.month === 11 ? { year: v.year + 1, month: 0 } : { year: v.year, month: v.month + 1 }
+                  )
+                }
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+
+            {/* Weekday Headers */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(7, 1fr)',
+                gap: 4,
+                textAlign: 'center',
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'var(--text-muted)',
+                marginBottom: 6,
+              }}
+            >
+              {(lang === 'ar' ? ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'ح'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map(
+                (wd) => (
+                  <div key={wd}>{wd}</div>
+                )
+              )}
+            </div>
+
+            {/* Days Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
+              {buildMonthDays(calView.year, calView.month).map((cell, idx) => {
+                if (!cell) return <div key={`empty-${idx}`} />
+                const isStart = dateMode === 'custom' && cell.ymd === rangeStart
+                const isEnd = dateMode === 'custom' && cell.ymd === rangeEnd
+                const isInRange =
+                  dateMode === 'custom' && cell.ymd > rangeStart && cell.ymd < rangeEnd
+                const isToday = cell.ymd === todayYMD
+
+                return (
+                  <button
+                    key={cell.ymd}
+                    type="button"
+                    onClick={() => handleDayTap(cell.ymd)}
+                    style={{
+                      height: 36,
+                      borderRadius: isStart || isEnd ? 18 : isInRange ? 8 : 10,
+                      border: isToday && !isStart && !isEnd ? '1.5px solid #1b4332' : 'none',
+                      background:
+                        isStart || isEnd
+                          ? '#1b4332'
+                          : isInRange
+                          ? '#dcfce7'
+                          : 'transparent',
+                      color: isStart || isEnd ? '#fff' : isInRange ? '#14532d' : 'var(--text)',
+                      fontWeight: isStart || isEnd || isToday ? 700 : 500,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {cell.day}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 10, textAlign: 'center' }}>
+              {pickStep === 1
+                ? lang === 'ar'
+                  ? 'اضغط على تاريخ النهاية لتحديد الفترة'
+                  : 'Tap a 2nd date to select the full range'
+                : lang === 'ar'
+                ? 'اضغط على يوم، أو يومين لتحديد فترة'
+                : 'Tap 1 date for a day, or 2 dates for a range'}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ minHeight: 32, padding: '4px 10px', fontSize: 12.5 }}
+                onClick={() => {
+                  setDateMode('today')
+                  setRangeStart(todayYMD)
+                  setRangeEnd(todayYMD)
+                  setPickStep(0)
+                  setCalendarOpen(false)
+                }}
+              >
+                {lang === 'ar' ? 'إعادة لليوم' : 'Reset'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ minHeight: 32, padding: '4px 14px', fontSize: 12.5 }}
+                onClick={() => setCalendarOpen(false)}
+              >
+                {lang === 'ar' ? 'تم' : 'Done'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Urgent / Actionable: Needs Your Decision (Always live) */}

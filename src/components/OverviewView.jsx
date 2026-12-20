@@ -72,6 +72,23 @@ function getBranchLabel(branchId, lang) {
 function classifyCategory(catRaw) {
   const c = String(catRaw || '').toLowerCase()
   if (
+    c.includes('non-food') ||
+    c.includes('non food') ||
+    c.includes('non_food') ||
+    c.includes('operating supplies') ||
+    c.includes('smallware') ||
+    c.includes('tableware') ||
+    c.includes('glassware') ||
+    c.includes('silverware') ||
+    c.includes('asset') ||
+    c.includes('equipment') ||
+    c.includes('uniform') ||
+    c.includes('packaging') ||
+    c.includes('cleaning')
+  ) {
+    return 'non_daily'
+  }
+  if (
     c === 'drinks' ||
     c === 'bar & beverages' ||
     c.includes('drink') ||
@@ -82,12 +99,12 @@ function classifyCategory(catRaw) {
   }
   if (
     c === 'food' ||
-    c.includes('food') ||
+    /\bfood\b/.test(c) ||
     c.includes('veg') ||
     c.includes('fruit') ||
     c.includes('meat') ||
     c.includes('butchery') ||
-    c.includes('kitchen') && !c.includes('smallware') && !c.includes('tool') && !c.includes('equipment')
+    c.includes('kitchen')
   ) {
     return 'food'
   }

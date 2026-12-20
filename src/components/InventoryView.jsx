@@ -129,6 +129,11 @@ export default function InventoryView({
   )
   const [newPhysicalChecked, setNewPhysicalChecked] = useState(false)
   const [newPhotoDataUrl, setNewPhotoDataUrl] = useState('')
+  const [addModalMode, setAddModalMode] = useState('single') // 'single' | 'bulk'
+  const [bulkAddText, setBulkAddText] = useState('')
+  const [bulkAddPhotoName, setBulkAddPhotoName] = useState('')
+  const [bulkAddPhotoUrl, setBulkAddPhotoUrl] = useState('')
+  const [parsedBulkAddRows, setParsedBulkAddRows] = useState([])
 
   // Daily Handwritten List (Photo + Free-Text Stock Parser) Modal state
   const [showDailyListModal, setShowDailyListModal] = useState(false)
@@ -386,6 +391,94 @@ export default function InventoryView({
     }
   }
 
+  const parseBulkNewItems = (rawText) => {
+    const lines = String(rawText || '')
+      .split(/\r?\n|[;،]+|,(?!\d)/)
+      .map((l) => l.replace(/\t+/g, ' ').trim())
+      .filter((l) => {
+        if (!l) return false
+        const low = l.toLowerCase()
+        if (/^(item|product|name|description|الصنف)\s+(qty|quantity|count|amount|unit|الكمية)/.test(low)) return false
+        return true
+      })
+
+    const defaultCat = invCategories[0]?.id || 'Operating Supplies & Smallwares'
+    return lines
+      .map((rawLine, idx) => {
+        const ascii = normalizeArabicDigits(rawLine)
+        const qtyMatch = ascii.match(/(\d+(?:[.,]\d+)?)/)
+        const qty = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
+        let unit = 'pcs'
+        if (/\b(kg|kilo|كيلو|كجم)\b/i.test(ascii)) unit = 'kg'
+        else if (/\b(l|lt|ltr|liter|litre|لتر)\b/i.test(ascii)) unit = 'L'
+        else if (/\b(pack|packs|علبه|كيس)\b/i.test(ascii)) unit = 'packs'
+        else if (/\b(box|boxes|case|كرتونه)\b/i.test(ascii)) unit = 'box'
+
+        const nameClean = ascii
+          .replace(/\b\d+(?:[.,]\d+)?\b/g, ' ')
+          .replace(/\b(kg|kilo|g|gr|l|lt|ltr|liter|litre|ml|pcs|pc|piece|pieces|pack|packs|box|boxes|case|btl|bottle|bottles)\b/gi, ' ')
+          .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|كيس|زجاجه|عبوه)/g, ' ')
+          .replace(/[-:–—•*.,/()]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+
+        if (!nameClean) return null
+
+        // Auto-detect best category & subcategory
+        let cat = newCategory || defaultCat
+        let sub = newSubCategory || getSubOptionsForCat(cat)[0]?.id || ''
+        const opGuess = classifyOperatingOrAsset({ name: nameClean })
+        if (opGuess && (opGuess.cat === 'Operating Supplies & Smallwares' || opGuess.cat === 'Assets')) {
+          if (invCategories.some((c) => c.id === opGuess.cat)) {
+            cat = opGuess.cat
+            sub = opGuess.sub
+          }
+        }
+        const postGuess = classifyPosterItem(nameClean, '')
+        if (postGuess.cat === 'Drinks' && invCategories.some((c) => c.id === 'Drinks')) {
+          cat = 'Drinks'
+          sub = postGuess.foodSub || 'Beverages'
+        } else if (postGuess.cat === 'Food' && postGuess.foodSub !== 'Dry, Sauces & Bakery' && invCategories.some((c) => c.id === 'Food')) {
+          cat = 'Food'
+          sub = postGuess.foodSub
+        }
+
+        return {
+          rowId: `ba-${idx}-${Date.now()}`,
+          name: nameClean,
+          qty: qty > 0 ? qty : 1,
+          unit,
+          category: cat,
+          subCategory: sub,
+        }
+      })
+      .filter(Boolean)
+  }
+
+  const handleExcelBulkAddUpload = async (file) => {
+    if (!file) return
+    try {
+      const buf = await file.arrayBuffer()
+      const wb = XLSX.read(buf, { type: 'array' })
+      const firstSheet = wb.SheetNames[0]
+      if (!firstSheet) return
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '' })
+      const formattedLines = rows
+        .map((r) =>
+          (Array.isArray(r) ? r : [])
+            .map((cell) => String(cell ?? '').trim())
+            .filter(Boolean)
+            .join(' ')
+        )
+        .filter(Boolean)
+      const combined = formattedLines.join('\n')
+      setBulkAddText(combined)
+      setParsedBulkAddRows(parseBulkNewItems(combined))
+    } catch (err) {
+      console.error('Excel parse error:', err)
+    }
+  }
+
   // Period Totals across visible or non-food + all items for this restaurant
   const branchTotals = allCombinedItems.reduce(
     (acc, item) => {
@@ -453,6 +546,11 @@ export default function InventoryView({
                 setNewInitialQty('10')
                 setNewAddedDate(activeBranch === 'cairo' ? CAIRO_ADDED_DATE : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ (\d{4})$/, ', $1'))
                 setNewPhotoDataUrl('')
+                setAddModalMode('single')
+                setBulkAddText('')
+                setBulkAddPhotoName('')
+                setBulkAddPhotoUrl('')
+                setParsedBulkAddRows([])
                 setShowAddModal(true)
               }}
             >
@@ -1164,13 +1262,294 @@ export default function InventoryView({
       {/* Add New Inventory Item Modal */}
       {showAddModal && (
         <div className="modal-backdrop" onClick={() => setShowAddModal(false)}>
-          <div className="modal-box" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ marginTop: 0, fontSize: 19, color: '#0e3a2a' }}>
-              ➕ Add New Inventory Item · {branchTitle}
-            </h2>
-            <p className="page-subtitle" style={{ marginBottom: 14 }}>
-              Create a new item in {branchTitle} inventory with opening count and added date.
+          <div
+            className="modal-box"
+            style={{ maxWidth: addModalMode === 'bulk' ? 760 : 480, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 19, color: '#0e3a2a' }}>
+                ➕ {isAr ? 'إضافة صنف للمخزون · ' : 'Add Inventory Item · '}{branchTitle}
+              </h2>
+              <button type="button" className="btn btn-outline" style={{ minHeight: 32, padding: '4px 10px' }} onClick={() => setShowAddModal(false)}>
+                ✕
+              </button>
+            </div>
+            <p className="page-subtitle" style={{ marginBottom: 12 }}>
+              {isAr
+                ? 'أضف صنفاً واحداً أو الصق قائمة / ملف Excel / صورة لإضافة عدة أصناف دفعة واحدة.'
+                : `Add a single item or import a full list (text / Excel / photo) into ${branchTitle} inventory.`}
             </p>
+
+            {/* Mode Switcher: Single Item vs Bulk List */}
+            <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`btn ${addModalMode === 'single' ? 'btn-primary' : 'btn-outline'}`}
+                style={{ minHeight: 36, fontSize: 13 }}
+                onClick={() => setAddModalMode('single')}
+              >
+                ➕ {isAr ? 'صنف واحد' : 'Single Item'}
+              </button>
+              <button
+                type="button"
+                className={`btn ${addModalMode === 'bulk' ? 'btn-primary' : 'btn-outline'}`}
+                style={{ minHeight: 36, fontSize: 13 }}
+                onClick={() => setAddModalMode('bulk')}
+              >
+                📋 {isAr ? 'إضافة قائمة (نص / إكسل / صورة)' : 'Bulk List (Text / Excel / Photo)'}
+              </button>
+            </div>
+
+            {addModalMode === 'bulk' ? (
+              <div>
+                {/* 1. Excel / CSV or Photo Upload */}
+                <div className="card" style={{ marginBottom: 12, padding: 12, background: 'var(--bg-subtle)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                    <div>
+                      <strong style={{ fontSize: 13.5 }}>
+                        {isAr ? '١. استيراد ملف Excel / CSV أو صورة القائمة' : '1. Upload Excel / CSV or Paper List Photo'}
+                      </strong>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {isAr
+                          ? 'ارفع ملف Excel لتعبئة الأصناف تلقائياً، أو أرفق صورة الورقة كمرجع.'
+                          : 'Upload .xlsx / .csv to auto-create items, or attach a photo of your handwritten list.'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      <label className="btn btn-outline" style={{ cursor: 'pointer', minHeight: 36, borderColor: '#0e3a2a', color: '#0e3a2a', fontWeight: 700 }}>
+                        <Upload size={16} /> {isAr ? 'استيراد Excel / CSV' : 'Import Excel / CSV'}
+                        <input
+                          type="file"
+                          accept=".xlsx,.xls,.csv,.tsv,.txt"
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (file) handleExcelBulkAddUpload(file)
+                            e.target.value = ''
+                          }}
+                        />
+                      </label>
+                      <label className="btn btn-outline" style={{ cursor: 'pointer', minHeight: 36 }}>
+                        <Camera size={16} /> {bulkAddPhotoName ? `📷 ${bulkAddPhotoName}` : isAr ? 'رفع صورة' : 'Upload Photo'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (!file) return
+                            setBulkAddPhotoName(file.name)
+                            const reader = new FileReader()
+                            reader.onload = () => setBulkAddPhotoUrl(String(reader.result || ''))
+                            reader.readAsDataURL(file)
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  {bulkAddPhotoUrl && (
+                    <div style={{ marginTop: 10, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                      <img
+                        src={bulkAddPhotoUrl}
+                        alt={bulkAddPhotoName}
+                        style={{ maxHeight: 150, borderRadius: 8, border: '1px solid var(--border)' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ minHeight: 30, fontSize: 12 }}
+                        onClick={() => {
+                          setBulkAddPhotoName('')
+                          setBulkAddPhotoUrl('')
+                        }}
+                      >
+                        Remove photo
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Paste / Type Items */}
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+                    {isAr ? '٢. الصق القائمة أو اكتب الأصناف الجديدة:' : '2. Paste from Excel / Notes or type new items (auto-parses live):'}
+                  </label>
+                  <textarea
+                    className="textarea"
+                    rows={5}
+                    style={{
+                      width: '100%',
+                      minHeight: 140,
+                      padding: '10px 12px',
+                      fontFamily: 'inherit',
+                      fontSize: 14,
+                      lineHeight: 1.5,
+                      boxSizing: 'border-box',
+                    }}
+                    placeholder={'Examples:\nWine Glass 24 pcs\nOld Fashion\t18\tpcs\nBlack Apron 12, Soup Spoon 30'}
+                    value={bulkAddText}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setBulkAddText(val)
+                      setParsedBulkAddRows(val.trim() ? parseBulkNewItems(val) : [])
+                    }}
+                  />
+                </div>
+
+                {/* 3. Preview Table */}
+                {parsedBulkAddRows.length > 0 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6, color: '#0e3a2a' }}>
+                      3. {isAr ? `الأصناف الجاهزة للإضافة (${parsedBulkAddRows.length}):` : `Items Ready to Add (${parsedBulkAddRows.length}):`}
+                    </div>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Item Name</th>
+                            <th>Category</th>
+                            <th>Subcategory</th>
+                            <th>Qty</th>
+                            <th>Unit</th>
+                            <th></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {parsedBulkAddRows.map((row, idx) => (
+                            <tr key={row.rowId}>
+                              <td>
+                                <input
+                                  type="text"
+                                  className="input"
+                                  style={{ minWidth: 140, fontSize: 12.5, fontWeight: 700 }}
+                                  value={row.name}
+                                  onChange={(e) => {
+                                    const next = [...parsedBulkAddRows]
+                                    next[idx] = { ...row, name: e.target.value }
+                                    setParsedBulkAddRows(next)
+                                  }}
+                                />
+                              </td>
+                              <td>
+                                <select
+                                  className="input"
+                                  style={{ fontSize: 12 }}
+                                  value={row.category}
+                                  onChange={(e) => {
+                                    const nextCat = e.target.value
+                                    const opts = getSubOptionsForCat(nextCat)
+                                    const next = [...parsedBulkAddRows]
+                                    next[idx] = { ...row, category: nextCat, subCategory: opts[0]?.id || '' }
+                                    setParsedBulkAddRows(next)
+                                  }}
+                                >
+                                  {invCategories.map((c) => (
+                                    <option key={c.id} value={c.id}>{c.label}</option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td>
+                                <select
+                                  className="input"
+                                  style={{ fontSize: 12 }}
+                                  value={row.subCategory}
+                                  onChange={(e) => {
+                                    const next = [...parsedBulkAddRows]
+                                    next[idx] = { ...row, subCategory: e.target.value }
+                                    setParsedBulkAddRows(next)
+                                  }}
+                                >
+                                  {getSubOptionsForCat(row.category).map((s) => (
+                                    <option key={s.id} value={s.id}>{s.label}</option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  className="input"
+                                  style={{ width: 68, fontWeight: 700 }}
+                                  value={row.qty}
+                                  onChange={(e) => {
+                                    const next = [...parsedBulkAddRows]
+                                    next[idx] = { ...row, qty: e.target.value }
+                                    setParsedBulkAddRows(next)
+                                  }}
+                                />
+                              </td>
+                              <td>
+                                <select
+                                  className="input"
+                                  style={{ fontSize: 12 }}
+                                  value={row.unit}
+                                  onChange={(e) => {
+                                    const next = [...parsedBulkAddRows]
+                                    next[idx] = { ...row, unit: e.target.value }
+                                    setParsedBulkAddRows(next)
+                                  }}
+                                >
+                                  <option value="pcs">pcs</option>
+                                  <option value="kg">kg</option>
+                                  <option value="L">L</option>
+                                  <option value="packs">packs</option>
+                                  <option value="box">box</option>
+                                </select>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{ minHeight: 28, padding: '2px 6px' }}
+                                  onClick={() => setParsedBulkAddRows(parsedBulkAddRows.filter((_, i) => i !== idx))}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button type="button" className="btn btn-outline" onClick={() => setShowAddModal(false)}>Cancel</button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={parsedBulkAddRows.length === 0}
+                    onClick={() => {
+                      for (const row of parsedBulkAddRows) {
+                        if (!row.name.trim()) continue
+                        const chosenSub = row.subCategory || getSubOptionsForCat(row.category)[0]?.id || row.category
+                        if (onAddCustomItem) {
+                          onAddCustomItem({
+                            branchId: activeBranch,
+                            name: row.name.trim(),
+                            spec: `${chosenSub} · Added via Bulk List${bulkAddPhotoName ? ` (${bulkAddPhotoName})` : ''}`,
+                            category: row.category === 'Food' || row.category === 'Drinks' ? row.category : 'Non-food',
+                            subType: chosenSub,
+                            subCategory: chosenSub,
+                            foodSub: row.category === 'Food' || row.category === 'Drinks' ? chosenSub : undefined,
+                            unit: row.unit || 'pcs',
+                            initialQty: Math.max(0, Number(row.qty || 0)),
+                            addedDate: newAddedDate.trim() || CAIRO_ADDED_DATE,
+                          })
+                        }
+                      }
+                      setShowAddModal(false)
+                    }}
+                  >
+                    <PlusCircle size={15} /> Add {parsedBulkAddRows.length} Item{parsedBulkAddRows.length === 1 ? '' : 's'} to Inventory
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
 
             <div style={{ marginBottom: 12 }}>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Item Name *:</label>
@@ -1358,6 +1737,8 @@ export default function InventoryView({
                 <PlusCircle size={15} /> Add Item
               </button>
             </div>
+              </div>
+            )}
           </div>
         </div>
       )}

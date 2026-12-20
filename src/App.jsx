@@ -861,7 +861,7 @@ export default function App() {
 
   const handleAddCustomItem = ({ branchId, name, spec, category, subType, unit, initialQty, addedDate, photo }) => {
     if (!name) return
-    const newId = `CUST-${Date.now().toString().slice(-5)}`
+    const newId = `CUST-${Date.now().toString().slice(-5)}-${Math.random().toString(36).slice(2, 6)}`
     const resolvedDate = (addedDate || '').trim() || (branchId === 'cairo' ? CAIRO_ADDED_DATE : '02 Dec, 2026')
     const newItem = {
       id: newId,

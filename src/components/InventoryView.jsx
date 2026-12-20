@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { AlertTriangle, CheckCircle2, Search, Package, Edit3, PlusCircle, Calendar, RotateCcw, Camera, FileText, Trash2 } from 'lucide-react'
+import * as XLSX from 'xlsx'
+import { AlertTriangle, CheckCircle2, Search, Package, Edit3, PlusCircle, Calendar, RotateCcw, Camera, FileText, Trash2, Upload } from 'lucide-react'
 import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
   CAIRO_ADDED_DATE,
@@ -11,6 +12,7 @@ import {
   getSmartItemEmoji,
   isItemPendingName,
   matchesSearchQuery,
+  normalizeArabicDigits,
   normalizeSearchText,
   translateProductNameAr,
   OPERATING_SUPPLIES_SUBS,
@@ -31,7 +33,7 @@ export default function InventoryView({
 }) {
   const isAr = lang === 'ar'
   const isOwner = role.id === 'owner'
-  const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery'
+  const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery' || role.id === 'owner' || role.id === 'cost_control' || role.id === 'receiving'
   const canEditInitial = role.id === 'manager' || role.id === 'owner'
 
   const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
@@ -264,83 +266,124 @@ export default function InventoryView({
 
   const parseDailyListLines = (rawText) => {
     const lines = String(rawText || '')
-      .split(/\r?\n|[;]+/)
-      .map((l) => l.trim())
-      .filter(Boolean)
+      .split(/\r?\n|[;،]+|,(?!\d)/)
+      .map((l) => l.replace(/\t+/g, ' ').trim())
+      .filter((l) => {
+        if (!l) return false
+        const low = l.toLowerCase()
+        // Skip common Excel/CSV header lines
+        if (/^(item|product|name|description|الصنف)\s+(qty|quantity|count|amount|الكمية)/.test(low)) return false
+        return true
+      })
 
     const reasonRules = [
-      { re: /\b(broken|broke|crack|cracked|shattered|разбит|побил|сломан|كسر)\b/i, label: 'Broken' },
+      { re: /\b(broken|broke|crack|cracked|shattered|разбит|побил|сломан|كسر|مكسور)\b/i, label: 'Broken' },
       { re: /\b(spoil|spoiled|expired|rotten|bad|испорт|протух|тухл|تالف)\b/i, label: 'Spoiled' },
       { re: /\b(missing|short|lack|не хват|недоста|ناقص)\b/i, label: 'Missing' },
       { re: /\b(lost|утерян|пропал|потеря|مفقود)\b/i, label: 'Lost' },
     ]
 
-    const activeStockItems = allCombinedItems.filter((it) => getItemStats(it).initialQty > 0 || it.isPoster)
+    const searchableItems = allCombinedItems
 
-    return lines.map((rawLine, idx) => {
-      let reason = 'Broken'
-      for (const r of reasonRules) {
-        if (r.re.test(rawLine)) {
-          reason = r.label
-          break
-        }
-      }
-
-      const qtyMatch = rawLine.match(/(\d+(?:[.,]\d+)?)/)
-      const qtyLost = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
-
-      const cleaned = rawLine
-        .toLowerCase()
-        .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
-        .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles|broken|broke|spoiled|spoil|expired|rotten|missing|lost|short|damaged|кг|гр|л|шт|уп|кор|побилось|разбито|испортилось|не хватает|утеряно)\b/gi, ' ')
-        .replace(/[-:–—•*.,/()]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-
-      const expandedTerms = expandArabicQuery(cleaned)
-      const tokens = cleaned.split(' ').filter((t) => t.length >= 2)
-      let bestItem = null
-      let bestScore = 0
-
-      for (const it of activeStockItems) {
-        const nameLow = (it.name || '').toLowerCase()
-        if (!cleaned) continue
-        if (nameLow === cleaned) {
-          bestItem = it
-          bestScore = 100
-          break
-        }
-        let score = 0
-        if (nameLow.includes(cleaned) || cleaned.includes(nameLow)) {
-          score += 50
-        }
-        for (const term of expandedTerms) {
-          if (term !== cleaned && nameLow.includes(term)) {
-            score += 40
+    return lines
+      .map((rawLine, idx) => {
+        const asciiLine = normalizeArabicDigits(rawLine)
+        let reason = 'Broken'
+        for (const r of reasonRules) {
+          if (r.re.test(asciiLine)) {
+            reason = r.label
+            break
           }
         }
-        for (const tok of tokens) {
-          if (nameLow.includes(tok)) score += 15
-        }
-        if (score > bestScore) {
-          bestScore = score
-          bestItem = it
-        }
-      }
 
-      if (!bestItem && activeStockItems.length > 0) {
-        bestItem = activeStockItems[0]
-      }
+        const qtyMatch = asciiLine.match(/(\d+(?:[.,]\d+)?)/)
+        const qtyLost = qtyMatch ? Number(qtyMatch[1].replace(',', '.')) : 1
 
-      return {
-        rowId: `dl-${idx}-${Date.now()}`,
-        rawLine,
-        itemId: bestItem?.id || '',
-        qtyLost: qtyLost > 0 ? qtyLost : 1,
-        reason,
-        matchedConfidence: bestScore,
-      }
-    })
+        const cleaned = asciiLine
+          .toLowerCase()
+          .replace(/(\d+(?:[.,]\d+)?)/g, ' ')
+          .replace(/\b(kg|g|gr|l|lt|ltr|ml|pcs|pc|pack|packs|box|boxes|btl|bottle|bottles|broken|broke|spoiled|spoil|expired|rotten|missing|lost|short|damaged|кг|гр|л|шт|уп|кор|побилось|разбито|испортилось|не хватает|утеряно)\b/gi, ' ')
+          .replace(/(كيلو|كجم|جم|جرام|لتر|مل|حبه|قطعه|علبه|كرتونه|كيس|زجاجه|عبوه|كسر|مكسور|تالف|ناقص|مفقود)/g, ' ')
+          .replace(/[-:–—•*.,/()]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+
+        if (!cleaned) return null
+
+        const normClean = normalizeSearchText(cleaned)
+        const expandedTerms = expandArabicQuery(cleaned)
+        const tokens = normClean.split(' ').filter((t) => t.length >= 2)
+        let bestItem = null
+        let bestScore = 0
+
+        for (const it of searchableItems) {
+          const nameLow = normalizeSearchText(it.name)
+          const nameArLow = normalizeSearchText(it.nameAr || translateProductNameAr(it.name))
+          const specLow = normalizeSearchText(it.spec || '')
+          if (nameLow === normClean || (nameArLow && nameArLow === normClean)) {
+            bestItem = it
+            bestScore = 100
+            break
+          }
+          let score = 0
+          if (nameLow.includes(normClean) || normClean.includes(nameLow)) score += 55
+          if (nameArLow && (nameArLow.includes(normClean) || normClean.includes(nameArLow))) score += 55
+          for (const term of expandedTerms) {
+            const nt = normalizeSearchText(term)
+            if (nt && nt !== normClean && (nameLow.includes(nt) || (nameArLow && nameArLow.includes(nt)))) {
+              score += 40
+            }
+          }
+          for (const tok of tokens) {
+            if (nameLow.includes(tok) || (nameArLow && nameArLow.includes(tok)) || specLow.includes(tok)) {
+              score += 15
+            }
+          }
+          if (score > 0 && getItemStats(it).initialQty > 0) score += 5
+          if (score > bestScore) {
+            bestScore = score
+            bestItem = it
+          }
+        }
+
+        if (!bestItem && searchableItems.length > 0) {
+          bestItem = searchableItems[0]
+        }
+
+        return {
+          rowId: `dl-${idx}-${Date.now()}`,
+          rawLine,
+          itemId: bestItem?.id || '',
+          qtyLost: qtyLost > 0 ? qtyLost : 1,
+          reason,
+          matchedConfidence: bestScore,
+        }
+      })
+      .filter(Boolean)
+  }
+
+  const handleExcelOrCsvBreakageUpload = async (file) => {
+    if (!file) return
+    try {
+      const buf = await file.arrayBuffer()
+      const wb = XLSX.read(buf, { type: 'array' })
+      const firstSheet = wb.SheetNames[0]
+      if (!firstSheet) return
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '' })
+      const formattedLines = rows
+        .map((r) =>
+          (Array.isArray(r) ? r : [])
+            .map((cell) => String(cell ?? '').trim())
+            .filter(Boolean)
+            .join(' ')
+        )
+        .filter(Boolean)
+      const combined = formattedLines.join('\n')
+      setDailyListText(combined)
+      setParsedListRows(parseDailyListLines(combined))
+    } catch (err) {
+      console.error('Excel parse error:', err)
+    }
   }
 
   // Period Totals across visible or non-food + all items for this restaurant
@@ -1342,31 +1385,50 @@ export default function InventoryView({
                 : 'Upload a photo of your handwritten daily walk-around list and/or type items below — we parse your text and update actual stock.'}
             </p>
 
-            {/* 1. Photo Upload */}
+            {/* 1. Photo & Excel/CSV Upload */}
             <div className="card" style={{ marginBottom: 12, padding: 12, background: 'var(--bg-subtle)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div>
-                  <strong style={{ fontSize: 13.5 }}>1. Handwritten List Photo (Optional)</strong>
+                  <strong style={{ fontSize: 13.5 }}>
+                    {isAr ? '١. رفع ملف إكسل / CSV أو صورة القائمة' : '1. Upload Excel / CSV File or Handwritten Photo'}
+                  </strong>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    Attach a photo of your paper notes from the shift.
+                    {isAr
+                      ? 'ارفع ملف Excel (.xlsx / .csv) ليتم تعبئة القائمة تلقائياً، أو أرفق صورة القائمة الورقية.'
+                      : 'Upload an Excel (.xlsx / .xls / .csv) file to auto-fill & match items, or attach a photo of your paper list.'}
                   </div>
                 </div>
-                <label className="btn btn-outline" style={{ cursor: 'pointer', minHeight: 36 }}>
-                  <Camera size={16} /> {dailyListPhotoName ? `📷 ${dailyListPhotoName}` : 'Upload List Photo'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      setDailyListPhotoName(file.name)
-                      const reader = new FileReader()
-                      reader.onload = () => setDailyListPhotoUrl(String(reader.result || ''))
-                      reader.readAsDataURL(file)
-                    }}
-                  />
-                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <label className="btn btn-outline" style={{ cursor: 'pointer', minHeight: 36, borderColor: '#0e3a2a', color: '#0e3a2a', fontWeight: 700 }}>
+                    <Upload size={16} /> {isAr ? 'استيراد Excel / CSV' : 'Import Excel / CSV'}
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv,.tsv,.txt"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (file) handleExcelOrCsvBreakageUpload(file)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                  <label className="btn btn-outline" style={{ cursor: 'pointer', minHeight: 36 }}>
+                    <Camera size={16} /> {dailyListPhotoName ? `📷 ${dailyListPhotoName}` : isAr ? 'رفع صورة' : 'Upload List Photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        setDailyListPhotoName(file.name)
+                        const reader = new FileReader()
+                        reader.onload = () => setDailyListPhotoUrl(String(reader.result || ''))
+                        reader.readAsDataURL(file)
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               {dailyListPhotoUrl && (
                 <div style={{ marginTop: 10, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
@@ -1390,10 +1452,12 @@ export default function InventoryView({
               )}
             </div>
 
-            {/* 2. Free-text Entry */}
+            {/* 2. Free-text / Excel Paste Entry (auto-parses live) */}
             <div style={{ marginBottom: 12 }}>
               <label style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                2. Write what broke, spoiled, or went missing (one item per line):
+                {isAr
+                  ? '٢. الصق من Excel أو اكتب القائمة (يتم المطابقة تلقائياً):'
+                  : '2. Paste from Excel / Notes or type breakage list (auto-matches live):'}
               </label>
               <textarea
                 className="textarea"
@@ -1409,13 +1473,17 @@ export default function InventoryView({
                   resize: 'vertical',
                   boxSizing: 'border-box',
                 }}
-                placeholder={'Examples:\n2 kg chicken breast spoiled\n3 beer stella broken\n1.5 L milk missing\n4 highball glass broken'}
+                placeholder={'Examples (or paste directly from Excel / WhatsApp):\nOld Fashion\t3\tBroken\n2 kg chicken breast spoiled\n3 beer stella broken\n4 highball glass broken'}
                 value={dailyListText}
-                onChange={(e) => setDailyListText(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setDailyListText(val)
+                  setParsedListRows(val.trim() ? parseDailyListLines(val) : [])
+                }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Supports any format: <code>2 kg chicken spoiled</code>, <code>coca-cola 4 broken</code>, <code>1 lamb shank lost</code>
+                  Supports Excel paste, CSV, commas &amp; lines (EN / AR): <code>2 wine glass broken</code>, <code>coca-cola 4 lost</code>
                 </span>
                 <button
                   type="button"
@@ -1423,7 +1491,7 @@ export default function InventoryView({
                   disabled={!dailyListText.trim()}
                   onClick={() => setParsedListRows(parseDailyListLines(dailyListText))}
                 >
-                  🔍 Parse Text &amp; Preview Stock Update
+                  🔍 {isAr ? 'تحديث المطابقة' : 'Refresh Match Preview'}
                 </button>
               </div>
             </div>
@@ -1457,21 +1525,24 @@ export default function InventoryView({
                             <td>
                               <select
                                 className="input"
-                                style={{ width: '100%', minWidth: 160, fontSize: 12.5 }}
+                                style={{
+                                  width: '100%',
+                                  minWidth: 160,
+                                  fontSize: 12.5,
+                                  borderColor: row.matchedConfidence === 0 ? '#f59e0b' : undefined,
+                                }}
                                 value={row.itemId}
                                 onChange={(e) => {
                                   const next = [...parsedListRows]
-                                  next[idx] = { ...row, itemId: e.target.value }
+                                  next[idx] = { ...row, itemId: e.target.value, matchedConfidence: 100 }
                                   setParsedListRows(next)
                                 }}
                               >
-                                {allCombinedItems
-                                  .filter((it) => getItemStats(it).initialQty > 0 || it.isPoster)
-                                  .map((it) => (
-                                    <option key={it.id} value={it.id}>
-                                      {it.name} ({getItemStats(it).availableQty} {it.unit})
-                                    </option>
-                                  ))}
+                                {allCombinedItems.map((it) => (
+                                  <option key={it.id} value={it.id}>
+                                    {it.name} ({getItemStats(it).availableQty} {it.unit})
+                                  </option>
+                                ))}
                               </select>
                             </td>
                             <td>
@@ -1576,6 +1647,8 @@ export default function InventoryView({
                       qtyLost: qty,
                       reason: row.reason,
                       note: `Daily List (${dailyListPhotoName ? `Photo: ${dailyListPhotoName} · ` : ''}"${row.rawLine}") · Physically checked on stock`,
+                      photoName: dailyListPhotoName,
+                      photoDataUrl: dailyListPhotoUrl,
                     })
                   }
                   setShowDailyListModal(false)

@@ -1503,9 +1503,30 @@ export default function App() {
     setState((prev) => {
       const matchedPos = prev.pos.filter((p) => idSet.has(p.id))
       const resolvedBranch = matchedPos[0]?.branchId || 'all'
+      const isSent = status === 'Sent to Supplier'
+      const sentTime = nowStr()
+      const nextDiscrepancies = isSent
+        ? (prev.discrepancies || []).map((d) => {
+            if (d.status === 'Closed') return d
+            const matchingPo = matchedPos.find(
+              (p) =>
+                p.branchId === d.branchId &&
+                String(p.itemName || '').trim().toLowerCase() === String(d.itemName || '').trim().toLowerCase()
+            )
+            if (!matchingPo) return d
+            return {
+              ...d,
+              status: 'Closed',
+              resolvedAt: sentTime,
+              resolutionNote: `Auto-resolved: reordered & sent to supplier (${matchingPo.id})`,
+              nextAction: `Auto-resolved via reorder ${matchingPo.id} sent to ${matchingPo.supplier || 'Supplier'}`,
+            }
+          })
+        : prev.discrepancies
       return {
         ...prev,
-        pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, status, sentAt: nowStr() } : p)),
+        pos: prev.pos.map((p) => (idSet.has(p.id) ? { ...p, status, sentAt: sentTime } : p)),
+        discrepancies: nextDiscrepancies,
         auditLog: appendAudit(prev, resolvedBranch, `${poId} marked ${status}`),
       }
     })
@@ -1798,7 +1819,9 @@ export default function App() {
           reportedBy: 'Cost Control Office',
           due: 'Immediate',
           nextAction: `Claim & Invoice ${p.deliveryNoteNo || ''} sent via WhatsApp to ${p.supplier || 'Supplier'} by Cost Control Office`,
-          status: 'Resent to Supplier (WhatsApp)',
+          status: 'Closed',
+          resolvedAt: nowStr(),
+          resolutionNote: 'Auto-resolved: claim sent to supplier via WhatsApp',
         }
         return {
           ...prev,
@@ -1834,7 +1857,9 @@ export default function App() {
                       invoicePhotoDataUrl: p.invoicePhotoDataUrl || d.invoicePhotoDataUrl,
                     }
                   : {}),
-                status: 'Resent to Supplier (WhatsApp)',
+                status: 'Closed',
+                resolvedAt: nowStr(),
+                resolutionNote: 'Auto-resolved: claim resent to supplier via WhatsApp',
                 nextAction: `Claim & Invoice ${p.deliveryNoteNo || d.deliveryNoteNo || ''} resent via WhatsApp to ${p.supplier || d.supplier || 'Supplier'} by Cost Control Office`,
               }
             : d
@@ -2670,6 +2695,7 @@ export default function App() {
               onNavigate={handleNavigate}
               onApproveOwnerLine={handleApproveOwnerLine}
               onRejectNeed={handleRejectNeed}
+              onResolveIssue={handleResolveDiscrepancy}
             />
           )}
 

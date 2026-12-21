@@ -119,6 +119,7 @@ export default function OverviewView({
   onNavigate,
   onApproveOwnerLine,
   onRejectNeed,
+  onResolveIssue,
 }) {
   const canSeePrices = role ? role.canViewPrices : true
   const isAllBranches = branchFilter === 'all'
@@ -211,10 +212,26 @@ export default function OverviewView({
     [scopedPrLines]
   )
 
-  const openShortagesAll = useMemo(
-    () => (state.discrepancies || []).filter((d) => matchBranch(d.branchId) && d.status !== 'Closed'),
-    [state.discrepancies, branchFilter]
-  )
+  const openShortagesAll = useMemo(() => {
+    return (state.discrepancies || []).filter((d) => {
+      if (!matchBranch(d.branchId)) return false
+      if (d.status === 'Closed' || d.status === 'Resent to Supplier (WhatsApp)') return false
+      // If a newer PO for the same item & branch was already sent to supplier, auto-treat as resolved
+      const linkedPO = (state.pos || []).find((p) => p.id === d.refDoc)
+      const linkedPR = linkedPO?.prId ? (state.prs || []).find((r) => r.id === linkedPO.prId) : null
+      const origTime = String(linkedPR?.createdAt || linkedPO?.sentAt || '')
+      const normItem = String(d.itemName || '').trim().toLowerCase()
+      const alreadyReordered = (state.pos || []).some(
+        (p) =>
+          p.id !== linkedPO?.id &&
+          p.branchId === d.branchId &&
+          String(p.itemName || '').trim().toLowerCase() === normItem &&
+          String(p.sentAt || p.createdAt || '') > origTime &&
+          /sent/i.test(String(p.status || ''))
+      )
+      return !alreadyReordered
+    })
+  }, [state.discrepancies, state.pos, state.prs, branchFilter])
 
   // 2. Date-filtered orders & requests grouped into Food, Drinks, Non-Daily
   const periodPOs = useMemo(
@@ -468,9 +485,11 @@ export default function OverviewView({
 
     const hasReorder = reorderedPOs.length > 0 || reorderedPRs.length > 0
 
+    const canResolve = role?.id === 'owner' || role?.id === 'cost_control' || role?.id === 'receiving'
+
     return (
       <div>
-        <div style={{ marginBottom: 14 }}>
+        <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-outline"
@@ -479,6 +498,24 @@ export default function OverviewView({
           >
             ← {lang === 'ar' ? 'الرجوع للملخص' : 'Back to Overview'}
           </button>
+
+          {canResolve && iss.status !== 'Closed' && onResolveIssue && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ minHeight: 36, fontSize: 13 }}
+              onClick={() => {
+                onResolveIssue(iss.id, {
+                  outcome: `Resolved by ${role?.actorName || 'Owner'}`,
+                  docRef: iss.refDoc || iss.id,
+                  note: 'Marked as resolved',
+                })
+                setSelectedIssue(null)
+              }}
+            >
+              <CheckCircle2 size={15} /> {lang === 'ar' ? 'تحديد كـ تم الحل (Resolved)' : 'Mark as Resolved'}
+            </button>
+          )}
         </div>
 
         {/* Header Summary Card */}

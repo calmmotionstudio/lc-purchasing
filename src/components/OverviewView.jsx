@@ -468,16 +468,6 @@ export default function OverviewView({
 
     const hasReorder = reorderedPOs.length > 0 || reorderedPRs.length > 0
 
-    // Chronological audit log events referencing this ISS / PO / PR
-    const relatedIds = [iss.id, linkedPO?.id, linkedPR?.id].filter(Boolean)
-    const chainLogs = (state.auditLog || [])
-      .filter((entry) => {
-        const txt = String(entry.action || '')
-        return relatedIds.some((id) => txt.includes(id))
-      })
-      .slice()
-      .reverse()
-
     return (
       <div>
         <div style={{ marginBottom: 14 }}>
@@ -657,36 +647,6 @@ export default function OverviewView({
             </div>
           </div>
         </div>
-
-        {/* Chronological Event Log */}
-        {chainLogs.length > 0 && (
-          <div className="card">
-            <div className="card-title">
-              <span>{lang === 'ar' ? 'سجل الأحداث الزمني' : 'Timeline Log'}</span>
-              <span className="pill pill-gray">{chainLogs.length}</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
-              {chainLogs.map((ev) => (
-                <div
-                  key={ev.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    padding: '6px 0',
-                    borderBottom: '1px dashed var(--border)',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div>
-                    <strong>{ev.actor}</strong>: {ev.action}
-                  </div>
-                  <span style={{ color: 'var(--text-muted)' }}>{ev.time}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     )
   }

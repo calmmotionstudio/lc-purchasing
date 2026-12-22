@@ -69,64 +69,53 @@ export function MyRequestsView({
   const [clarifyNote, setClarifyNote] = useState('')
   const [zoomedReqLine, setZoomedReqLine] = useState(null)
 
-  // ULTRA-SIMPLE TWO-PANE "MY ORDERS" FOR RECIPIENTS (Chef / Bartender / Butchery / Staff)
+  // CLEAN INLINE-EXPANDABLE "MY ORDERS" FOR RECIPIENTS (Chef / Bartender / Butchery / Staff)
   if (role.id === 'staff' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery') {
     const simpleCards = [
       ...prs.map((pr) => {
-        const namesSummary = pr.lines.map((l) => `${l.itemName} (${l.qty} ${l.unit})`).join(', ')
         const allRejected = pr.lines.length > 0 && pr.lines.every((l) => l.rejected)
         const someRejected = pr.lines.some((l) => l.rejected)
         const allApproved = pr.lines.length > 0 && pr.lines.every((l) => l.needApproved)
-        const firstRejectReason = pr.lines.find((l) => l.rejected && l.rejectionReason)?.rejectionReason
+        const firstRejectLine = pr.lines.find((l) => l.rejected)
+        const firstRejectReason = firstRejectLine?.rejectionReason || firstRejectLine?.rejectReason || ''
+        const rejectedBy = firstRejectLine?.rejectedBy || firstRejectLine?.owner || 'Cost Control Office'
         return {
           id: pr.id,
+          kind: 'PR',
+          branchId: pr.branchId,
+          date: pr.createdAt || pr.neededBy || '',
           title:
             pr.lines.length > 1
-              ? `${pr.createdAt.slice(5, 10)} · ${pr.lines.length} items: ${pr.lines.map((l) => l.itemName).join(', ')}`
-              : `${pr.createdAt.slice(5, 10)} · ${pr.lines[0]?.itemName || 'Order'}`,
+              ? `${pr.lines.length} items (${pr.lines.map((l) => (lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName)).slice(0, 2).join(', ')}${pr.lines.length > 2 ? '…' : ''})`
+              : `${lang === 'ar' ? pr.lines[0]?.itemNameAr || pr.lines[0]?.itemName : pr.lines[0]?.itemName || 'Order'} · ${pr.lines[0]?.qty || ''} ${pr.lines[0]?.unit || ''}`,
           emoji: pr.lines[0]?.emoji || '🛒',
           status: allRejected
-            ? lang === 'ar'
-              ? 'مرفوض'
-              : 'Rejected'
+            ? lang === 'ar' ? 'مرفوض' : 'Rejected'
             : someRejected
-            ? lang === 'ar'
-              ? 'مرفوض جزئياً'
-              : 'Partially Rejected'
+            ? lang === 'ar' ? 'مرفوض جزئياً' : 'Partially Rejected'
             : allApproved
-            ? lang === 'ar'
-              ? 'اتوافق عليه'
-              : 'Approved'
-            : lang === 'ar'
-            ? 'مستني موافقة'
-            : 'Waiting approval',
+            ? lang === 'ar' ? 'اتوافق عليه' : 'Approved'
+            : lang === 'ar' ? 'مستني موافقة' : 'Waiting approval',
           pillClass: allRejected || someRejected ? 'pill-red' : allApproved ? 'pill-green' : 'pill-amber',
           ordered: pr.lines.reduce((s, l) => s + Number(l.qty || 0), 0),
           received: 0,
-          unit: pr.lines.length > 1 ? 'items total' : pr.lines[0]?.unit || '',
-          itemName: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} Ordered Items` : pr.lines[0]?.itemName || pr.id,
+          unit: pr.lines.length > 1 ? 'items' : pr.lines[0]?.unit || '',
+          itemName: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} items` : pr.lines[0]?.itemName || pr.id,
           itemNameAr: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} أصناف` : pr.lines[0]?.itemNameAr || pr.id,
           lines: pr.lines,
-          namesSummary,
           buyer: 'Cost Control Office',
-          note: allRejected
+          rejectedBy,
+          rejectReason: firstRejectReason,
+          note: allRejected || someRejected
             ? lang === 'ar'
-              ? `تم رفض الطلب${firstRejectReason ? `: ${firstRejectReason}` : ''}`
-              : `Request rejected${firstRejectReason ? `: ${firstRejectReason}` : ''}`
-            : someRejected
-            ? lang === 'ar'
-              ? `بعض الأصناف مرفوضة${firstRejectReason ? ` (${firstRejectReason})` : ''}`
-              : `Some items rejected${firstRejectReason ? ` (${firstRejectReason})` : ''}`
-            : lang === 'ar'
-            ? 'في انتظار المراجعة والشراء'
-            : 'Waiting for Manager & Purchasing',
+              ? `مرفوض من ${rejectedBy}: ${firstRejectReason || 'تم الرفض من المشتريات'}`
+              : `Rejected by ${rejectedBy}: ${firstRejectReason || 'Rejected by Purchasing'}`
+            : allApproved
+            ? lang === 'ar' ? 'تم الاعتماد وجاري الإرسال للمورد' : 'Approved — sending to supplier'
+            : lang === 'ar' ? 'في انتظار مراجعة مكتب مراقبة التكاليف' : 'Waiting for Cost Control Office review',
           nextTask: allRejected
-            ? lang === 'ar'
-              ? 'مغلق (مرفوض)'
-              : 'Closed (Rejected)'
-            : lang === 'ar'
-            ? 'متابعة التوريد'
-            : 'Wait for delivery confirmation',
+            ? lang === 'ar' ? 'يمكنك إعادة طلب الصنف الآن' : 'You can reorder this item immediately below'
+            : lang === 'ar' ? 'متابعة التوريد' : 'Wait for supplier delivery',
           isShort: false,
           isRejected: allRejected || someRejected,
         }
@@ -136,8 +125,11 @@ export function MyRequestsView({
         const isShort = po.status === 'Part received' && missing > 0
         return {
           id: po.id,
-          title: `${po.expectedDate} · ${lang === 'ar' ? po.itemNameAr || po.itemName : po.itemName}`,
-          emoji: po.emoji,
+          kind: 'PO',
+          branchId: po.branchId,
+          date: po.sentAt || po.expectedDate || '',
+          title: `${lang === 'ar' ? po.itemNameAr || po.itemName : po.itemName} · ${po.orderedQty} ${po.unit}`,
+          emoji: po.emoji || '📦',
           status: isShort ? (lang === 'ar' ? 'ناقص' : 'Shortage') : po.status,
           pillClass: po.status === 'Received' ? 'pill-green' : isShort ? 'pill-amber' : 'pill-blue',
           ordered: po.orderedQty,
@@ -148,258 +140,262 @@ export function MyRequestsView({
           itemNameAr: po.itemNameAr || po.itemName,
           buyer: 'Cost Control Office',
           note: isShort
-            ? (lang === 'ar' ? 'المورد وعد يجيب الباقي بكرة' : 'Supplier promised remaining delivery tomorrow')
+            ? (lang === 'ar' ? 'المورد وعد يجيب الباقي' : 'Shortage reported — awaiting remaining delivery')
             : (lang === 'ar' ? `المورد: ${po.supplier}` : `Supplier: ${po.supplier}`),
           nextTask: isShort
-            ? (lang === 'ar' ? 'تأكيد استلام الباقي بكرة الساعة ١٢:٠٠' : 'Check remaining delivery tomorrow by 12:00')
+            ? (lang === 'ar' ? 'تأكيد استلام الباقي' : 'Confirm remaining delivery when it arrives')
+            : po.status === 'Received'
+            ? (lang === 'ar' ? 'تم الاستلام بالكامل' : 'Completed')
             : (lang === 'ar' ? 'متابعة الوصول' : 'Track arrival'),
           extraNotes: po.extraNotes || [],
           prId: po.prId,
           supplier: po.supplier,
           isShort,
+          isRejected: false,
         }
       }),
     ]
-    const activeCard = simpleCards.find((c) => c.id === selectedOrderId) || simpleCards[0]
 
     return (
       <div>
         <div className="page-header">
           <div>
             <h1 className="page-title">{lang === 'ar' ? 'طلباتي' : 'My orders'}</h1>
-            <p className="page-subtitle">{branchName(branchFilter, lang)}</p>
+            <p className="page-subtitle">
+              {branchName(branchFilter, lang)} · {lang === 'ar' ? 'اضغط على أي طلب لعرض التفاصيل' : 'Tap any order to open full details'}
+            </p>
           </div>
         </div>
-        <div className="grid-2">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {simpleCards.map((c) => (
-              <div
-                key={c.id}
-                className="card"
-                style={{
-                  cursor: 'pointer',
-                  borderColor: activeCard?.id === c.id ? 'var(--primary)' : 'var(--border)',
-                  background: activeCard?.id === c.id ? '#eff7f2' : '#fff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-                onClick={() => setSelectedOrderId(c.id)}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div className="item-thumb">{c.emoji}</div>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>{c.title}</div>
-                    <span className={`pill ${c.pillClass}`} style={{ marginTop: 4 }}>{translateStatus(c.status, lang)}</span>
-                  </div>
-                </div>
-                <span style={{ color: 'var(--text-light)', fontSize: 18 }}>›</span>
-              </div>
-            ))}
+
+        {simpleCards.length === 0 ? (
+          <div className="card" style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+            {lang === 'ar' ? 'لا توجد طلبات مسجلة بعد' : 'No orders yet.'}
           </div>
-
-          {activeCard && (
-            <div className="card">
-              <h2 style={{ margin: '0 0 14px', fontSize: 22 }}>
-                {activeCard.isShort
-                  ? (lang === 'ar' ? `ناقص ${activeCard.missing} ${activeCard.unit}` : `Missing ${activeCard.missing} ${activeCard.unit}`)
-                  : (lang === 'ar' ? activeCard.itemNameAr : activeCard.itemName)}
-              </h2>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-                <div className="item-thumb" style={{ width: 64, height: 64, fontSize: 34 }}>{activeCard.emoji}</div>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>{lang === 'ar' ? 'طلبنا:' : 'Ordered:'}</span>
-                    <strong>
-                      {activeCard.lines && activeCard.lines.length > 1
-                        ? `${activeCard.lines.length} items`
-                        : `${activeCard.ordered} ${activeCard.unit}`}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>{lang === 'ar' ? 'استلمنا:' : 'Received:'}</span>
-                    <strong>{activeCard.received} {activeCard.lines && activeCard.lines.length > 1 ? 'items' : activeCard.unit}</strong>
-                  </div>
-                  {activeCard.isShort && (
-                    <div className="pill pill-red" style={{ justifyContent: 'space-between', marginTop: 2 }}>
-                      <span>{lang === 'ar' ? 'ناقص:' : 'Missing:'}</span>
-                      <strong>{activeCard.missing} {activeCard.unit}</strong>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {simpleCards.map((c) => {
+              const isOpen = selectedOrderId === c.id
+              return (
+                <div
+                  key={c.id}
+                  className="card"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    borderColor: c.isRejected ? '#fecaca' : isOpen ? 'var(--primary)' : 'var(--border)',
+                  }}
+                >
+                  {/* Tap-to-Expand Header */}
+                  <div
+                    onClick={() => setSelectedOrderId(isOpen ? null : c.id)}
+                    style={{
+                      cursor: 'pointer',
+                      padding: '12px 14px',
+                      background: c.isRejected ? '#fef2f2' : isOpen ? '#f4faf6' : '#fff',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0, flex: 1 }}>
+                      <div className="item-thumb" style={{ flexShrink: 0 }}>{c.emoji}</div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 14.5, color: 'var(--text-main)' }}>{c.title}</strong>
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                          {c.id} · {c.date || '—'}
+                        </div>
+                        {c.isRejected && c.rejectReason && (
+                          <div style={{ fontSize: 12, color: '#b42318', fontWeight: 700, marginTop: 4 }}>
+                            ✕ {c.rejectedBy}: {c.rejectReason}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </div>
-              </div>
-
-              {activeCard.lines && activeCard.lines.length > 0 && (
-                <div className="card" style={{ background: 'var(--bg-subtle)', padding: 12, marginBottom: 14 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
-                    {lang === 'ar' ? `الأصناف المطلوبة (${activeCard.lines.length})` : `Ordered Items (${activeCard.lines.length})`}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                      <span className={`pill ${c.pillClass}`}>{translateStatus(c.status, lang)}</span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: 15, fontWeight: 700 }}>
+                        {isOpen ? '▾' : '▸'}
+                      </span>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {activeCard.lines.map((l) => (
+
+                  {/* Inline Expanded Details */}
+                  {isOpen && (
+                    <div style={{ padding: '12px 14px 14px', borderTop: '1px solid var(--border)', background: '#fff' }}>
+                      {/* Order Path Summary */}
                       <div
-                        key={l.lineId}
                         style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 8,
-                          padding: '6px 8px',
-                          background: '#fff',
-                          borderRadius: 8,
-                          border: '1px solid var(--border)',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          marginBottom: 12,
+                          background: c.isRejected ? '#fef2f2' : '#f0fdf4',
+                          border: `1px solid ${c.isRejected ? '#fecaca' : '#bbf7d0'}`,
                           fontSize: 13,
                         }}
                       >
-                        <div>
-                          <strong>{l.emoji || '📦'} {lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName}</strong>
-                          {l.priority === 'Urgent' && (
-                            <span className="pill pill-red" style={{ marginInlineStart: 6, fontSize: 10.5, padding: '1px 6px' }}>Urgent</span>
-                          )}
-                          {l.note && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{l.note}</div>}
-                          {l.rejected && (
-                            <div style={{ fontSize: 12, color: '#b42318', fontWeight: 600, marginTop: 3 }}>
-                              ✕ {lang === 'ar' ? `مرفوض من ${l.owner || 'مكتب مراقبة التكاليف'}:` : `Rejected by ${l.owner || 'Cost Control Office'}:`}{' '}
-                              {l.rejectionReason || (lang === 'ar' ? 'تم الرفض من المشتريات' : 'Rejected by Purchasing')}
+                        <div style={{ fontWeight: 700, color: c.isRejected ? '#991b1b' : '#166534' }}>
+                          {c.note}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                          {lang === 'ar' ? 'المسؤول:' : 'Handled by:'} <strong>{c.buyer}</strong> · {c.nextTask}
+                        </div>
+                      </div>
+
+                      {/* Ordered Items Breakdown (for PRs) */}
+                      {c.lines && c.lines.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+                          <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--text-muted)' }}>
+                            {lang === 'ar' ? `الأصناف المطلوبة (${c.lines.length}):` : `Ordered Items (${c.lines.length}):`}
+                          </div>
+                          {c.lines.map((l) => (
+                            <div
+                              key={l.lineId}
+                              style={{
+                                padding: '10px 12px',
+                                borderRadius: 10,
+                                border: `1px solid ${l.rejected ? '#fecaca' : 'var(--border)'}`,
+                                background: l.rejected ? '#fffafa' : '#fafafa',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 6,
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                                  {l.emoji || '📦'} {lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName}
+                                  <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}> · {l.qty} {l.unit}</span>
+                                </div>
+                                <span
+                                  className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}
+                                  style={{ fontSize: 11 }}
+                                >
+                                  {l.rejected ? (lang === 'ar' ? 'مرفوض' : 'Rejected') : l.stage}
+                                </span>
+                              </div>
+
+                              {l.note && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{l.note}</div>}
+
+                              {l.rejected && (
+                                <div
+                                  style={{
+                                    padding: '8px 10px',
+                                    borderRadius: 8,
+                                    background: '#fee2e2',
+                                    color: '#991b1b',
+                                    fontSize: 12.5,
+                                    fontWeight: 600,
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    flexWrap: 'wrap',
+                                  }}
+                                >
+                                  <span>
+                                    ✕ {lang === 'ar' ? `سبب الرفض (${l.rejectedBy || l.owner || 'Cost Control Office'}):` : `Reason (${l.rejectedBy || l.owner || 'Cost Control Office'}):`}{' '}
+                                    {l.rejectionReason || l.rejectReason || (lang === 'ar' ? 'تم الرفض من المشتريات' : 'Rejected by Purchasing')}
+                                  </span>
+                                  {onOrderAgain && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary"
+                                      style={{ minHeight: 32, fontSize: 12, padding: '4px 12px' }}
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        onOrderAgain(l, c.branchId || branchFilter)
+                                      }}
+                                    >
+                                      🔁 {lang === 'ar' ? 'اطلب تاني الآن' : 'Reorder This Item'}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        /* Single PO Breakdown */
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10, padding: '10px 12px', background: '#fafafa', borderRadius: 10, border: '1px solid var(--border)', marginBottom: 12, fontSize: 13 }}>
+                          <div>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{lang === 'ar' ? 'المطلوب' : 'Ordered'}</div>
+                            <strong>{c.ordered} {c.unit}</strong>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{lang === 'ar' ? 'المستلم' : 'Received'}</div>
+                            <strong>{c.received} {c.unit}</strong>
+                          </div>
+                          {c.supplier && (
+                            <div>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{lang === 'ar' ? 'المورد' : 'Supplier'}</div>
+                              <strong>{c.supplier}</strong>
                             </div>
                           )}
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                          <strong>{l.qty} {l.unit}</strong>
-                          <span
-                            className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}
-                            style={{ fontSize: 11 }}
-                          >
-                            {l.rejected
-                              ? lang === 'ar' ? 'مرفوض' : 'Rejected'
-                              : l.stage}
-                          </span>
-                          {l.rejected && onOrderAgain && !isBuyerRole && role.id !== 'owner' && role.id !== 'cost_control' && (
+                      )}
+
+                      {noteInputOpen && (
+                        <div className="card" style={{ background: 'var(--bg-subtle)', marginBottom: 10, padding: 10 }}>
+                          <input
+                            className="input"
+                            style={{ width: '100%', marginBottom: 8 }}
+                            placeholder={lang === 'ar' ? 'اكتب ملاحظة...' : 'Write a note...'}
+                            value={noteText}
+                            onChange={(e) => setNoteText(e.target.value)}
+                          />
+                          <div style={{ display: 'flex', gap: 8 }}>
                             <button
-                              type="button"
-                              className="btn btn-outline"
-                              style={{ minHeight: 28, fontSize: 11.5, padding: '2px 10px' }}
-                              onClick={() => onOrderAgain(l, activeCard.branchId)}
+                              className="btn btn-primary"
+                              style={{ minHeight: 32, fontSize: 12.5 }}
+                              disabled={!noteText.trim()}
+                              onClick={() => {
+                                onAddOrderNote(c.id, noteText.trim())
+                                setNoteText('')
+                                setNoteInputOpen(false)
+                              }}
                             >
-                              🔁 {lang === 'ar' ? 'اطلب تاني' : 'Order Again'}
+                              Save note
                             </button>
-                          )}
+                            <button className="btn btn-outline" style={{ minHeight: 32, fontSize: 12.5 }} onClick={() => setNoteInputOpen(false)}>
+                              Cancel
+                            </button>
+                          </div>
                         </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ minHeight: 34, fontSize: 12.5 }}
+                          onClick={() => onAskForUpdate(c.id, c.itemName)}
+                        >
+                          {lang === 'ar' ? 'اسأل على التحديث' : 'Ask for update'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ minHeight: 34, fontSize: 12.5 }}
+                          onClick={() => setNoteInputOpen((v) => !v)}
+                        >
+                          📎 {lang === 'ar' ? 'إضافة ملاحظة' : 'Add note'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ minHeight: 34, fontSize: 12.5 }}
+                          onClick={() => onNavigate('new_request')}
+                        >
+                          🔁 {lang === 'ar' ? 'طلب جديد' : 'New order'}
+                        </button>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="notice notice-green" style={{ marginBottom: 12, fontWeight: 600 }}>
-                {activeCard.note}
-              </div>
-              <div style={{ fontSize: 13.5, display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
-                <div>👤 {lang === 'ar' ? 'مين متابعها؟' : 'Who is handling it?'} <strong>{activeCard.buyer} · Purchasing</strong></div>
-                <div>📅 {lang === 'ar' ? 'التحديث الجاي:' : 'Next update due:'} <strong>{activeCard.nextTask}</strong></div>
-              </div>
-
-              {/* Monobank-style Timeline (Screenshot #2) */}
-              <div className="card" style={{ background: 'var(--bg-subtle)', padding: 14, marginBottom: 14 }}>
-                <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 10 }}>{lang === 'ar' ? 'خطوات الطلب' : 'Timeline'}</div>
-                <div className="timeline-list">
-                  <div className="timeline-item">
-                    <span className="timeline-dot" />
-                    <span>
-                      {['Waiting approval', 'Pending Manager', 'Need review', 'Pending'].includes(activeCard.status)
-                        ? lang === 'ar'
-                          ? 'تم إرسال الطلب لمكتب مراقبة التكاليف (في انتظار الموافقة)'
-                          : 'Request sent to Cost Control Office (awaiting approval)'
-                        : lang === 'ar'
-                        ? 'الطلب اتبعت للمورد'
-                        : 'Order sent to supplier'}
-                    </span>
-                  </div>
-                  {activeCard.received > 0 && (
-                    <div className="timeline-item"><span className="timeline-dot" /><span><strong>{activeCard.received} {activeCard.unit}</strong> {lang === 'ar' ? 'استلمناهم' : 'accepted'}</span></div>
+                    </div>
                   )}
-                  {activeCard.isShort && (
-                    <div className="timeline-item"><span className="timeline-dot" /><span><strong>{lang === 'ar' ? `ناقص ${activeCard.missing} ${activeCard.unit}` : `Missing ${activeCard.missing} ${activeCard.unit} reported`}</strong></span></div>
-                  )}
-                  {(activeCard.extraNotes || []).map((n, i) => (
-                    <div key={i} className="timeline-item"><span className="timeline-dot" /><span>{n.text} <span style={{ color: 'var(--text-light)', fontSize: 12 }}>({n.time})</span></span></div>
-                  ))}
-                  <div className="timeline-item"><span className="timeline-dot pending" /><span style={{ color: 'var(--text-muted)' }}>{activeCard.nextTask}</span></div>
                 </div>
-              </div>
-
-              {activeCard.isShort && (
-                <div className="notice notice-amber" style={{ marginBottom: 14, alignItems: 'center' }}>
-                  <span style={{ fontSize: 20 }}>🍅</span>
-                  <strong>{lang === 'ar' ? 'الطلب هيفضل مفتوح لحد ما الباقي يوصل.' : 'The order stays open until resolved.'}</strong>
-                </div>
-              )}
-
-              {noteInputOpen && (
-                <div className="card" style={{ background: 'var(--bg-subtle)', marginBottom: 12 }}>
-                  <input
-                    className="input"
-                    style={{ width: '100%', marginBottom: 8 }}
-                    placeholder={lang === 'ar' ? 'اكتب ملاحظة أو اسم صورة...' : 'Write a note or attach photo filename...'}
-                    value={noteText}
-                    onChange={(e) => setNoteText(e.target.value)}
-                  />
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      className="btn btn-primary"
-                      disabled={!noteText.trim()}
-                      onClick={() => {
-                        onAddOrderNote(activeCard.id, noteText.trim())
-                        setNoteText('')
-                        setNoteInputOpen(false)
-                      }}
-                    >
-                      Save note
-                    </button>
-                    <button className="btn btn-outline" onClick={() => setNoteInputOpen(false)}>Cancel</button>
-                  </div>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <button className="btn btn-primary btn-lg btn-full" onClick={() => onAskForUpdate(activeCard.id, activeCard.itemName)}>
-                  {lang === 'ar' ? 'اسأل على التحديث' : 'Ask for update'}
-                </button>
-                <button className="btn btn-outline btn-lg btn-full" onClick={() => setNoteInputOpen((v) => !v)}>
-                  📎 {lang === 'ar' ? 'إضافة صورة أو ملاحظة' : 'Add a photo or note'}
-                </button>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 4 }}>
-                  <button
-                    type="button"
-                    style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', textDecoration: 'underline', cursor: 'pointer', fontSize: 13 }}
-                    onClick={() => setShowOriginalModal(true)}
-                  >
-                    {lang === 'ar' ? 'عرض الطلب الأصلي' : 'View original order'}
-                  </button>
-                  <button
-                    type="button"
-                    style={{ border: 'none', background: 'transparent', color: 'var(--text-main)', fontWeight: 600, cursor: 'pointer', fontSize: 13 }}
-                    onClick={() => onNavigate('new_request')}
-                  >
-                    {lang === 'ar' ? 'اطلب تاني' : 'Repeat as new order'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {showOriginalModal && activeCard && (
-          <div className="modal-backdrop" onClick={() => setShowOriginalModal(false)}>
-            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-              <h2 style={{ marginTop: 0 }}>Original Order — {activeCard.id}</h2>
-              <p className="page-subtitle">Linked PR: {activeCard.prId || activeCard.id} · Supplier: {activeCard.supplier || 'Pending'}</p>
-              <div style={{ margin: '12px 0', fontSize: 14 }}>
-                <div>Item: <strong>{activeCard.itemName}</strong></div>
-                <div>Ordered: <strong>{activeCard.ordered} {activeCard.unit}</strong></div>
-                <div>Accepted: <strong>{activeCard.received} {activeCard.unit}</strong></div>
-              </div>
-              <button className="btn btn-primary" onClick={() => setShowOriginalModal(false)}>Close</button>
-            </div>
+              )
+            })}
           </div>
         )}
       </div>
@@ -2317,55 +2313,44 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
           </div>
         </div>
         {openRejected && (
-          <div className="table-wrap mobile-stack-table" style={{ border: 'none' }}>
-            <table>
-              <thead>
-                <tr>
-                  <th>{lang === 'ar' ? 'التاريخ / رقم الطلب' : 'Date / Request #'}</th>
-                  <th>{lang === 'ar' ? 'المطعم والطالب' : 'Restaurant & Requester'}</th>
-                  <th>{lang === 'ar' ? 'الصنف والكمية' : 'Item & Qty'}</th>
-                  <th>{lang === 'ar' ? 'مرفوض من / السبب' : 'Rejected By & Reason'}</th>
-                  <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rejectedLines.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)' }}>
-                      {lang === 'ar' ? 'لا توجد طلبات مرفوضة.' : 'No rejected requests recorded.'}
-                    </td>
-                  </tr>
-                ) : (
-                  rejectedLines.map((rl) => (
-                    <tr key={`rej-${rl.prId}-${rl.lineId}`}>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>{rl.prId}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{rl.rejectedAt || rl.createdAt || '—'}</div>
-                      </td>
-                      <td>
-                        <div><strong>{branchName(rl.branchId, lang)}</strong></div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{rl.requestedBy}</div>
-                      </td>
-                      <td>
-                        <strong>{rl.emoji || '📦'} {lang === 'ar' ? translateProductNameAr(rl.itemNameAr || rl.itemName) : rl.itemName}</strong>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {rl.qty} {rl.unit} · {rl.category || 'Item'}
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{rl.rejectedBy || rl.owner || 'Cost Control Office'}</div>
-                        <div style={{ fontSize: 12, color: '#b42318', fontWeight: 600 }}>
-                          {rl.rejectionReason || (lang === 'ar' ? 'لم يُذكر سبب' : 'No reason specified')}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="pill pill-red">✕ {lang === 'ar' ? 'مرفوض' : 'Rejected'}</span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {rejectedLines.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: 18, color: 'var(--text-muted)' }}>
+                {lang === 'ar' ? 'لا توجد طلبات مرفوضة.' : 'No rejected requests recorded.'}
+              </div>
+            ) : (
+              rejectedLines.map((rl) => (
+                <div
+                  key={`rej-${rl.prId}-${rl.lineId}`}
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    border: '1px solid #fecaca',
+                    background: '#fffafa',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+                    <div>
+                      <strong style={{ fontSize: 14.5 }}>
+                        {rl.emoji || '📦'} {lang === 'ar' ? translateProductNameAr(rl.itemNameAr || rl.itemName) : rl.itemName}
+                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}> · {rl.qty} {rl.unit}</span>
+                      </strong>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {rl.prId} · {branchName(rl.branchId, lang)} · {rl.requestedBy} · {rl.rejectedAt || rl.createdAt || '—'}
+                      </div>
+                    </div>
+                    <span className="pill pill-red">✕ {lang === 'ar' ? 'مرفوض' : 'Rejected'}</span>
+                  </div>
+                  <div style={{ padding: '7px 10px', borderRadius: 8, background: '#fee2e2', color: '#991b1b', fontSize: 12.5, fontWeight: 600 }}>
+                    {lang === 'ar' ? `السبب (${rl.rejectedBy || rl.owner || 'Cost Control Office'}):` : `Reason (${rl.rejectedBy || rl.owner || 'Cost Control Office'}):`}{' '}
+                    {rl.rejectionReason || rl.rejectReason || (lang === 'ar' ? 'لم يُذكر سبب' : 'No reason specified')}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
       </div>

@@ -375,7 +375,7 @@ export default function OverviewView({
         refDoc: l.prId,
         branchId: l.branchId,
         itemName: `${lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName} (${l.qty} ${l.unit})`,
-        detail: l.rejectReason || (lang === 'ar' ? 'مرفوض' : 'Rejected'),
+        detail: `${l.rejectedBy || l.owner || 'Cost Control Office'}: ${l.rejectionReason || l.rejectReason || (lang === 'ar' ? 'مرفوض' : 'Rejected')}`,
         status: 'Rejected',
         date: l.rejectedAt || l.createdAt || '—',
       }))

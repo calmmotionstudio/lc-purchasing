@@ -2367,7 +2367,7 @@ export default function App() {
     {
       id: 'my_requests',
       label:
-        role.id === 'receiving'
+        role.id === 'receiving' || role.id === 'cost_control'
           ? lang === 'ar'
             ? 'الطلبات الواردة'
             : 'Requests'
@@ -2377,7 +2377,7 @@ export default function App() {
             : 'Requests & Orders'
           : t.myRequests,
       icon: FileText,
-      badge: role.id === 'receiving' && pendingRequestsCount > 0 ? pendingRequestsCount : 0,
+      badge: (role.id === 'receiving' || role.id === 'cost_control') && pendingRequestsCount > 0 ? pendingRequestsCount : 0,
     },
     { id: 'purchasing', label: t.purchasing, icon: ShoppingCart },
     {
@@ -2392,7 +2392,7 @@ export default function App() {
     {
       id: 'deliveries',
       label:
-        role.id === 'receiving'
+        role.id === 'receiving' || role.id === 'cost_control'
           ? lang === 'ar'
             ? 'الاستلام والمخالفات'
             : 'Receive Deliveries'
@@ -2784,7 +2784,7 @@ export default function App() {
           {activeTab === 'claims' && (
             <ClaimsView
               state={state}
-              branchFilter={role.id === 'receiving' ? 'all' : branchFilter}
+              branchFilter={role.id === 'receiving' || role.id === 'cost_control' ? 'all' : branchFilter}
               lang={lang}
               onResendClaimToSupplier={handleResendClaimToSupplier}
               onResolveDiscrepancy={handleResolveDiscrepancy}

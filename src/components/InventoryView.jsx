@@ -34,7 +34,7 @@ export default function InventoryView({
   const isAr = lang === 'ar'
   const isOwner = role.id === 'owner'
   const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery' || role.id === 'owner' || role.id === 'cost_control' || role.id === 'receiving'
-  const canEditInitial = role.id === 'manager' || role.id === 'owner'
+  const canEditInitial = role.id === 'manager' || role.id === 'owner' || role.id === 'cost_control' || role.id === 'receiving'
 
   const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
   const [ownerBranchPicked, setOwnerBranchPicked] = useState(() => !isOwner || Boolean(branchFilter && branchFilter !== 'all'))
@@ -525,7 +525,7 @@ export default function InventoryView({
           </p>
         </div>
         <div className="inv-action-row">
-          {(role.id === 'manager' || role.id === 'receiving') && !needsBranchPick && (
+          {(role.id === 'manager' || role.id === 'receiving' || role.id === 'cost_control') && !needsBranchPick && (
             <button
               type="button"
               className="btn btn-primary"

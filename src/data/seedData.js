@@ -30,8 +30,8 @@ export const ROLES = [
     canRequestReport: false,
     defaultTab: 'overview',
     navTabs: ['overview', 'my_requests', 'inventory', 'purchasing', 'deliveries', 'claims', 'transfers', 'price_review', 'price_compare', 'stock_checks', 'accounting', 'history'],
-    scopeNoteEn: 'Full visibility across all branches. Views daily food/bar requests (read-only); approves, rejects, or escalates other orders to Owner.',
-    scopeNoteAr: 'صلاحية متابعة كاملة عبر جميع الفروع. عرض طلبات التشغيل اليومية فقط، واعتماد أو رفض أو تصعيد باقي الطلبات للمالك.',
+    scopeNoteEn: 'Full access across all branches: views & edits inventory, adds items, approves/rejects/escalates requests, sends POs via WhatsApp, claims & transfers.',
+    scopeNoteAr: 'صلاحية كاملة عبر جميع الفروع: تعديل وإضافة أصناف المخزون، اعتماد أو رفض أو تصعيد الطلبات، إرسال أوامر الشراء عبر واتساب، والشكاوى والتحويلات.',
   },
   {
     id: 'manager',

@@ -33,7 +33,7 @@ export function MyRequestsView({
   onNavigate,
 }) {
   const canSeePrices = role.canViewPrices
-  const isBuyerRole = role.id === 'receiving' || role.id === 'purchasing'
+  const isBuyerRole = role.id === 'receiving' || role.id === 'purchasing' || role.id === 'cost_control'
   const prs = state.prs
     .filter((p) => isBuyerRole || branchFilter === 'all' || p.branchId === branchFilter)
     .map((p) => ({
@@ -575,7 +575,7 @@ export function MyRequestsView({
           <h1 className="page-title">
             {role.id === 'owner'
               ? (lang === 'ar' ? 'الطلبات وأوامر الشراء' : 'Branch Requests & Orders')
-              : role.id === 'receiving'
+              : role.id === 'receiving' || role.id === 'cost_control'
               ? (lang === 'ar' ? 'الطلبات الواردة من الفروع' : 'Requests')
               : (lang === 'ar' ? 'طلباتي' : 'Branch Requests (PRs)')}
           </h1>
@@ -786,11 +786,7 @@ export function MyRequestsView({
                           )}
                         </td>
                         <td>
-                          {role.id === 'cost_control' && ['Food', 'Drinks'].includes(l.category) ? (
-                            <span className="pill pill-gray" style={{ fontSize: 12 }}>
-                              {lang === 'ar' ? 'طلب يومي · عرض فقط' : 'Daily request · View only'}
-                            </span>
-                          ) : !l.needApproved && !l.rejected && !l.escalatedToOwner && role.canApproveNeed ? (
+                          {!l.needApproved && !l.rejected && !l.escalatedToOwner && role.canApproveNeed ? (
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               <button
                                 className="btn btn-primary"
@@ -798,9 +794,7 @@ export function MyRequestsView({
                                 onClick={() => onApproveNeed(pr.id, l.lineId)}
                               >
                                 <CheckCircle2 size={14} />{' '}
-                                {role.id === 'cost_control'
-                                  ? lang === 'ar' ? 'موافقة (← مكتب مراقبة التكاليف)' : 'Approve (→ Cost Control Office)'
-                                  : lang === 'ar' ? 'موافقة' : 'Approve need'}
+                                {lang === 'ar' ? 'موافقة' : 'Approve need'}
                               </button>
                               {role.id === 'cost_control' && onEscalateToOwner && (
                                 <button
@@ -1008,7 +1002,7 @@ export function MyRequestsView({
                         )}
                       </div>
 
-                      {!(role.id === 'cost_control' && ['Food', 'Drinks'].includes(l.category)) && !l.needApproved && !l.rejected && !l.escalatedToOwner && role.canApproveNeed && (
+                      {!l.needApproved && !l.rejected && !l.escalatedToOwner && role.canApproveNeed && (
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button
                             type="button"
@@ -1221,7 +1215,7 @@ export function MyRequestsView({
 }
 
 export function TransfersView({ state, branchFilter, role, lang, onCreateTransfer, onAcceptTransfer }) {
-  const isBranchLocked = Boolean(branchFilter && branchFilter !== 'all' && role?.id !== 'owner' && role?.id !== 'receiving')
+  const isBranchLocked = Boolean(branchFilter && branchFilter !== 'all' && role?.id !== 'owner' && role?.id !== 'receiving' && role?.id !== 'cost_control')
   const [direction, setDirection] = useState('incoming') // 'incoming' = my branch receives (Dest locked); 'outgoing' = my branch sends (Source locked)
   const isDestLocked = isBranchLocked && direction === 'incoming'
   const isSourceLocked = isBranchLocked && direction === 'outgoing'

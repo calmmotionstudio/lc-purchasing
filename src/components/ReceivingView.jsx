@@ -7,7 +7,7 @@ import { translateProductNameAr, translateUnitAr } from '../data/inventoryUtils'
 
 export default function ReceivingView({ state, branchFilter, role, lang, t, onConfirmReceipt, onResolveDiscrepancy, onResendClaimToSupplier, onSaveReceivingReport }) {
   const canSeePrices = role.canViewPrices
-  const isPurchasing = role.id === 'purchasing' || role.id === 'receiving'
+  const isPurchasing = role.id === 'purchasing' || role.id === 'receiving' || role.id === 'cost_control'
   const allBranchPOs = state.pos.filter(
     (p) => (branchFilter === 'all' || p.branchId === branchFilter) && isCategoryAllowedForRole(p.category, role)
   )

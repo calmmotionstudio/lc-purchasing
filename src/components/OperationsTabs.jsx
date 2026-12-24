@@ -38,9 +38,15 @@ export function MyRequestsView({
     .filter((p) => isBuyerRole || branchFilter === 'all' || p.branchId === branchFilter)
     .map((p) => ({
       ...p,
-      lines: (p.lines || []).filter(
-        (l) => isCategoryAllowedForRole(l.category, role) && (!isBuyerRole || (l.stage !== 'PO Sent (WhatsApp)' && !l.rejected))
-      ),
+      lines: (p.lines || []).filter((l) => {
+        if (!isCategoryAllowedForRole(l.category, role)) return false
+        if (isBuyerRole && (l.stage === 'PO Sent (WhatsApp)' || l.rejected)) return false
+        // Non-Food / Non-Drinks requests must be approved by Cost Control (or Owner) first before Cost Control Office sees them
+        if (role.id === 'receiving' && !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category) && !l.needApproved) {
+          return false
+        }
+        return true
+      }),
     }))
     .filter((p) => p.lines.length > 0)
   const branchPOs = state.pos.filter(
@@ -794,7 +800,9 @@ export function MyRequestsView({
                                 onClick={() => onApproveNeed(pr.id, l.lineId)}
                               >
                                 <CheckCircle2 size={14} />{' '}
-                                {lang === 'ar' ? 'موافقة' : 'Approve need'}
+                                {role.id === 'cost_control' && !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category)
+                                  ? lang === 'ar' ? 'موافقة (← مكتب مراقبة التكاليف)' : 'Approve (→ Cost Control Office)'
+                                  : lang === 'ar' ? 'موافقة' : 'Approve need'}
                               </button>
                               {role.id === 'cost_control' && onEscalateToOwner && (
                                 <button

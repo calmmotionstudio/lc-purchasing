@@ -1191,7 +1191,7 @@ export function classifyOperatingOrAsset(item) {
   if (/(furniture|table\b|chair|sofa|umbrella|lamp\b|lighting|fixture|decor)/.test(n) && !/(table\s*linen|tablecloth|table\s*napkin|table\s*decor|tableware)/.test(n)) {
     return { cat: 'Assets', sub: 'Furniture & Fixtures' }
   }
-  if (/(coffee\s*machine|espresso\s*machine|coffee\s*grinder|blender|ice\s*maker|ice\s*crusher|drier\s*machine|juicer|chafing|catering)/.test(n)) {
+  if (/(coffee\s*machine|espresso\s*machine|coffee\s*grinder|blender|ice\s*maker|ice\s*crusher|drier\s*machine|juicer|chafing|catering|glass\s*washer|bar\s*equipment)/.test(n) && !/(bag|spray|cleaner|tablet|sponge)/.test(n)) {
     return { cat: 'Assets', sub: 'Bar, Coffee & Catering Equipment' }
   }
   if (/(refrigerat|freezer|fridge\b|oven\b|grill|fryer|range\b|hood\b|salamander|dishwasher\s*machine|glass\s*washer|heater\b|slicer|small\s*equipment|equipment)/.test(n) && !/(bag|spray|cleaner|tablet|sponge|bar\s*equipment)/.test(n)) {

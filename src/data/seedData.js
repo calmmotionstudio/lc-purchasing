@@ -5818,7 +5818,7 @@ export const CURATED_CATALOG = [
     needsNaming: false,
     name: it.name,
     nameAr: it.nameAr,
-    spec: `Le Garage Cairo Kitchen · Need to order: ${it.need} pcs`,
+    spec: `Le Garage Cairo ${it.subType} · 27 Dec, 2026`,
     category: 'Non-food',
     subType: it.subType,
     unit: 'pcs',

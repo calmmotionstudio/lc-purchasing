@@ -474,10 +474,10 @@ export function getBranchItemPhoto(item, branchId) {
 }
 
 export function isItemPendingName(item, override) {
-  if (override?.name && override.name.trim() && !/^(unnamed|item #|boho item)/i.test(override.name.trim())) {
+  if (override?.name && override.name.trim() && !/^(unnamed|item #|boho item|gouna item)/i.test(override.name.trim())) {
     return false
   }
-  return Boolean(item?.needsNaming) || /^(unnamed|boho item #)/i.test((item?.name || '').trim())
+  return Boolean(item?.needsNaming) || /^(unnamed|boho item #|gouna item #)/i.test((item?.name || '').trim())
 }
 
 export function isCategoryAllowedForRole(category, roleOrId) {

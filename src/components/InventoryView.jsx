@@ -255,7 +255,8 @@ export default function InventoryView({
     : allCombinedItems.filter((it) => matchesCategory(it, invCategory))
   ).filter((c) => {
     const stats = getItemStats(c)
-    if (stats.initialQty <= 0 && stats.lostQty <= 0 && !sq) return false
+    const isCustom = String(c.id || '').startsWith('CUST-')
+    if (!isCustom && stats.initialQty <= 0 && stats.lostQty <= 0 && !sq) return false
     if (!sq) return true
     return matchesSearchQuery(c, invSearch)
   })

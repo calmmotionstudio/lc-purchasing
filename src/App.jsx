@@ -154,6 +154,9 @@ function loadState() {
 function hydrateSessionFromRoles(parsed) {
   const roleDef = ROLES.find((r) => r.id === parsed?.roleId)
   if (!roleDef) return null
+  if (roleDef.id === 'cost_control' && parsed?.pin !== roleDef.pin) {
+    return null
+  }
   if (roleDef.pinAccess) {
     let matchedPin = parsed.pin && roleDef.pinAccess[parsed.pin] ? parsed.pin : null
     if (!matchedPin && parsed.actorName) {
@@ -1037,10 +1040,7 @@ export default function App() {
       notifications: appendNotifications(prev, [
         {
           branchId,
-          targetRoles:
-            !isDirectSupplierOrder && lines.every((l) => !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category))
-              ? ['cost_control']
-              : ['receiving', 'cost_control'],
+          targetRoles: ['receiving', 'cost_control'],
           titleEn: isDirectSupplierOrder
             ? `Direct Vegetables Order ${prId} · ${branchLabel(branchId)}`
             : `New Order ${prId} · ${branchLabel(branchId)}`,
@@ -1747,10 +1747,7 @@ export default function App() {
           isNotAvailable
             ? {
                 branchId: targetPo.branchId,
-                targetRoles:
-            !isDirectSupplierOrder && lines.every((l) => !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category))
-              ? ['cost_control']
-              : ['receiving', 'cost_control'],
+                targetRoles: ['receiving', 'cost_control'],
                 titleEn: `Not Available (Re-order) · ${poId}`,
                 titleAr: `غير متوفر (إعادة طلب) · ${poId}`,
                 bodyEn: `${targetPo.itemName} was not delivered at ${branchLabel(targetPo.branchId)} — needs re-approval`,
@@ -1760,10 +1757,7 @@ export default function App() {
             : flaggedIssue
             ? {
                 branchId: targetPo.branchId,
-                targetRoles:
-            !isDirectSupplierOrder && lines.every((l) => !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category))
-              ? ['cost_control']
-              : ['receiving', 'cost_control'],
+                targetRoles: ['receiving', 'cost_control'],
                 titleEn: `Delivery Issue · ${poId}`,
                 titleAr: `مشكلة استلام · ${poId}`,
                 bodyEn: `${targetPo.itemName}: ${issueLabel} (${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit})`,
@@ -1773,10 +1767,7 @@ export default function App() {
             : fully
             ? {
                 branchId: targetPo.branchId,
-                targetRoles:
-            !isDirectSupplierOrder && lines.every((l) => !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category))
-              ? ['cost_control']
-              : ['receiving', 'cost_control'],
+                targetRoles: ['receiving', 'cost_control'],
                 titleEn: `Order Fully Received · ${poId}`,
                 titleAr: `تم الاستلام بالكامل · ${poId}`,
                 bodyEn: `${role.actorName} confirmed full delivery of ${targetPo.itemName} (${acceptedQty} ${targetPo.unit}) at ${branchLabel(targetPo.branchId)}`,
@@ -1785,10 +1776,7 @@ export default function App() {
               }
             : {
                 branchId: targetPo.branchId,
-                targetRoles:
-            !isDirectSupplierOrder && lines.every((l) => !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category))
-              ? ['cost_control']
-              : ['receiving', 'cost_control'],
+                targetRoles: ['receiving', 'cost_control'],
                 titleEn: `Partial Delivery · ${poId}`,
                 titleAr: `استلام جزئي · ${poId}`,
                 bodyEn: `${role.actorName} accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit} of ${targetPo.itemName}`,
@@ -2360,11 +2348,9 @@ export default function App() {
   const pendingRequestsCount = state.prs.reduce(
     (sum, pr) =>
       sum +
-      (pr.lines || []).filter((l) => {
-        if (l.needApproved || l.rejected || l.stage === 'Rejected' || l.stage === 'PO Sent (WhatsApp)') return false
-        if (role.id === 'receiving' && !['Food', 'Drinks', 'Bar & Beverages'].includes(l.category)) return false
-        return true
-      }).length,
+      (pr.lines || []).filter(
+        (l) => !l.needApproved && !l.rejected && l.stage !== 'Rejected' && l.stage !== 'PO Sent (WhatsApp)'
+      ).length,
     0
   )
 

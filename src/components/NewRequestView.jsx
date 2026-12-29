@@ -139,6 +139,8 @@ export default function NewRequestView({
   const [showOrderListModal, setShowOrderListModal] = useState(false)
   const [orderListPhotoName, setOrderListPhotoName] = useState('')
   const [orderListPhotoUrl, setOrderListPhotoUrl] = useState('')
+  const [orderListPhotoLoading, setOrderListPhotoLoading] = useState(false)
+  const [orderListPhotoError, setOrderListPhotoError] = useState('')
   const [orderListText, setOrderListText] = useState('')
   const [parsedOrderRows, setParsedOrderRows] = useState([])
   const [vegLockNotice, setVegLockNotice] = useState('')
@@ -1607,13 +1609,72 @@ export default function NewRequestView({
                       const file = e.target.files?.[0]
                       if (!file) return
                       setOrderListPhotoName(file.name)
+                      setOrderListPhotoError('')
+                      setOrderListPhotoLoading(true)
                       const reader = new FileReader()
-                      reader.onload = () => setOrderListPhotoUrl(String(reader.result || ''))
+                      reader.onload = () => {
+                        const rawUrl = String(reader.result || '')
+                        const img = new Image()
+                        img.onload = async () => {
+                          try {
+                            const maxSide = 1400
+                            const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
+                            const canvas = document.createElement('canvas')
+                            canvas.width = Math.round(img.width * scale)
+                            canvas.height = Math.round(img.height * scale)
+                            const ctx = canvas.getContext('2d')
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+                            const compressed = canvas.toDataURL('image/jpeg', 0.85)
+                            setOrderListPhotoUrl(compressed)
+                            const apiBase = (import.meta.env.VITE_API_URL || 'https://lcpurchasing.duckdns.org').replace(/\/+$/, '')
+                            const res = await fetch(`${apiBase}/api/ocr-list`, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ imageDataUrl: compressed }),
+                            })
+                            const data = await res.json()
+                            if (res.ok && data?.ok && data?.text) {
+                              const nextText = orderListText.trim() ? `${orderListText.trim()}\n${data.text}` : data.text
+                              setOrderListText(nextText)
+                              setParsedOrderRows(parseOrderListTextToRows(nextText))
+                            } else {
+                              setOrderListPhotoError(
+                                lang === 'ar'
+                                  ? 'تعذّر قراءة الصورة تلقائياً — يمكنك كتابة الأصناف يدوياً بالأسفل.'
+                                  : `Could not read photo automatically (${data?.error || 'error'}). You can type items below.`
+                              )
+                            }
+                          } catch (err) {
+                            setOrderListPhotoError(
+                              lang === 'ar'
+                                ? 'تعذّر الاتصال بخدمة قراءة الصور — اكتب الأصناف بالأسفل.'
+                                : 'Could not reach photo OCR service. Please type items below.'
+                            )
+                          } finally {
+                            setOrderListPhotoLoading(false)
+                          }
+                        }
+                        img.onerror = () => {
+                          setOrderListPhotoUrl(rawUrl)
+                          setOrderListPhotoLoading(false)
+                        }
+                        img.src = rawUrl
+                      }
                       reader.readAsDataURL(file)
                     }}
                   />
                 </label>
               </div>
+              {orderListPhotoLoading && (
+                <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: '#0e3a2a' }}>
+                  ⏳ {lang === 'ar' ? 'جاري قراءة القائمة من الصورة...' : 'Reading items from photo...'}
+                </div>
+              )}
+              {orderListPhotoError && (
+                <div style={{ marginTop: 8, fontSize: 12.5, fontWeight: 700, color: '#b42318' }}>
+                  {orderListPhotoError}
+                </div>
+              )}
               {orderListPhotoUrl && (
                 <div style={{ marginTop: 10 }}>
                   <img

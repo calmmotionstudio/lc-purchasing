@@ -307,6 +307,96 @@ app.post('/api/reset', (req, res) => {
   }
 })
 
+app.post('/api/ocr-list', async (req, res) => {
+  try {
+    const { imageDataUrl } = req.body || {}
+    if (!imageDataUrl || typeof imageDataUrl !== 'string') {
+      return res.status(400).json({ ok: false, error: 'Missing imageDataUrl' })
+    }
+    const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/)
+    if (!match) {
+      return res.status(400).json({ ok: false, error: 'Invalid image data URL' })
+    }
+    const mediaType = match[1] === 'image/jpg' ? 'image/jpeg' : match[1]
+    const base64Data = match[2]
+
+    const prompt = [
+      'Read this handwritten or printed restaurant order / stock list photo carefully.',
+      'Extract EVERY item and its quantity.',
+      'Output ONLY one item per line in the format: "<quantity> <item name>" (keep unit if written, e.g. "5 kg tomato", "2 كرتونة مياه", "3 milk").',
+      'Convert Arabic-Indic numerals (٠١٢٣٤٥٦٧٨٩) to standard digits (0-9).',
+      'Keep item names in the original language (Arabic or English). Do NOT add bullet points, numbering, explanations, or markdown.',
+    ].join(' ')
+
+    const anthropicKey = (process.env.ANTHROPIC_API_KEY || '').trim()
+    const openaiKey = (process.env.OPENAI_API_KEY || '').trim()
+
+    if (anthropicKey) {
+      const apiRes = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': anthropicKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1024,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64Data } },
+                { type: 'text', text: prompt },
+              ],
+            },
+          ],
+        }),
+      })
+      const data = await apiRes.json()
+      if (!apiRes.ok) {
+        return res.status(502).json({ ok: false, error: data?.error?.message || 'Anthropic OCR failed' })
+      }
+      const text = (data?.content || []).map((c) => c?.text || '').join('\n').trim()
+      return res.json({ ok: true, text })
+    }
+
+    if (openaiKey) {
+      const apiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${openaiKey}`,
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          max_tokens: 1024,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: imageDataUrl } },
+              ],
+            },
+          ],
+        }),
+      })
+      const data = await apiRes.json()
+      if (!apiRes.ok) {
+        return res.status(502).json({ ok: false, error: data?.error?.message || 'OpenAI OCR failed' })
+      }
+      const text = String(data?.choices?.[0]?.message?.content || '').trim()
+      return res.json({ ok: true, text })
+    }
+
+    return res.status(500).json({ ok: false, error: 'No Vision API key configured on server' })
+  } catch (err) {
+    console.error('OCR failed:', err)
+    res.status(500).json({ ok: false, error: 'OCR processing failed' })
+  }
+})
+
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR))
   app.get('*', (_req, res) => {

@@ -164,8 +164,8 @@ const STOCK_PHOTO_RULES = [
   [/\b(tahina|tahini)\b/, './items/stock-pics/pic-57.jpg'],
   [/\b(tomato\s*paste)\b/, './items/stock-pics/pic-64.jpg'],
   [/\b(olive\s*oil)\b/, './items/stock-pics/pic-53.jpg'],
-  [/\b(frying\s*oil|nada\s*oil)\b/, './items/stock-pics/pic-05.jpg'],
-  [/\b(cooking\s*oil|sunflower\s*oil|corn\s*oil|vegetable\s*oil)\b/, './items/stock-pics/pic-75.jpg'],
+  [/\b(frying\s*oil|oil\s*for\s*frying|nada\s*oil)\b/, './items/stock-pics/pic-05.jpg'],
+  [/\b(cooking\s*oil|kitchen\s*oil|sunflower\s*oil|corn\s*oil|vegetable\s*oil)\b/, './items/stock-pics/pic-75.jpg'],
   [/\bbalsamic\b/, './items/stock-pics/pic-58.jpg'],
   [/\bapple\s*(cider\s*)?vinegar\b/, './items/stock-pics/pic-60.jpg'],
   [/\bvinegar\b/, './items/stock-pics/pic-71.jpg'],
@@ -415,7 +415,7 @@ export function getSmartItemEmoji(cat, foodSub, name = '') {
   if (/chocolate|nutella/.test(n)) return '🍫'
   if (/cookie|biscuit/.test(n)) return '🍪'
   if (/sugar|salt|spice|paprika|cumin|turmeric|cinnamon|thyme|oregano|cardamom|clove|vegeta|vanilla/.test(n)) return '🧂'
-  if (/oil\b/.test(n)) return '🫙'
+  if (/oil\b/.test(n)) return '🛢️'
   if (/sauce|ketchup|mayo|mustard|vinegar|balsamic|paste|tahina|sous/.test(n)) return '🥫'
 
   if (cat === 'Drinks') return '🥤'

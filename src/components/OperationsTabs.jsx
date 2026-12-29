@@ -988,7 +988,7 @@ export function MyRequestsView({
                       <div style={{ display: 'grid', gridTemplateColumns: canSeePrices ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: 6, background: '#f7faf7', padding: '8px 10px', borderRadius: 8, fontSize: 12 }}>
                         <div>
                           <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>{lang === 'ar' ? 'المخزون' : 'In Stock'}</div>
-                          <strong>{stockVal} {baseU}</strong>
+                          <strong>{Number(Number(stockVal || 0).toFixed(2))} {baseU}</strong>
                         </div>
                         <div>
                           <div style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>{lang === 'ar' ? 'المطلوب' : 'Order Qty'}</div>
@@ -1119,7 +1119,7 @@ export function MyRequestsView({
               </div>
               <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
                 <span className="pill pill-gray">
-                  {lang === 'ar' ? 'المخزون:' : 'In Stock:'} {zoomedReqLine.stockVal} {zoomedReqLine.unit}
+                  {lang === 'ar' ? 'المخزون:' : 'In Stock:'} {Number(Number(zoomedReqLine.stockVal || 0).toFixed(2))} {zoomedReqLine.unit}
                 </span>
                 <span className="pill pill-green">
                   {lang === 'ar' ? 'المطلوب:' : 'Ordered:'} {zoomedReqLine.qty} {zoomedReqLine.unit}

@@ -50,7 +50,7 @@ function getStockDisplay(row, lang) {
   if (row.inStock === null || row.inStock === undefined) {
     return { main: '—', sub: '' }
   }
-  const raw = Number(row.inStock)
+  const raw = Number(Number(row.inStock).toFixed(2))
   const baseUnit = String(row.baseUnit || 'pcs').toLowerCase()
   const isSinglePieceBase =
     !baseUnit || ['pcs', 'pc', 'piece', 'pieces', 'bottle', 'btl', 'can'].includes(baseUnit)
@@ -1282,7 +1282,7 @@ export default function NewRequestView({
 
                         <div className="visual-item-meta">
                           <div>
-                            📦 {lang === 'ar' ? 'المخزون:' : 'In stock:'} <strong>{item.stock} {item.unit}</strong>
+                            📦 {lang === 'ar' ? 'المخزون:' : 'In stock:'} <strong>{Number(Number(item.stock || 0).toFixed(2))} {item.unit}</strong>
                           </div>
                           {canSeePrices && item.lastPaid > 0 && (
                             <div>

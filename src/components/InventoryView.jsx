@@ -142,7 +142,6 @@ export default function InventoryView({
   const [dailyListPhotoUrl, setDailyListPhotoUrl] = useState('')
   const [dailyListText, setDailyListText] = useState('')
   const [parsedListRows, setParsedListRows] = useState([])
-  const [dailyListPhysicalChecked, setDailyListPhysicalChecked] = useState(false)
 
   const allInvCategories = [
     { id: 'Operating Supplies & Smallwares', label: isAr ? 'المستلزمات التشغيلية والأدوات الصغيرة' : 'Operating Supplies & Smallwares', icon: '🍽️' },
@@ -586,7 +585,6 @@ export default function InventoryView({
                 setDailyListPhotoUrl('')
                 setDailyListText('')
                 setParsedListRows([])
-                setDailyListPhysicalChecked(false)
                 setShowDailyListModal(true)
               }}
             >
@@ -1970,35 +1968,6 @@ export default function InventoryView({
               </div>
             )}
 
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '10px 12px',
-                marginBottom: 14,
-                borderRadius: 10,
-                border: `1.5px solid ${dailyListPhysicalChecked ? '#14532d' : 'var(--border)'}`,
-                background: dailyListPhysicalChecked ? '#f0fdf4' : 'var(--bg-subtle)',
-                cursor: 'pointer',
-                fontSize: 13.5,
-                fontWeight: 700,
-                color: dailyListPhysicalChecked ? '#14532d' : 'var(--text-main)',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={dailyListPhysicalChecked}
-                onChange={(e) => setDailyListPhysicalChecked(e.target.checked)}
-                style={{ width: 17, height: 17, accentColor: '#14532d', cursor: 'pointer' }}
-              />
-              <span>
-                {isAr
-                  ? 'لقد تحققت من المخزون فعلياً (I checked physically on stock)'
-                  : 'I checked physically on stock'}
-              </span>
-            </label>
-
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn btn-outline" onClick={() => setShowDailyListModal(false)}>
                 Cancel
@@ -2006,7 +1975,7 @@ export default function InventoryView({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={parsedListRows.length === 0 || !dailyListPhysicalChecked}
+                disabled={parsedListRows.length === 0}
                 onClick={() => {
                   for (const row of parsedListRows) {
                     const matchedObj = allCombinedItems.find((x) => x.id === row.itemId)
@@ -2017,7 +1986,7 @@ export default function InventoryView({
                       item: matchedObj,
                       qtyLost: qty,
                       reason: row.reason,
-                      note: `Daily List (${dailyListPhotoName ? `Photo: ${dailyListPhotoName} · ` : ''}"${row.rawLine}") · Physically checked on stock`,
+                      note: `Daily List (${dailyListPhotoName ? `Photo: ${dailyListPhotoName} · ` : ''}"${row.rawLine}")`,
                       photoName: dailyListPhotoName,
                       photoDataUrl: dailyListPhotoUrl,
                     })

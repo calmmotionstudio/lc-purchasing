@@ -53,7 +53,7 @@ export const ROLES = [
     canApprovePrice: false,
     canRequestReport: false,
     defaultTab: 'new_request',
-    navTabs: ['inventory', 'new_request', 'my_requests', 'transfers', 'deliveries', 'stock_checks'],
+    navTabs: ['inventory', 'breakage', 'new_request', 'my_requests', 'transfers', 'deliveries', 'stock_checks'],
     scopeNoteEn: 'Orders & receives packaging, cleaning, tableware & equipment; logs breakage & validates branch stock.',
     scopeNoteAr: 'يطلب ويستلم التغليف والمنظفات والأواني والمعدات ويسجل الكسر والتوالف.',
   },

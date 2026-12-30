@@ -73,7 +73,7 @@ export function classifyPosterItem(name, posterCategory = '') {
   if (/(sauce\s*bowel|sauce\s*bowl|stainless\s*basket)/.test(n)) {
     return { cat: 'Non-food', foodSub: 'Tableware & Glassware' }
   }
-  if (/(beer|birel|meister|luxor|wine|vodka|\bgin\b|\brum\b|whisky|whiskey|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|champenoise|bubolos|stella|sakara|sakkara|heineken|desperados|corona|alcohol|ouzo|arak|sake|soju|jagermeister|baileys|kahlua|amaretto|triple sec|bitters|sangria|limoncello|limoncillo|chateau|chatue|granville|jardin|baila|nala|lavita|la vita|aria white|xo white|xo rose|beausoleil|beasoliel|shahrazad|omar|le baron|grand marquis|cape bay|valmont|gianaclis|obelisk|ayadina)/.test(n) && !/(sauce|vinegar|marinade|glaze|reduction|sauces & oils)/.test(n)) {
+  if (/(beer|birel|meister|luxor|wine|vodka|\bgin\b|\brum\b|whisky|whisk\s*y|whiskey|auld\s*stag|old\s*stag[e]?|tequila|bourbon|brandy|cognac|liqueur|aperol|campari|vermouth|prosecco|champagne|champenoise|bubolos|stella|sakara|sakkara|heineken|desperados|corona|alcohol|ouzo|arak|sake|soju|jagermeister|baileys|kahlua|amaretto|triple sec|bitters|sangria|limoncello|limoncillo|chateau|chatue|granville|jardin|baila|nala|lavita|la vita|aria white|xo white|xo rose|beausoleil|beasoliel|shahrazad|omar|le baron|grand marquis|cape bay|valmont|gianaclis|obelisk|ayadina)/.test(n) && !/(sauce|vinegar|marinade|glaze|reduction|sauces & oils)/.test(n)) {
     return { cat: 'Drinks', foodSub: 'Alcohol' }
   }
   if (/(milk|cheese|mozzarella|cheddar|parmesan|feta|cream|butter|yogurt|egg|ricotta|mascarpone|brie|gouda|emmental|halloumi|labneh|ghee)/.test(n) && !/(ice cream)/.test(n)) {

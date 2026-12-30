@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Download, Printer, Search, AlertTriangle, Calendar, ArrowRight } from 'lucide-react'
 import * as XLSX from 'xlsx'
-import { BRANCHES } from '../data/seedData'
+import { BRANCHES, CURATED_CATALOG } from '../data/seedData'
 import {
   classifyPosterItem,
   getBranchItemPhoto,
@@ -44,6 +44,19 @@ export default function BreakageView({
   // Build quick item lookup for photos, categories & unit prices
   const itemLookup = useMemo(() => {
     const map = new Map()
+    for (const item of CURATED_CATALOG) {
+      if (item.onlyBranches && !item.onlyBranches.includes(activeBranch)) continue
+      map.set(item.id, {
+        id: item.id,
+        name: item.name,
+        category: item.category || 'Non-food',
+        subCategory: item.subType || item.subCategory || '',
+        unit: item.unit || 'pcs',
+        photo: getBranchItemPhoto(item, activeBranch),
+        emoji: item.emoji || getSmartItemEmoji(item.category, item.subType || item.subCategory, item.name),
+        price: Number(item.lastPaidPoster || item.price || 0),
+      })
+    }
     const posterItems = state.posterSnapshot?.branches?.[activeBranch]?.items || []
     for (const p of posterItems) {
       const id = `POSTER-${activeBranch.toUpperCase()}-${p.poster_id}`
@@ -96,7 +109,12 @@ export default function BreakageView({
       const meta = itemLookup.get(l.itemId) || {}
       const ov = state.itemOverrides?.[`${activeBranch}:${l.itemId}`] || state.itemOverrides?.[l.itemId]
       const itemName = ov?.name || l.itemName || meta.name || 'Item'
-      const photo = meta.photo || getBranchItemPhoto({ id: l.itemId, name: itemName }, activeBranch)
+      const photo =
+        ov?.photo ||
+        meta.photo ||
+        getBranchItemPhoto({ id: l.itemId, name: itemName, photo: l.itemPhoto }, activeBranch) ||
+        l.photoDataUrl ||
+        ''
       const emoji = meta.emoji || getSmartItemEmoji(meta.category, meta.subCategory, itemName)
       const qtyLost = Number(l.qtyLost || 0)
       const estCost = canSeePrices && meta.price > 0 ? Number((qtyLost * meta.price).toFixed(2)) : 0
@@ -355,22 +373,35 @@ export default function BreakageView({
               <tbody>
                 {filteredEntries.map((l) => (
                   <tr key={l.id}>
-                    <td style={{ width: 56 }}>
+                    <td style={{ width: 60 }}>
                       {l.photo ? (
-                        <img
-                          src={l.photo}
-                          alt={l.itemName}
-                          onClick={() => setZoomedPhoto({ src: l.photo, name: l.itemName })}
+                        <button
+                          type="button"
+                          onClick={() => setZoomedPhoto({ src: l.photo, name: l.itemName, evidenceSrc: l.photoDataUrl && l.photoDataUrl !== l.photo ? l.photoDataUrl : '' })}
+                          title={isAr ? 'اضغط لتكبير الصورة' : 'Tap to enlarge'}
                           style={{
-                            width: 44,
-                            height: 44,
-                            objectFit: 'cover',
-                            borderRadius: 8,
+                            padding: 0,
                             border: '1px solid var(--border)',
+                            borderRadius: 8,
+                            background: '#fff',
                             cursor: 'pointer',
                             display: 'block',
+                            overflow: 'hidden',
+                            width: 48,
+                            height: 48,
                           }}
-                        />
+                        >
+                          <img
+                            src={l.photo}
+                            alt={l.itemName}
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              display: 'block',
+                            }}
+                          />
+                        </button>
                       ) : (
                         <div
                           style={{
@@ -418,11 +449,59 @@ export default function BreakageView({
       </div>
 
       {zoomedPhoto && (
-        <div className="modal-backdrop" onClick={() => setZoomedPhoto(null)}>
-          <div className="modal-box" style={{ maxWidth: 420, padding: 14, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-            <img src={zoomedPhoto.src} alt={zoomedPhoto.name} style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 10, objectFit: 'contain' }} />
-            <div style={{ fontWeight: 800, marginTop: 10 }}>{zoomedPhoto.name}</div>
-            <button type="button" className="btn btn-outline" style={{ marginTop: 10 }} onClick={() => setZoomedPhoto(null)}>
+        <div
+          className="modal-backdrop"
+          style={{ zIndex: 9999, padding: 16 }}
+          onClick={() => setZoomedPhoto(null)}
+        >
+          <div
+            className="modal-box"
+            style={{
+              width: '100%',
+              maxWidth: 560,
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: 16,
+              textAlign: 'center',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={zoomedPhoto.src}
+              alt={zoomedPhoto.name}
+              style={{
+                width: '100%',
+                maxHeight: '65vh',
+                borderRadius: 12,
+                objectFit: 'contain',
+                background: '#f8fafc',
+              }}
+            />
+            {zoomedPhoto.evidenceSrc && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
+                  {isAr ? 'صورة السجل المرفقة' : 'Attached Breakage Photo'}
+                </div>
+                <img
+                  src={zoomedPhoto.evidenceSrc}
+                  alt={`${zoomedPhoto.name} evidence`}
+                  style={{
+                    width: '100%',
+                    maxHeight: '45vh',
+                    borderRadius: 10,
+                    objectFit: 'contain',
+                    background: '#f8fafc',
+                  }}
+                />
+              </div>
+            )}
+            <div style={{ fontWeight: 800, fontSize: 16, marginTop: 12 }}>{zoomedPhoto.name}</div>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ marginTop: 12, minWidth: 120 }}
+              onClick={() => setZoomedPhoto(null)}
+            >
               {isAr ? 'إغلاق' : 'Close'}
             </button>
           </div>

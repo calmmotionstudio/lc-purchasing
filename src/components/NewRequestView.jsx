@@ -165,7 +165,7 @@ export default function NewRequestView({
     if (role.allowedCategories?.length) return role.allowedCategories
     if (role.id === 'chef' || role.id === 'butchery') return ['Food']
     if (role.id === 'bartender') return ['Drinks']
-    return ['Packaging & Cleaning', 'Non-Food Supplies', 'Drinks', 'Food']
+    return ['Non-Food Supplies', 'Drinks', 'Food', 'Packaging & Cleaning']
   }, [role.id, role.allowedCategories])
 
   // Build unified catalog strictly from Poster POS + branch non-food inventory + custom items
@@ -286,7 +286,7 @@ export default function NewRequestView({
         }
       })
 
-    const catOrder = { 'Packaging & Cleaning': 0, 'Non-Food Supplies': 1, Drinks: 2, Food: 3 }
+    const catOrder = { 'Non-Food Supplies': 0, Drinks: 1, Food: 2, 'Packaging & Cleaning': 3 }
     return [...customMapped, ...nonFoodSupplies, ...posterMapped]
       .filter((it) => {
         if (role.id === 'bartender') {
@@ -575,7 +575,7 @@ export default function NewRequestView({
                 : 'Bar & Drinks only from Poster POS — enter items row by row'
               : lang === 'ar'
               ? 'التغليف والنظافة والمعدات والمستلزمات — أضف الأصناف صفاً بصف'
-              : 'Packaging, Cleaning, Equipment & Non-Food Supplies first — enter items row by row'}
+              : 'Equipment, Tableware, Drinks, Food & Packaging — enter items row by row'}
           </p>
         </div>
         <div className="order-header-controls">

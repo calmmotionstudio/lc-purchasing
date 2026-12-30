@@ -1191,8 +1191,8 @@ export const OPERATING_SUPPLIES_SUBS = [
   { id: 'Kitchen Smallwares', en: 'Kitchen Smallwares', ar: 'أدوات المطبخ الصغيرة' },
   { id: 'Bar & Coffee Smallwares', en: 'Bar & Coffee Smallwares', ar: 'أدوات البار والقهوة الصغيرة' },
   { id: 'Uniforms & Workwear', en: 'Uniforms & Workwear', ar: 'الزي الموحد وملابس العمل' },
-  { id: 'Packaging & Disposables', en: 'Packaging & Disposables', ar: 'التغليف والمستهلكات' },
   { id: 'Cleaning & Hygiene Supplies', en: 'Cleaning & Hygiene Supplies', ar: 'مستلزمات التنظيف والنظافة' },
+  { id: 'Packaging & Disposables', en: 'Packaging & Disposables', ar: 'التغليف والمستهلكات' },
 ]
 
 export const ASSETS_SUBS = [

@@ -121,7 +121,7 @@ export default function OverviewView({
   onRejectNeed,
   onResolveIssue,
 }) {
-  const canSeePrices = role ? role.canViewPrices : true
+  const canSeePrices = Boolean(role?.canViewPrices)
   const isAllBranches = branchFilter === 'all'
   const branchObj = BRANCHES.find((x) => x.id === branchFilter)
   const branchTitle = isAllBranches
@@ -1030,7 +1030,7 @@ export default function OverviewView({
             <div>
               <div className="kpi-label">{lang === 'ar' ? 'إجمالي الفترة' : 'Period Spend'}</div>
               <div className="kpi-value" style={{ fontSize: 18 }}>
-                EGP {Math.round(totalPeriodSpend).toLocaleString()}
+                EGP {Number(totalPeriodSpend || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
           </div>
@@ -1112,7 +1112,7 @@ export default function OverviewView({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   {canSeePrices && sec.kind === 'orders' && catTotal > 0 && (
                     <span className="pill pill-green" style={{ fontWeight: 700 }}>
-                      EGP {Math.round(catTotal).toLocaleString()}
+                      EGP {Number(catTotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   )}
                   <span className={`pill ${count > 0 ? 'pill-blue' : 'pill-gray'}`}>{count}</span>
@@ -1178,7 +1178,7 @@ export default function OverviewView({
                               </div>
                               {canSeePrices && (
                                 <strong style={{ fontSize: 13.5 }}>
-                                  EGP {Math.round(g.totalCost).toLocaleString()}
+                                  EGP {Number(g.totalCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </strong>
                               )}
                             </div>
@@ -1209,7 +1209,7 @@ export default function OverviewView({
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                     <span className="pill pill-gray" style={{ fontSize: 11 }}>{it.status}</span>
                                     {canSeePrices && it.amount > 0 && (
-                                      <span style={{ fontWeight: 600 }}>EGP {Math.round(it.amount).toLocaleString()}</span>
+                                      <span style={{ fontWeight: 600 }}>EGP {Number(it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     )}
                                   </div>
                                 </div>
@@ -1291,6 +1291,25 @@ export default function OverviewView({
           )
         })}
       </div>
+
+      {canSeePrices && role?.id === 'owner' && (
+        <div
+          style={{
+            marginTop: 12,
+            padding: '8px 12px',
+            borderRadius: 10,
+            background: '#f7faf7',
+            border: '1px solid var(--border)',
+            fontSize: 11.5,
+            color: 'var(--text-muted)',
+            lineHeight: 1.45,
+          }}
+        >
+          {lang === 'ar'
+            ? 'ℹ️ مصدر الأسعار: متزامنة مباشرة مع تكلفة الوحدة في مخزون بوستر (Cost/unit بدون ضريبة، أو آخر فاتورة توريد في بوستر إذا كانت تكلفة المخزون 0).'
+            : 'ℹ️ Price source: synced directly from Poster POS Stock (Cost/unit ex-VAT, or latest Poster supply invoice when stock cost is 0).'}
+        </div>
+      )}
     </div>
   )
 }

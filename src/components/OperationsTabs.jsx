@@ -1871,7 +1871,7 @@ export function IntegrationsView({ state, role }) {
 }
 
 export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLine, onRejectNeed }) {
-  const canSeePrices = role ? role.canViewPrices : true
+  const canSeePrices = Boolean(role?.canViewPrices)
   const isOwnerOrAdmin = role?.id === 'owner'
   const canSeeAuditLog = role?.id === 'owner' || role?.id === 'cost_control' || role?.id === 'receiving'
   const pos = (state.pos || []).filter((p) => (branchFilter === 'all' ? canSeeAuditLog : p.branchId === branchFilter))

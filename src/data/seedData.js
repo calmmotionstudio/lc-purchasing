@@ -23,7 +23,7 @@ export const ROLES = [
     labelAr: 'مراقبة التكاليف',
     actorName: 'Cost Control',
     pin: '7493',
-    canViewPrices: true,
+    canViewPrices: false,
     canApproveBudget: false,
     canApproveNeed: true,
     canApprovePrice: false,

@@ -147,7 +147,7 @@ const STOCK_PHOTO_RULES = [
   [/\b(beef\s*fillet|tenderloin|striploin|ribeye|sirloin|brisket|steak|beef\b)/, './items/stock-pics/pic-32.jpg'],
 
   // Frozen Veg & Fries
-  [/\bsweet\s*potato/, './items/stock-pics/pic-03.jpg'],
+  [/\bsweet\s*potato(?!.*\bnoodl)/, './items/stock-pics/pic-03.jpg'],
   [/\b(french\s*fries|farm\s*frites|pommes\s*frites|fries\b)/, './items/stock-pics/pic-02.jpg'],
   [/\b(molokhia|spinach)\b/, './items/stock-pics/pic-29.jpg'],
   [/\b(mixed\s*veg|peas\s*(&|and)\s*carrot)\b/, './items/stock-pics/pic-31.jpg'],

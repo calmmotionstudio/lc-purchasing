@@ -332,33 +332,42 @@ app.post('/api/ocr-list', async (req, res) => {
     const openaiKey = (process.env.OPENAI_API_KEY || '').trim()
 
     if (anthropicKey) {
-      const apiRes = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': anthropicKey,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 1024,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64Data } },
-                { type: 'text', text: prompt },
-              ],
-            },
-          ],
-        }),
-      })
-      const data = await apiRes.json()
-      if (!apiRes.ok) {
-        return res.status(502).json({ ok: false, error: data?.error?.message || 'Anthropic OCR failed' })
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 25000)
+      try {
+        const apiRes = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': anthropicKey,
+            'anthropic-version': '2023-06-01',
+          },
+          body: JSON.stringify({
+            model: 'claude-haiku-4-5-20251001',
+            max_tokens: 1024,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64Data } },
+                  { type: 'text', text: prompt },
+                ],
+              },
+            ],
+          }),
+        })
+        const data = await apiRes.json()
+        if (apiRes.ok) {
+          const text = (data?.content || []).map((c) => c?.text || '').join('\n').trim()
+          if (text) return res.json({ ok: true, text })
+        }
+        if (!openaiKey) {
+          return res.status(502).json({ ok: false, error: data?.error?.message || 'Anthropic OCR failed' })
+        }
+      } finally {
+        clearTimeout(timer)
       }
-      const text = (data?.content || []).map((c) => c?.text || '').join('\n').trim()
-      return res.json({ ok: true, text })
     }
 
     if (openaiKey) {

@@ -52,7 +52,7 @@ export function classifyPosterItem(name, posterCategory = '') {
 
   // Explicit food/drink guards before Consumables so items like "Strawberry", "Tea Bag",
   // "Rice Paper", "Shrimps with Cover", "Puvana sparcling", or "Glove (Spices)" are never misclassified
-  if (/(shrimp|prawn|beef|chicken|steak|burger|patty|meat|lamb|duck|turkey|fish|salmon|calamari|tuna|crab|bacon|sausage|pepperoni|bresaola|prosciutto|veal|filet|ribeye|striploin|tenderloin|brisket|minced|kofta|shawarma)/.test(n)) {
+  if (/(shrimp|prawn|beef|chicken|steak|burger|patty|meat|lamb|duck|turkey|fish|salmon|calamari|tuna|crab|bacon|sausage|pepperoni|bresaola|prosciutto|veal|filet|ribeye|striploin|tenderloin|brisket|minced|kofta|shawarma|fat\s*cubs?|beef\s*fat)/.test(n)) {
     return { cat: 'Food', foodSub: 'Meat & Seafood' }
   }
   if (/(tea bag|jasmine tea|green tea|black tea|herbal tea|orange tea|mango.*tea|passion.*tea|pepper\s*mint|peppermint|coffee|espresso|coffee beans|espresso beans|nescafe|\btea\b|matcha|chai|cocoa|hot chocolate|nesquik)/.test(n) && !/(sauce|marinade|steak)/.test(n)) {

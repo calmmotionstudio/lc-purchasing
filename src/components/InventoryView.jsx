@@ -30,6 +30,7 @@ export default function InventoryView({
   onUpdateInitialStock,
   onRenameItem,
   onAddCustomItem,
+  onNavigate,
 }) {
   const isAr = lang === 'ar'
   const isOwner = role.id === 'owner'
@@ -930,48 +931,25 @@ export default function InventoryView({
             </div>
           )}
 
-          {/* Period Breakage & Spoilage Ledger */}
-          <div className="card" style={{ marginTop: 18 }}>
-            <div className="card-title">
-              <span>⚠️ {isAr ? `سجل التوالف والمكسورات للفترة · ${branchTitle}` : `Period Breakage, Spoilage & Loss Log · ${branchTitle}`}</span>
-              <span className={`pill ${branchBreakageLog.length > 0 ? 'pill-amber' : 'pill-gray'}`}>
-                {branchBreakageLog.length} {isAr ? 'سجل' : 'records'}
-              </span>
-            </div>
-            {branchBreakageLog.length === 0 ? (
-              <div style={{ fontSize: 13, color: '#526359' }}>
+          {/* Quick Link to Dedicated Breakage & Loss Tab */}
+          <div className="card" style={{ marginTop: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 14 }}>
+                ⚠️ {isAr ? `سجل التوالف والمكسورات · ${branchTitle}` : `Breakage, Spoilage & Loss Report · ${branchTitle}`}
+              </div>
+              <div style={{ fontSize: 12.5, color: '#526359', marginTop: 2 }}>
                 {isAr
-                  ? 'لا توجد سجلات كسر أو تلف لهذه الفترة بعد. استخدم زر «تسجيل كسر / فقد» على أي صنف أعلاه.'
-                  : 'No breakage, spoilage or loss recorded for this period yet. Use "Log Breakage / Loss" on any item above.'}
+                  ? `تم نقل السجل إلى تبويب مستقل بالتواريخ والصور وتصدير Excel (${branchBreakageLog.length} سجل).`
+                  : `Moved to a dedicated tab with date filters, item photos & Excel export (${branchBreakageLog.length} records).`}
               </div>
-            ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{isAr ? 'التاريخ / الوقت' : 'Date / Time'}</th>
-                      <th>{isAr ? 'الصنف' : 'Item'}</th>
-                      <th>{isAr ? 'الكمية المفقودة' : 'Lost Qty'}</th>
-                      <th>{isAr ? 'السبب' : 'Reason'}</th>
-                      <th>{isAr ? 'ملاحظة' : 'Note'}</th>
-                      <th>{isAr ? 'بواسطة' : 'Reported By'}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {branchBreakageLog.map((l) => (
-                      <tr key={l.id}>
-                        <td style={{ whiteSpace: 'nowrap', fontSize: 12.5 }}>{l.date} {l.time}</td>
-                        <td><strong>{l.itemName}</strong></td>
-                        <td><span className="pill pill-red">−{l.qtyLost} {l.unit}</span></td>
-                        <td><span className="pill pill-amber">{l.reason}</span></td>
-                        <td style={{ fontSize: 12.5, color: '#526359' }}>{l.note || '—'}</td>
-                        <td style={{ fontSize: 12.5 }}>{l.reportedBy}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onNavigate && onNavigate('breakage')}
+            >
+              {isAr ? 'فتح تبويب التوالف' : 'Open Breakage Tab →'}
+            </button>
           </div>
         </>
       )}

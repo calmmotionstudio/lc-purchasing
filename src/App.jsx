@@ -51,6 +51,7 @@ import PriceReviewView from './components/PriceReviewView'
 import PriceCompareView from './components/PriceCompareView'
 import ReceivingView from './components/ReceivingView'
 import InventoryView from './components/InventoryView'
+import BreakageView from './components/BreakageView'
 import {
   MyRequestsView,
   TransfersView,
@@ -2364,8 +2365,16 @@ export default function App() {
           ? lang === 'ar'
             ? 'المخزون'
             : 'Stock'
-          : t.inventory,
+          : lang === 'ar'
+          ? 'المخزون'
+          : 'Inventory',
       icon: Package,
+    },
+    {
+      id: 'breakage',
+      label: lang === 'ar' ? 'التوالف والكسر' : 'Breakage',
+      icon: AlertTriangle,
+      badge: (state.breakageLog || []).filter((l) => l.branchId === branchFilter).length || 0,
     },
     {
       id: 'my_requests',
@@ -2713,6 +2722,18 @@ export default function App() {
               onUpdateInitialStock={handleUpdateInitialStock}
               onRenameItem={handleRenameItem}
               onAddCustomItem={handleAddCustomItem}
+              onNavigate={handleNavigate}
+            />
+          )}
+
+          {activeTab === 'breakage' && (
+            <BreakageView
+              state={state}
+              branchFilter={branchFilter}
+              role={role}
+              lang={lang}
+              onBranchChange={setBranchFilter}
+              onNavigate={handleNavigate}
             />
           )}
 

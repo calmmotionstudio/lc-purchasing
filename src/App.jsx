@@ -2374,7 +2374,6 @@ export default function App() {
       id: 'breakage',
       label: lang === 'ar' ? 'التوالف والكسر' : 'Breakage',
       icon: AlertTriangle,
-      badge: (state.breakageLog || []).filter((l) => l.branchId === branchFilter).length || 0,
     },
     {
       id: 'my_requests',

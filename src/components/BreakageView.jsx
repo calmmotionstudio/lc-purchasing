@@ -72,8 +72,8 @@ export default function BreakageView({
         price: Number(ci.price || 0),
       })
     }
-    for (const rec of state.inventoryRecords || []) {
-      if (rec.branchId !== activeBranch) continue
+    for (const rec of Object.values(state.inventoryRecords?.[activeBranch] || {})) {
+      if (!rec || !rec.id) continue
       if (!map.has(rec.id)) {
         map.set(rec.id, {
           id: rec.id,

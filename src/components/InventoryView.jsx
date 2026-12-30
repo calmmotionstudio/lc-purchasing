@@ -270,6 +270,23 @@ export default function InventoryView({
   }
 
   const branchBreakageLog = (state.breakageLog || []).filter((l) => l.branchId === activeBranch)
+  const orderedQtyByItem = React.useMemo(() => {
+    const map = new Map()
+    const poByLine = new Map((state.pos || []).map((p) => [p.lineId, p]))
+    for (const pr of state.prs || []) {
+      if (pr.branchId !== activeBranch) continue
+      for (const l of pr.lines || []) {
+        if (l.rejected || l.stage === 'Rejected') continue
+        const po = poByLine.get(l.lineId)
+        if (po && po.status === 'Received') continue
+        const q = Number(l.qty || 0)
+        if (q > 0 && l.itemId) {
+          map.set(l.itemId, Number(((map.get(l.itemId) || 0) + q).toFixed(2)))
+        }
+      }
+    }
+    return map
+  }, [state.prs, state.pos, activeBranch])
 
   const parseDailyListLines = (rawText) => {
     const lines = String(rawText || '')
@@ -868,19 +885,15 @@ export default function InventoryView({
                           <span>{isAr ? 'تاريخ الإضافة:' : 'Added:'} <b>{stats.addedDate}</b></span>
                         </div>
 
-                        {/* 3-Column Inventory Accounting: Initial | Lost | Available */}
-                        <div className="inv-accounting-row">
-                          <div className="inv-acc-cell">
-                            <span>{isAr ? 'الأصلي' : 'Initial'}</span>
-                            <strong>{stats.initialQty}</strong>
-                          </div>
-                          <div className={`inv-acc-cell ${stats.lostQty > 0 ? 'lost' : ''}`}>
-                            <span>{isAr ? 'مفقود' : 'Lost'}</span>
-                            <strong>{stats.lostQty > 0 ? `−${stats.lostQty}` : '0'}</strong>
-                          </div>
+                        {/* 2-Column Inventory: Available | On Order */}
+                        <div className="inv-accounting-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
                           <div className="inv-acc-cell avail">
                             <span>{isAr ? 'المتاح' : 'Available'}</span>
                             <strong>{stats.availableQty} {item.unit}</strong>
+                          </div>
+                          <div className="inv-acc-cell">
+                            <span>{isAr ? 'قيد الطلب' : 'On Order'}</span>
+                            <strong>{orderedQtyByItem.get(item.id) ? `${orderedQtyByItem.get(item.id)} ${item.unit}` : '0'}</strong>
                           </div>
                         </div>
                       </div>
@@ -975,18 +988,14 @@ export default function InventoryView({
               <div style={{ fontSize: 12.5, color: '#3f5749', marginTop: 8, fontWeight: 600 }}>
                 📅 {isAr ? 'تاريخ الإضافة للمخزون:' : 'Added to Inventory:'} <b>{zoomedItem.stats.addedDate}</b>
               </div>
-              <div className="inv-accounting-row" style={{ marginTop: 12 }}>
-                <div className="inv-acc-cell">
-                  <span>{isAr ? 'الأصلي' : 'Initial'}</span>
-                  <strong>{zoomedItem.stats.initialQty}</strong>
-                </div>
-                <div className={`inv-acc-cell ${zoomedItem.stats.lostQty > 0 ? 'lost' : ''}`}>
-                  <span>{isAr ? 'مفقود / مكسور' : 'Lost / Broken'}</span>
-                  <strong>{zoomedItem.stats.lostQty > 0 ? `−${zoomedItem.stats.lostQty}` : '0'}</strong>
-                </div>
+              <div className="inv-accounting-row" style={{ marginTop: 12, gridTemplateColumns: '1fr 1fr' }}>
                 <div className="inv-acc-cell avail">
                   <span>{isAr ? 'المتاح الآن' : 'Available Now'}</span>
                   <strong>{zoomedItem.stats.availableQty} {zoomedItem.unit}</strong>
+                </div>
+                <div className="inv-acc-cell">
+                  <span>{isAr ? 'قيد الطلب' : 'On Order'}</span>
+                  <strong>{orderedQtyByItem.get(zoomedItem.id) ? `${orderedQtyByItem.get(zoomedItem.id)} ${zoomedItem.unit}` : '0'}</strong>
                 </div>
               </div>
               <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>

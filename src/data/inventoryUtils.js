@@ -286,6 +286,29 @@ const BOHO_ONLY_STOCK_PHOTO_RULES = [
   [/\b(dark\s*chocolate\s*sauce|chocolate\s*sauce|sauce\s*chocolate)\b/, './items/stock-pics/pic-146.jpg'],
 ]
 
+const SAIGON_CHEF_PHOTO_RULES = [
+  [/\b(black\s*soya\s*sauce|dark\s*soy\s*sauce)\b/, './items/saigon/saigon-chef-01.jpg'],
+  [/\bcoconut\s*cream\b/, './items/saigon/saigon-chef-02.jpg'],
+  [/\bfish\s*fillet\b/, './items/saigon/saigon-chef-03.jpg'],
+  [/\bbeausoleil\s*red\b/, './items/saigon/saigon-chef-04.jpg'],
+  [/\bwhipping\s*cream\b/, './items/saigon/saigon-chef-05.jpg'],
+  [/\b(beef\s*fat|fat\s*cubs)\b/, './items/saigon/saigon-chef-06.jpg'],
+  [/\bsesame\s*oil\b/, './items/saigon/saigon-chef-09.jpg'],
+  [/\bsesame\b/, './items/saigon/saigon-chef-07.jpg'],
+  [/\bwhite\s*sugar\b/, './items/saigon/saigon-chef-08.jpg'],
+  [/\bcoriander\s*(seeds|dry)\b/, './items/saigon/saigon-chef-10.jpg'],
+  [/\bhoney\b/, './items/saigon/saigon-chef-11.jpg'],
+  [/\bwhite\s*vinegar\b/, './items/saigon/saigon-chef-12.jpg'],
+  [/\b(bono\s*salt|salt)\b(?!.*\b(fish|chinese|lemon)\b)/, './items/saigon/saigon-chef-13.jpg'],
+  [/\bshrimps?\s*20[-–]30\b/, './items/saigon/saigon-chef-14.jpg'],
+  [/\bjasmine\s*rice\b/, './items/saigon/saigon-chef-15.jpg'],
+  [/\begg\b(?!.*\b(noodle|yolk|plant)\b)/, './items/saigon/saigon-chef-16.jpg'],
+  [/\bbeef\s*bone\b/, './items/saigon/saigon-chef-17.jpg'],
+  [/\bchicken\s*wings\b/, './items/saigon/saigon-chef-18.jpg'],
+  [/\bchicken\s*breasts?\b/, './items/saigon/saigon-chef-19.jpg'],
+  [/\bchicken\s*shish\b/, './items/saigon/saigon-chef-20.jpg'],
+]
+
 export function getSmartItemEmoji(cat, foodSub, name = '') {
   const n = (name || '').toLowerCase()
   // Packaging, Cleaning, Hygiene & Tools (diverse recognizable icons)
@@ -467,6 +490,12 @@ export function getBranchItemPhoto(item, branchId) {
   if (branchId === 'boho') {
     const norm = String(item?.name || '').toLowerCase()
     for (const [re, path] of BOHO_ONLY_STOCK_PHOTO_RULES) {
+      if (re.test(norm)) return path
+    }
+  }
+  if (branchId === 'saigon') {
+    const norm = String(item?.name || '').toLowerCase()
+    for (const [re, path] of SAIGON_CHEF_PHOTO_RULES) {
       if (re.test(norm)) return path
     }
   }
@@ -832,7 +861,12 @@ const PRODUCT_AR_PHRASES = [
   [/\bapple (cider )?vinegar\b/gi, 'خل تفاح'],
   [/\bbalsamic vinegar\b/gi, 'خل بلسمك'],
   [/\btomato paste\b/gi, 'صلصة طماطم'],
-  [/\bsoy sauce|dark soy\b/gi, 'صويا صوص'],
+  [/\bsoy sauce|dark soy|black soya sauce\b/gi, 'صويا صوص'],
+  [/\bsesame oil\b/gi, 'زيت سمسم'],
+  [/\bjasmine rice\b/gi, 'أرز ياسمين'],
+  [/\bbeef fat|fat cubs\b/gi, 'دهن بقري'],
+  [/\bbeef bone\b/gi, 'عظم بقري'],
+  [/\bchicken shish\b/gi, 'شيش طاووق'],
   [/\bsweet chili\b/gi, 'سويت شيلي'],
   [/\bbbq sauce|barbecue\b/gi, 'صوص باربكيو'],
   [/\bice cream\b/gi, 'آيس كريم'],

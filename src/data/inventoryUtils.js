@@ -555,6 +555,8 @@ const AR_SEARCH_SYNONYMS = [
   ['قوطه', ['tomato']],
   ['صلصه', ['tomato paste', 'sauce', 'paste']],
   ['بطاطس', ['potato', 'fries', 'frites']],
+  ['فرايز', ['fries', 'french fries', 'farm frites']],
+  ['برجر', ['burger', 'patty']],
   ['بطاطا', ['sweet potato', 'potato']],
   ['بصل', ['onion', 'shallot']],
   ['ثوم', ['garlic']],

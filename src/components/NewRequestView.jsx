@@ -143,6 +143,8 @@ export default function NewRequestView({
   const [orderListPhotoError, setOrderListPhotoError] = useState('')
   const [orderListText, setOrderListText] = useState('')
   const [parsedOrderRows, setParsedOrderRows] = useState([])
+  const [smartComboIdx, setSmartComboIdx] = useState(null)
+  const [smartComboQuery, setSmartComboQuery] = useState('')
   const [vegLockNotice, setVegLockNotice] = useState('')
   const [vegSupplier, setVegSupplier] = useState('')
   const [vegWhatsappOrder, setVegWhatsappOrder] = useState(null)
@@ -1745,41 +1747,103 @@ export default function NewRequestView({
                       </tr>
                     </thead>
                     <tbody>
-                      {parsedOrderRows.map((pr, i) => (
+                      {parsedOrderRows.map((pr, i) => {
+                        const selectedCatalogItem = pr.itemId ? catalogItems.find((c) => c.id === pr.itemId) : null
+                        const isComboOpen = smartComboIdx === i
+                        const comboMatches = isComboOpen
+                          ? (smartComboQuery.trim()
+                              ? catalogItems.filter((c) => matchesSearchQuery(c, smartComboQuery.trim()))
+                              : catalogItems
+                            ).slice(0, 25)
+                          : []
+                        const selectedDisplay = selectedCatalogItem
+                          ? `${selectedCatalogItem.emoji} ${lang === 'ar' ? selectedCatalogItem.nameAr || selectedCatalogItem.name : selectedCatalogItem.name} (${selectedCatalogItem.unit})`
+                          : ''
+                        return (
                         <tr key={pr.key}>
                           <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                             {pr.rawLine}
                             {!pr.matched && (
                               <div style={{ color: '#b42318', fontWeight: 700 }}>
-                                {lang === 'ar' ? '⚠️ لم يتم التعرف عليه — اختر يدوياً أو احذفه' : '⚠️ Not matched — pick item or remove (✕)'}
+                                {lang === 'ar' ? '⚠️ لم يتم التعرف عليه — ابحث بالاسم أو احذفه' : '⚠️ Not matched — type to search or remove (✕)'}
                               </div>
                             )}
                           </td>
                           <td>
-                            <select
-                              className="input"
-                              style={{
-                                width: '100%',
-                                fontSize: 12.5,
-                                padding: '4px 8px',
-                                borderColor: !pr.itemId ? '#dc2626' : undefined,
-                              }}
-                              value={pr.itemId}
-                              onChange={(e) =>
-                                setParsedOrderRows((prev) =>
-                                  prev.map((r, ri) => (ri === i ? { ...r, itemId: e.target.value, matched: Boolean(e.target.value) } : r))
-                                )
-                              }
-                            >
-                              <option value="">
-                                {lang === 'ar' ? '— اختر الصنف يدوياً —' : '— Select item manually —'}
-                              </option>
-                              {catalogItems.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.emoji} {lang === 'ar' ? c.nameAr || c.name : c.name} ({c.unit})
-                                </option>
-                              ))}
-                            </select>
+                            <div style={{ position: 'relative' }}>
+                              <input
+                                type="text"
+                                className="input"
+                                style={{
+                                  width: '100%',
+                                  fontSize: 12.5,
+                                  padding: '5px 8px',
+                                  borderColor: !pr.itemId ? '#dc2626' : undefined,
+                                }}
+                                placeholder={lang === 'ar' ? 'ابحث بالاسم...' : 'Type to search item...'}
+                                value={isComboOpen ? smartComboQuery : selectedDisplay}
+                                onFocus={() => {
+                                  setSmartComboIdx(i)
+                                  setSmartComboQuery('')
+                                }}
+                                onChange={(e) => {
+                                  setSmartComboIdx(i)
+                                  setSmartComboQuery(e.target.value)
+                                }}
+                                onBlur={() => {
+                                  setTimeout(() => {
+                                    setSmartComboIdx((prev) => (prev === i ? null : prev))
+                                  }, 180)
+                                }}
+                              />
+                              {isComboOpen && (
+                                <div
+                                  style={{
+                                    marginTop: 4,
+                                    maxHeight: 160,
+                                    overflowY: 'auto',
+                                    border: '1px solid #cbd5e1',
+                                    borderRadius: 8,
+                                    background: '#ffffff',
+                                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.12)',
+                                  }}
+                                >
+                                  {comboMatches.length === 0 ? (
+                                    <div style={{ padding: '6px 10px', fontSize: 12, color: '#64748b' }}>
+                                      {lang === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching items'}
+                                    </div>
+                                  ) : (
+                                    comboMatches.map((c) => (
+                                      <button
+                                        key={c.id}
+                                        type="button"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                          setParsedOrderRows((prev) =>
+                                            prev.map((r, ri) => (ri === i ? { ...r, itemId: c.id, matched: true } : r))
+                                          )
+                                          setSmartComboIdx(null)
+                                          setSmartComboQuery('')
+                                        }}
+                                        style={{
+                                          display: 'block',
+                                          width: '100%',
+                                          textAlign: 'left',
+                                          padding: '6px 10px',
+                                          fontSize: 12.5,
+                                          background: pr.itemId === c.id ? '#ecfdf5' : 'transparent',
+                                          border: 'none',
+                                          borderBottom: '1px solid #f1f5f9',
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        {c.emoji} {lang === 'ar' ? c.nameAr || c.name : c.name} <span style={{ color: '#64748b' }}>({c.unit})</span>
+                                      </button>
+                                    ))
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </td>
                           <td>
                             <input
@@ -1807,7 +1871,8 @@ export default function NewRequestView({
                             </button>
                           </td>
                         </tr>
-                      ))}
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>

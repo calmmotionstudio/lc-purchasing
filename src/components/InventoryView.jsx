@@ -34,7 +34,7 @@ export default function InventoryView({
 }) {
   const isAr = lang === 'ar'
   const isOwner = role.id === 'owner'
-  const canLogBreakage = role.id === 'manager' || role.id === 'chef' || role.id === 'bartender' || role.id === 'butchery' || role.id === 'owner' || role.id === 'cost_control' || role.id === 'receiving'
+  const canLogBreakage = role.id === 'manager' || role.id === 'owner' || role.id === 'cost_control' || role.id === 'receiving'
   const canEditInitial = role.id === 'manager' || role.id === 'owner' || role.id === 'cost_control' || role.id === 'receiving'
 
   const activeBranch = branchFilter === 'all' ? 'boho' : branchFilter
@@ -932,25 +932,27 @@ export default function InventoryView({
           )}
 
           {/* Quick Link to Dedicated Breakage & Loss Tab */}
-          <div className="card" style={{ marginTop: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 14 }}>
-                ⚠️ {isAr ? `سجل التوالف والمكسورات · ${branchTitle}` : `Breakage, Spoilage & Loss Report · ${branchTitle}`}
+          {canLogBreakage && (
+            <div className="card" style={{ marginTop: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 14 }}>
+                  ⚠️ {isAr ? `سجل التوالف والمكسورات · ${branchTitle}` : `Breakage, Spoilage & Loss Report · ${branchTitle}`}
+                </div>
+                <div style={{ fontSize: 12.5, color: '#526359', marginTop: 2 }}>
+                  {isAr
+                    ? `تم نقل السجل إلى تبويب مستقل بالتواريخ والصور وتصدير Excel (${branchBreakageLog.length} سجل).`
+                    : `Moved to a dedicated tab with date filters, item photos & Excel export (${branchBreakageLog.length} records).`}
+                </div>
               </div>
-              <div style={{ fontSize: 12.5, color: '#526359', marginTop: 2 }}>
-                {isAr
-                  ? `تم نقل السجل إلى تبويب مستقل بالتواريخ والصور وتصدير Excel (${branchBreakageLog.length} سجل).`
-                  : `Moved to a dedicated tab with date filters, item photos & Excel export (${branchBreakageLog.length} records).`}
-              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onNavigate && onNavigate('breakage')}
+              >
+                {isAr ? 'فتح تبويب التوالف' : 'Open Breakage Tab →'}
+              </button>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onNavigate && onNavigate('breakage')}
-            >
-              {isAr ? 'فتح تبويب التوالف' : 'Open Breakage Tab →'}
-            </button>
-          </div>
+          )}
         </>
       )}
 

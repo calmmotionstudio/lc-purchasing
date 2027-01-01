@@ -667,6 +667,18 @@ export function MyRequestsView({
                   {canSeePrices && nonFoodTotal > 0 && (
                     <span className="pill pill-amber">Non-food est: EGP {nonFoodTotal.toLocaleString()}</span>
                   )}
+                  {(role.id === 'receiving' || role.id === 'cost_control') &&
+                    onEscalateToOwner &&
+                    pr.lines.some((l) => !l.needApproved && !l.rejected && !l.escalatedToOwner) && (
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ minHeight: 32, fontSize: 12, borderColor: '#f59e0b', color: '#92400e', background: '#fffbeb' }}
+                        onClick={() => onEscalateToOwner(pr.id, '__ALL__')}
+                      >
+                        📤 {lang === 'ar' ? 'إرسال الطلب للمالك' : 'Send Order to Owner'}
+                      </button>
+                    )}
                   {role.canRequestReport && (
                     <button
                       className="btn btn-outline"
@@ -773,8 +785,10 @@ export function MyRequestsView({
                           <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}>
                             {l.rejected
                               ? lang === 'ar'
-                                ? `مرفوض من ${l.owner || 'مكتب مراقبة التكاليف'}`
-                                : `Rejected by ${l.owner || 'Cost Control Office'}`
+                                ? `مرفوض من ${l.rejectedBy || l.owner || 'مكتب مراقبة التكاليف'}`
+                                : `Rejected by ${l.rejectedBy || l.owner || 'Cost Control Office'}`
+                              : l.ownerApproved && l.needApproved
+                              ? lang === 'ar' ? '✓ موافقة المالك' : '✓ Approved by Owner'
                               : l.needApproved
                               ? lang === 'ar' ? 'تمت الموافقة' : l.stage
                               : lang === 'ar' ? 'بانتظار المراجعة' : l.stage}
@@ -796,13 +810,13 @@ export function MyRequestsView({
                                 <CheckCircle2 size={14} />{' '}
                                 {lang === 'ar' ? 'موافقة' : 'Approve need'}
                               </button>
-                              {role.id === 'cost_control' && onEscalateToOwner && (
+                              {(role.id === 'receiving' || role.id === 'cost_control') && onEscalateToOwner && (
                                 <button
                                   className="btn btn-outline"
-                                  style={{ minHeight: 32, fontSize: 12 }}
+                                  style={{ minHeight: 32, fontSize: 12, borderColor: '#f59e0b', color: '#92400e', background: '#fffbeb' }}
                                   onClick={() => onEscalateToOwner(pr.id, l.lineId)}
                                 >
-                                  {lang === 'ar' ? 'إرسال للمالك' : 'Send to Owner'}
+                                  📤 {lang === 'ar' ? 'إرسال للمالك' : 'Send to Owner'}
                                 </button>
                               )}
                               {onRejectNeed && (
@@ -978,7 +992,9 @@ export function MyRequestsView({
                         </div>
                         <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`} style={{ flexShrink: 0, fontSize: 11 }}>
                           {l.rejected
-                            ? (lang === 'ar' ? 'مرفوض' : 'Rejected')
+                            ? (lang === 'ar' ? `مرفوض (${l.rejectedBy || 'مرفوض'})` : `Rejected (${l.rejectedBy || l.owner || 'Rejected'})`)
+                            : l.ownerApproved && l.needApproved
+                            ? (lang === 'ar' ? '✓ موافقة المالك' : '✓ Approved by Owner')
                             : l.needApproved
                             ? (lang === 'ar' ? 'موافق' : l.stage)
                             : (lang === 'ar' ? 'مراجعة' : l.stage)}
@@ -1003,7 +1019,7 @@ export function MyRequestsView({
                       </div>
 
                       {!l.needApproved && !l.rejected && !l.escalatedToOwner && role.canApproveNeed && (
-                        <div style={{ display: 'flex', gap: 8 }}>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           <button
                             type="button"
                             className="btn btn-primary"
@@ -1011,6 +1027,43 @@ export function MyRequestsView({
                             onClick={() => onApproveNeed(pr.id, l.lineId)}
                           >
                             <CheckCircle2 size={15} /> {lang === 'ar' ? 'موافقة' : 'Approve need'}
+                          </button>
+                          {(role.id === 'receiving' || role.id === 'cost_control') && onEscalateToOwner && (
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ flex: 1, justifyContent: 'center', minHeight: 38, fontSize: 13, borderColor: '#f59e0b', color: '#92400e', background: '#fffbeb' }}
+                              onClick={() => onEscalateToOwner(pr.id, l.lineId)}
+                            >
+                              📤 {lang === 'ar' ? 'إرسال للمالك' : 'Send to Owner'}
+                            </button>
+                          )}
+                          {onRejectNeed && (
+                            <button
+                              type="button"
+                              className="btn btn-danger-outline"
+                              style={{ flex: 1, justifyContent: 'center', minHeight: 38, fontSize: 13 }}
+                              onClick={() => {
+                                setRejectPreset('Not needed / sufficient stock')
+                                setRejectCustom('')
+                                setRejectTarget({ prId: pr.id, lineId: l.lineId, itemName: l.itemName })
+                              }}
+                            >
+                              ✕ {lang === 'ar' ? 'رفض' : 'Reject'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {l.escalatedToOwner && !l.needApproved && !l.rejected && role.id === 'owner' && (
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ flex: 1, justifyContent: 'center', minHeight: 38, fontSize: 13 }}
+                            onClick={() => onApproveNeed(pr.id, l.lineId)}
+                          >
+                            <CheckCircle2 size={15} /> {lang === 'ar' ? 'موافقة المالك' : 'Owner Approve'}
                           </button>
                           {onRejectNeed && (
                             <button

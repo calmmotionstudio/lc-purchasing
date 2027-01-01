@@ -948,7 +948,7 @@ export default function OverviewView({
                     <button
                       className="btn btn-outline"
                       style={{ minHeight: 34, padding: '5px 10px', fontSize: 12.5, color: '#b91c1c', borderColor: '#fecaca' }}
-                      onClick={() => onRejectNeed(line.prId, line.lineId)}
+                      onClick={() => onRejectNeed(line.prId, line.lineId, 'Rejected by Owner')}
                     >
                       {lang === 'ar' ? 'رفض' : 'Reject'}
                     </button>

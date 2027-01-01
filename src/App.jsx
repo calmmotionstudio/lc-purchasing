@@ -1076,40 +1076,12 @@ export default function App() {
       const requesterTargets = Array.from(
         new Set([targetPr?.requesterRole, 'manager', 'chef', 'bartender', 'butchery', 'staff'].filter(Boolean))
       )
-      const notifyTargets = role.id === 'cost_control' ? [...requesterTargets, 'receiving'] : requesterTargets
-      return {
-        ...prev,
-        prs: prev.prs.map((pr) =>
-          pr.id !== prId
-            ? pr
-            : {
-                ...pr,
-                lines: pr.lines.map((l) =>
-                  l.lineId === lineId ? { ...l, needApproved: true, rejected: false, stage: 'Need approved', owner: 'Cost Control Office' } : l
-                ),
-              }
-        ),
-        auditLog: appendAudit(prev, branchId, `${prId} line ${lineId} need-approved`),
-        notifications: appendNotifications(prev, [
-          {
-            branchId,
-            targetRoles: notifyTargets,
-            titleEn: `Order Approved · ${prId}`,
-            titleAr: `تمت الموافقة على الطلب · ${prId}`,
-            bodyEn: `${role.actorName} approved ${targetLine?.itemName || 'item'} (${targetLine?.qty || ''} ${targetLine?.unit || ''})`,
-            bodyAr: `${role.actorName} وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
-            tab: 'my_requests',
-          },
-        ]),
-      }
-    })
-    notify('Line need approved & routed to Purchasing')
-  }
-
-  const handleCostControlEscalateToOwner = (prId, lineId) => {
-    setState((prev) => {
-      const targetPr = prev.prs.find((p) => p.id === prId)
-      const targetLine = targetPr?.lines?.find((l) => l.lineId === lineId)
+      const isOwner = role.id === 'owner'
+      const notifyTargets = isOwner
+        ? ['receiving', 'cost_control', ...requesterTargets]
+        : role.id === 'cost_control'
+        ? [...requesterTargets, 'receiving']
+        : requesterTargets
       return {
         ...prev,
         prs: prev.prs.map((pr) =>
@@ -1119,34 +1091,121 @@ export default function App() {
                 ...pr,
                 lines: pr.lines.map((l) =>
                   l.lineId === lineId
-                    ? { ...l, escalatedToOwner: true, needApproved: false, rejected: false, stage: 'Pending Owner Approval', owner: 'Owner' }
+                    ? {
+                        ...l,
+                        needApproved: true,
+                        priceApproved: isOwner ? true : l.priceApproved,
+                        escalatedToOwner: false,
+                        ownerApproved: isOwner ? true : Boolean(l.ownerApproved),
+                        ownerApprovedAt: isOwner ? nowStr() : l.ownerApprovedAt,
+                        ownerApprovedBy: isOwner ? (role.actorName || 'Admin / Owner') : l.ownerApprovedBy,
+                        rejected: false,
+                        stage: isOwner ? 'Approved by Owner' : 'Need approved',
+                        owner: 'Cost Control Office',
+                      }
                     : l
                 ),
               }
         ),
-        auditLog: appendAudit(prev, targetPr?.branchId || branchFilter, `${prId} line ${lineId} escalated to Owner by Cost Control`),
+        auditLog: appendAudit(
+          prev,
+          branchId,
+          isOwner
+            ? `${prId} line ${lineId} approved by Owner & returned to Cost Control Office`
+            : `${prId} line ${lineId} need-approved`
+        ),
+        notifications: appendNotifications(prev, [
+          {
+            branchId,
+            targetRoles: Array.from(new Set(notifyTargets)),
+            titleEn: isOwner ? `Owner Approved · ${prId}` : `Order Approved · ${prId}`,
+            titleAr: isOwner ? `تمت موافقة المالك · ${prId}` : `تمت الموافقة على الطلب · ${prId}`,
+            bodyEn: isOwner
+              ? `${role.actorName || 'Owner'} approved ${targetLine?.itemName || 'item'} (${targetLine?.qty || ''} ${targetLine?.unit || ''}) — returned to Cost Control Office`
+              : `${role.actorName} approved ${targetLine?.itemName || 'item'} (${targetLine?.qty || ''} ${targetLine?.unit || ''})`,
+            bodyAr: isOwner
+              ? `وافق المالك على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'} وأعيد لمكتب مراقبة التكاليف`
+              : `${role.actorName} وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
+            tab: 'my_requests',
+          },
+        ]),
+      }
+    })
+    notify(role.id === 'owner' ? 'Approved & returned to Cost Control Office' : 'Line need approved & routed to Purchasing')
+  }
+
+  const handleCostControlEscalateToOwner = (prId, lineId, reason = '') => {
+    setState((prev) => {
+      const targetPr = prev.prs.find((p) => p.id === prId)
+      const isWholeOrder = lineId === '__ALL__'
+      const targetLine = !isWholeOrder ? targetPr?.lines?.find((l) => l.lineId === lineId) : null
+      const senderName = role.actorName || 'Cost Control Office'
+      const cleanReason = String(reason || '').trim() || 'Needs Owner price / spend approval'
+      return {
+        ...prev,
+        prs: prev.prs.map((pr) =>
+          pr.id !== prId
+            ? pr
+            : {
+                ...pr,
+                lines: pr.lines.map((l) => {
+                  const shouldEscalate = isWholeOrder
+                    ? !l.needApproved && !l.rejected && !l.escalatedToOwner
+                    : l.lineId === lineId
+                  return shouldEscalate
+                    ? {
+                        ...l,
+                        escalatedToOwner: true,
+                        needApproved: false,
+                        rejected: false,
+                        ownerApproved: false,
+                        escalatedBy: senderName,
+                        escalationReason: cleanReason,
+                        stage: 'Pending Owner Approval',
+                        owner: 'Owner',
+                      }
+                    : l
+                }),
+              }
+        ),
+        auditLog: appendAudit(
+          prev,
+          targetPr?.branchId || branchFilter,
+          isWholeOrder
+            ? `${prId} sent to Owner for approval by ${senderName}`
+            : `${prId} line ${lineId} escalated to Owner by ${senderName}`
+        ),
         notifications: appendNotifications(prev, [
           {
             branchId: targetPr?.branchId || 'all',
             targetRoles: ['owner'],
             titleEn: `Needs Owner Approval · ${prId}`,
             titleAr: `طلب يحتاج موافقة المالك · ${prId}`,
-            bodyEn: `Cost Control escalated ${targetLine?.itemName || 'item'} (${branchLabel(targetPr?.branchId)})`,
-            bodyAr: `مراقبة التكاليف صعّدت ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
-            tab: 'history',
+            bodyEn: isWholeOrder
+              ? `${senderName} sent order ${prId} (${branchLabel(targetPr?.branchId)}) for Owner approval`
+              : `${senderName} sent ${targetLine?.itemName || 'item'} (${branchLabel(targetPr?.branchId)}) for Owner approval`,
+            bodyAr: isWholeOrder
+              ? `${senderName} أرسل الطلب ${prId} لموافقة المالك`
+              : `${senderName} أرسل ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'} لموافقة المالك`,
+            tab: 'overview',
           },
         ]),
       }
     })
-    notify('Sent to Owner for final approval')
+    notify('Sent to Owner for approval')
   }
 
   const handleRejectNeed = (prId, lineId, reason = '') => {
-    const cleanReason = String(reason || '').trim()
+    const isOwner = role.id === 'owner'
+    const cleanReason = String(reason || '').trim() || (isOwner ? 'Rejected by Owner' : '')
     setState((prev) => {
       const targetPr = prev.prs.find((p) => p.id === prId)
       const targetLine = targetPr?.lines?.find((l) => l.lineId === lineId)
-      const rejector = role.actorName || 'Cost Control Office'
+      const rejector = role.actorName || (isOwner ? 'Admin / Owner' : 'Cost Control Office')
+      const branchId = targetPr?.branchId || branchFilter
+      const notifyTargets = isOwner
+        ? ['receiving', 'cost_control', targetPr?.requesterRole || 'manager']
+        : [targetPr?.requesterRole || 'manager', 'cost_control']
       return {
         ...prev,
         prs: prev.prs.map((pr) =>
@@ -1159,6 +1218,8 @@ export default function App() {
                     ? {
                         ...l,
                         needApproved: false,
+                        escalatedToOwner: false,
+                        ownerApproved: false,
                         rejected: true,
                         rejectionReason: cleanReason,
                         rejectedAt: nowStr(),
@@ -1172,12 +1233,23 @@ export default function App() {
         ),
         auditLog: appendAudit(
           prev,
-          targetPr?.branchId || branchFilter,
+          branchId,
           `${prId} · ${targetLine?.itemName || lineId} (${targetLine?.qty || ''} ${targetLine?.unit || ''}) rejected by ${rejector}${cleanReason ? ` — ${cleanReason}` : ''}`
         ),
+        notifications: appendNotifications(prev, [
+          {
+            branchId,
+            targetRoles: Array.from(new Set(notifyTargets.filter(Boolean))),
+            titleEn: isOwner ? `Rejected by Owner · ${prId}` : `Request Rejected · ${prId}`,
+            titleAr: isOwner ? `مرفوض من المالك · ${prId}` : `تم رفض الطلب · ${prId}`,
+            bodyEn: `${rejector} rejected ${targetLine?.itemName || 'item'}${cleanReason ? ` (${cleanReason})` : ''} — returned to Cost Control Office`,
+            bodyAr: `${rejector} رفض ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}${cleanReason ? ` (${cleanReason})` : ''}`,
+            tab: 'my_requests',
+          },
+        ]),
       }
     })
-    notify(cleanReason ? `Line rejected: ${cleanReason}` : 'Line rejected')
+    notify(cleanReason ? `Rejected: ${cleanReason}` : 'Line rejected')
   }
 
   const handleSendQuoteToCostControl = (prId, lineId, { supplier, price }) => {
@@ -1289,21 +1361,32 @@ export default function App() {
                 ...pr,
                 lines: pr.lines.map((l) =>
                   l.lineId === lineId
-                    ? { ...l, needApproved: true, priceApproved: true, escalatedToOwner: false, stage: 'Approved', owner: 'Cost Control Office' }
+                    ? {
+                        ...l,
+                        needApproved: true,
+                        priceApproved: true,
+                        escalatedToOwner: false,
+                        ownerApproved: true,
+                        ownerApprovedAt: nowStr(),
+                        ownerApprovedBy: role.actorName || 'Admin / Owner',
+                        rejected: false,
+                        stage: 'Approved by Owner',
+                        owner: 'Cost Control Office',
+                      }
                     : l
                 ),
               }
         ),
-        auditLog: appendAudit(prev, branchId, `Owner approved escalated spend for ${prId}`),
+        auditLog: appendAudit(prev, branchId, `Owner approved escalated spend for ${prId} & returned to Cost Control Office`),
         notifications: appendNotifications(prev, [
           {
             branchId,
             targetRoles: ['receiving', 'cost_control', targetPr?.requesterRole || 'manager'],
             titleEn: `Owner Approved · ${prId}`,
             titleAr: `تمت موافقة المالك · ${prId}`,
-            bodyEn: `Owner approved ${targetLine?.itemName || 'item'} — ready to purchase`,
-            bodyAr: `المالك وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
-            tab: 'purchasing',
+            bodyEn: `Owner approved ${targetLine?.itemName || 'item'} — returned to Cost Control Office`,
+            bodyAr: `المالك وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'} وأعيد لمكتب مراقبة التكاليف`,
+            tab: 'my_requests',
           },
         ]),
       }

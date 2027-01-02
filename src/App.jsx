@@ -982,7 +982,7 @@ export default function App() {
         lastPaid: l.lastPaid || 0,
         ceiling: l.ceiling || l.lastPaid || 0,
         stage: isDirectSupplierOrder ? 'PO Sent (WhatsApp)' : role.id === 'buyer' ? 'Need approved' : 'Need review',
-        owner: isDirectSupplierOrder ? resolvedSupplier : 'Cost Control Office',
+        owner: isDirectSupplierOrder ? resolvedSupplier : 'Purchasing Office',
         due: 'Today 17:00',
         selectedSupplier: isDirectSupplierOrder ? resolvedSupplier : l.defaultSupplier || 'Approved Supplier',
         proposedPrice: l.lastPaid || 0,
@@ -1101,7 +1101,7 @@ export default function App() {
                         ownerApprovedBy: isOwner ? (role.actorName || 'Admin / Owner') : l.ownerApprovedBy,
                         rejected: false,
                         stage: isOwner ? 'Approved by Owner' : 'Need approved',
-                        owner: 'Cost Control Office',
+                        owner: 'Purchasing Office',
                       }
                     : l
                 ),
@@ -1111,7 +1111,7 @@ export default function App() {
           prev,
           branchId,
           isOwner
-            ? `${prId} line ${lineId} approved by Owner & returned to Cost Control Office`
+            ? `${prId} line ${lineId} approved by Owner & returned to Purchasing Office`
             : `${prId} line ${lineId} need-approved`
         ),
         notifications: appendNotifications(prev, [
@@ -1121,17 +1121,17 @@ export default function App() {
             titleEn: isOwner ? `Owner Approved · ${prId}` : `Order Approved · ${prId}`,
             titleAr: isOwner ? `تمت موافقة المالك · ${prId}` : `تمت الموافقة على الطلب · ${prId}`,
             bodyEn: isOwner
-              ? `${role.actorName || 'Owner'} approved ${targetLine?.itemName || 'item'} (${targetLine?.qty || ''} ${targetLine?.unit || ''}) — returned to Cost Control Office`
+              ? `${role.actorName || 'Owner'} approved ${targetLine?.itemName || 'item'} (${targetLine?.qty || ''} ${targetLine?.unit || ''}) — returned to Purchasing Office`
               : `${role.actorName} approved ${targetLine?.itemName || 'item'} (${targetLine?.qty || ''} ${targetLine?.unit || ''})`,
             bodyAr: isOwner
-              ? `وافق المالك على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'} وأعيد لمكتب مراقبة التكاليف`
+              ? `وافق المالك على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'} وأعيد لمكتب المشتريات`
               : `${role.actorName} وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}`,
             tab: 'my_requests',
           },
         ]),
       }
     })
-    notify(role.id === 'owner' ? 'Approved & returned to Cost Control Office' : 'Line need approved & routed to Purchasing')
+    notify(role.id === 'owner' ? 'Approved & returned to Purchasing Office' : 'Line need approved & routed to Purchasing')
   }
 
   const handleCostControlEscalateToOwner = (prId, lineId, reason = '') => {
@@ -1139,7 +1139,7 @@ export default function App() {
       const targetPr = prev.prs.find((p) => p.id === prId)
       const isWholeOrder = lineId === '__ALL__'
       const targetLine = !isWholeOrder ? targetPr?.lines?.find((l) => l.lineId === lineId) : null
-      const senderName = role.actorName || 'Cost Control Office'
+      const senderName = role.actorName || 'Purchasing Office'
       const cleanReason = String(reason || '').trim() || 'Needs Owner price / spend approval'
       return {
         ...prev,
@@ -1201,7 +1201,7 @@ export default function App() {
     setState((prev) => {
       const targetPr = prev.prs.find((p) => p.id === prId)
       const targetLine = targetPr?.lines?.find((l) => l.lineId === lineId)
-      const rejector = role.actorName || (isOwner ? 'Admin / Owner' : 'Cost Control Office')
+      const rejector = role.actorName || (isOwner ? 'Admin / Owner' : 'Purchasing Office')
       const branchId = targetPr?.branchId || branchFilter
       const notifyTargets = isOwner
         ? ['receiving', 'cost_control', targetPr?.requesterRole || 'manager']
@@ -1242,7 +1242,7 @@ export default function App() {
             targetRoles: Array.from(new Set(notifyTargets.filter(Boolean))),
             titleEn: isOwner ? `Rejected by Owner · ${prId}` : `Request Rejected · ${prId}`,
             titleAr: isOwner ? `مرفوض من المالك · ${prId}` : `تم رفض الطلب · ${prId}`,
-            bodyEn: `${rejector} rejected ${targetLine?.itemName || 'item'}${cleanReason ? ` (${cleanReason})` : ''} — returned to Cost Control Office`,
+            bodyEn: `${rejector} rejected ${targetLine?.itemName || 'item'}${cleanReason ? ` (${cleanReason})` : ''} — returned to Purchasing Office`,
             bodyAr: `${rejector} رفض ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'}${cleanReason ? ` (${cleanReason})` : ''}`,
             tab: 'my_requests',
           },
@@ -1273,7 +1273,7 @@ export default function App() {
                   ],
                   priceApproved: withinCeiling,
                   stage: withinCeiling ? 'Approved' : 'Price review',
-                  owner: withinCeiling ? 'Cost Control Office' : 'Admin / Owner',
+                  owner: withinCeiling ? 'Purchasing Office' : 'Admin / Owner',
                 }
               }),
             }
@@ -1300,7 +1300,7 @@ export default function App() {
                       priceApproved: true,
                       escalatedToOwner: false,
                       stage: 'Approved',
-                      owner: 'Cost Control Office',
+                      owner: 'Purchasing Office',
                     }
                   : l
               ),
@@ -1320,7 +1320,7 @@ export default function App() {
           : {
               ...pr,
               lines: pr.lines.map((l) =>
-                l.lineId === lineId ? { ...l, stage: 'Returned', owner: 'Cost Control Office', priceApproved: false } : l
+                l.lineId === lineId ? { ...l, stage: 'Returned', owner: 'Purchasing Office', priceApproved: false } : l
               ),
             }
       ),
@@ -1371,21 +1371,21 @@ export default function App() {
                         ownerApprovedBy: role.actorName || 'Admin / Owner',
                         rejected: false,
                         stage: 'Approved by Owner',
-                        owner: 'Cost Control Office',
+                        owner: 'Purchasing Office',
                       }
                     : l
                 ),
               }
         ),
-        auditLog: appendAudit(prev, branchId, `Owner approved escalated spend for ${prId} & returned to Cost Control Office`),
+        auditLog: appendAudit(prev, branchId, `Owner approved escalated spend for ${prId} & returned to Purchasing Office`),
         notifications: appendNotifications(prev, [
           {
             branchId,
             targetRoles: ['receiving', 'cost_control', targetPr?.requesterRole || 'manager'],
             titleEn: `Owner Approved · ${prId}`,
             titleAr: `تمت موافقة المالك · ${prId}`,
-            bodyEn: `Owner approved ${targetLine?.itemName || 'item'} — returned to Cost Control Office`,
-            bodyAr: `المالك وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'} وأعيد لمكتب مراقبة التكاليف`,
+            bodyEn: `Owner approved ${targetLine?.itemName || 'item'} — returned to Purchasing Office`,
+            bodyAr: `المالك وافق على ${targetLine?.itemNameAr || targetLine?.itemName || 'صنف'} وأعيد لمكتب المشتريات`,
             tab: 'my_requests',
           },
         ]),
@@ -1402,7 +1402,7 @@ export default function App() {
       branchId: line.branchId,
       requestedBy: line.requestedBy || state.prs.find((p) => p.id === line.prId)?.requestedBy || 'Restaurant Staff',
       requesterRole: line.requesterRole || state.prs.find((p) => p.id === line.prId)?.requesterRole || '',
-      approvedBy: role.actorName || 'Cost Control Office',
+      approvedBy: role.actorName || 'Purchasing Office',
       supplier: line.selectedSupplier || 'Approved Supplier',
       category: line.category || 'Food',
       itemId: line.itemId,
@@ -1452,7 +1452,7 @@ export default function App() {
         branchId: line.branchId,
         requestedBy: line.requestedBy || parentPr?.requestedBy || 'Restaurant Staff',
         requesterRole: line.requesterRole || parentPr?.requesterRole || '',
-        approvedBy: role.actorName || 'Cost Control Office',
+        approvedBy: role.actorName || 'Purchasing Office',
         supplier: resolvedSupplier,
         category: line.category || 'Food',
         itemId: line.itemId,
@@ -1488,7 +1488,7 @@ export default function App() {
                 priceApproved: true,
                 selectedSupplier: resolvedSupplier,
                 stage: 'PO Sent (WhatsApp)',
-                owner: 'Cost Control Office',
+                owner: 'Purchasing Office',
               }
             : l
         ),
@@ -1496,7 +1496,7 @@ export default function App() {
       auditLog: appendAudit(
         prev,
         selectedLines[0]?.branchId || 'all',
-        `Cost Control Office sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp (${createdPOs.map((p) => p.id).join(', ')})`
+        `Purchasing Office sent ${createdPOs.length} item(s) to ${resolvedSupplier} via WhatsApp (${createdPOs.map((p) => p.id).join(', ')})`
       ),
       notifications: appendNotifications(prev, [
         {
@@ -1504,8 +1504,8 @@ export default function App() {
           targetRoles: ['cost_control', 'manager', 'chef', 'bartender', 'butchery', 'staff'],
           titleEn: `Order Confirmed & Sent · ${branchLabel(selectedLines[0]?.branchId)}`,
           titleAr: `تم تأكيد وإرسال الطلب · ${branchLabel(selectedLines[0]?.branchId)}`,
-          bodyEn: `Cost Control Office sent ${createdPOs.length} item(s) to ${resolvedSupplier}`,
-          bodyAr: `مكتب مراقبة التكاليف أرسل ${createdPOs.length} صنف إلى ${resolvedSupplier}`,
+          bodyEn: `Purchasing Office sent ${createdPOs.length} item(s) to ${resolvedSupplier}`,
+          bodyAr: `مكتب المشتريات أرسل ${createdPOs.length} صنف إلى ${resolvedSupplier}`,
           tab: 'my_requests',
         },
       ]),
@@ -1532,7 +1532,7 @@ export default function App() {
       branchId: line.branchId,
       requestedBy: line.requestedBy || parentPr?.requestedBy || 'Restaurant Staff',
       requesterRole: line.requesterRole || parentPr?.requesterRole || '',
-      approvedBy: role.actorName || 'Cost Control Office',
+      approvedBy: role.actorName || 'Purchasing Office',
       supplier: resolvedSupplier,
       category: line.category || 'Food',
       itemId: line.itemId,
@@ -1569,7 +1569,7 @@ export default function App() {
                       selectedSupplier: resolvedSupplier,
                       proposedPrice: resolvedPrice,
                       stage: 'PO Sent (WhatsApp)',
-                      owner: 'Cost Control Office',
+                      owner: 'Purchasing Office',
                     }
                   : l
               ),
@@ -1578,7 +1578,7 @@ export default function App() {
       auditLog: appendAudit(
         prev,
         line.branchId,
-        `Cost Control Office approved ${line.prId} (${line.itemName}) and created ${poId} for WhatsApp to ${resolvedSupplier}`
+        `Purchasing Office approved ${line.prId} (${line.itemName}) and created ${poId} for WhatsApp to ${resolvedSupplier}`
       ),
     }))
     notify(`Approved & ready to send ${poId} via WhatsApp`)
@@ -1733,11 +1733,11 @@ export default function App() {
               actualQty: newReceived,
               unit: targetPo.unit,
               unmatchedEgp,
-              owner: 'Cost Control Office',
+              owner: 'Purchasing Office',
               reportedBy: role.actorName,
               due: 'Immediate',
               nextAction: isNotAvailable
-                ? 'Returned to Cost Control Office for re-approval & re-order'
+                ? 'Returned to Purchasing Office for re-approval & re-order'
                 : missingAction,
               status: isNotAvailable ? 'Returned for Re-order' : 'Open',
               ...(isNotAvailable ? { notAvailableReorder: true } : {}),
@@ -1782,7 +1782,7 @@ export default function App() {
                   priceApproved: true,
                   selectedSupplier: targetPo.supplier,
                   stage: 'Pending Re-approval (Not Available)',
-                  owner: 'Cost Control Office',
+                  owner: 'Purchasing Office',
                   isReorder: true,
                   previousPoId: poId,
                   previousSupplier: targetPo.supplier,
@@ -1808,7 +1808,7 @@ export default function App() {
                   : isNotAvailable
                   ? 'Returned for Re-order'
                   : flaggedIssue
-                  ? 'Claim Sent to Cost Control Office'
+                  ? 'Claim Sent to Purchasing Office'
                   : fully
                   ? 'Received'
                   : 'Part received',
@@ -1822,9 +1822,9 @@ export default function App() {
           prev,
           targetPo.branchId,
           isNotAvailable
-            ? `${targetPo.itemName} marked Not Available on ${poId} (${targetPo.supplier}) -> created ${reorderPrId} for Cost Control Office re-approval`
+            ? `${targetPo.itemName} marked Not Available on ${poId} (${targetPo.supplier}) -> created ${reorderPrId} for Purchasing Office re-approval`
             : flaggedIssue
-            ? `Chef flagged ${issueLabel} on ${poId} (Accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}, Invoice: ${deliveryNoteNo}) -> routed to Cost Control Office`
+            ? `Chef flagged ${issueLabel} on ${poId} (Accepted ${acceptedQty}/${targetPo.orderedQty} ${targetPo.unit}, Invoice: ${deliveryNoteNo}) -> routed to Purchasing Office`
             : `Receipt confirmed on ${poId}: accepted ${acceptedQty} ${targetPo.unit} (DN: ${deliveryNoteNo}) in good condition`
         ),
         notifications: appendNotifications(prev, [
@@ -1872,9 +1872,9 @@ export default function App() {
     })
     notify(
       isNotAvailable
-        ? `Item marked Not Available on ${poId} — returned to Cost Control Office for re-approval & re-order`
+        ? `Item marked Not Available on ${poId} — returned to Purchasing Office for re-approval & re-order`
         : flaggedIssue
-        ? `Shortage / Bad Condition claim + Invoice sent to Cost Control Office for ${poId}`
+        ? `Shortage / Bad Condition claim + Invoice sent to Purchasing Office for ${poId}`
         : `All ${acceptedQty} confirmed received on ${poId}`
     )
   }
@@ -1902,10 +1902,10 @@ export default function App() {
           actualQty: actual,
           unit: p.unit || 'pcs',
           unmatchedEgp: 0,
-          owner: 'Cost Control Office',
-          reportedBy: 'Cost Control Office',
+          owner: 'Purchasing Office',
+          reportedBy: 'Purchasing Office',
           due: 'Immediate',
-          nextAction: `Claim & Invoice ${p.deliveryNoteNo || ''} sent via WhatsApp to ${p.supplier || 'Supplier'} by Cost Control Office`,
+          nextAction: `Claim & Invoice ${p.deliveryNoteNo || ''} sent via WhatsApp to ${p.supplier || 'Supplier'} by Purchasing Office`,
           status: 'Closed',
           resolvedAt: nowStr(),
           resolutionNote: 'Auto-resolved: claim sent to supplier via WhatsApp',
@@ -1916,7 +1916,7 @@ export default function App() {
           auditLog: appendAudit(
             prev,
             created.branchId,
-            `Cost Control Office created & sent ${newId} (${created.refDoc} · Invoice ${created.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
+            `Purchasing Office created & sent ${newId} (${created.refDoc} · Invoice ${created.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
           ),
         }
       }
@@ -1947,14 +1947,14 @@ export default function App() {
                 status: 'Closed',
                 resolvedAt: nowStr(),
                 resolutionNote: 'Auto-resolved: claim resent to supplier via WhatsApp',
-                nextAction: `Claim & Invoice ${p.deliveryNoteNo || d.deliveryNoteNo || ''} resent via WhatsApp to ${p.supplier || d.supplier || 'Supplier'} by Cost Control Office`,
+                nextAction: `Claim & Invoice ${p.deliveryNoteNo || d.deliveryNoteNo || ''} resent via WhatsApp to ${p.supplier || d.supplier || 'Supplier'} by Purchasing Office`,
               }
             : d
         ),
         auditLog: appendAudit(
           prev,
           p.branchId || target?.branchId || 'all',
-          `Cost Control Office resent ${issueId} (${p.refDoc || target?.refDoc} · Invoice ${p.deliveryNoteNo || target?.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
+          `Purchasing Office resent ${issueId} (${p.refDoc || target?.refDoc} · Invoice ${p.deliveryNoteNo || target?.deliveryNoteNo || 'attached'}) to Supplier via WhatsApp`
         ),
       }
     })
@@ -2076,7 +2076,7 @@ export default function App() {
           actualQty: 0,
           unit: '',
           unmatchedEgp: 0,
-          owner: 'Cost Control Office · Manager',
+          owner: 'Purchasing Office · Manager',
           due: 'Today 18:00',
           nextAction: note,
           status: 'Open',
@@ -2100,9 +2100,9 @@ export default function App() {
   const handleAskForUpdate = (orderId, itemName) => {
     setState((prev) => ({
       ...prev,
-      auditLog: appendAudit(prev, branchFilter, `Update requested from Cost Control Office on ${orderId} (${itemName})`),
+      auditLog: appendAudit(prev, branchFilter, `Update requested from Purchasing Office on ${orderId} (${itemName})`),
     }))
-    notify(`Update request sent to Cost Control Office for ${itemName}`)
+    notify(`Update request sent to Purchasing Office for ${itemName}`)
   }
 
   const handleApproveFoodBatch = (prId, lineIds) => {
@@ -2121,7 +2121,7 @@ export default function App() {
                 ...pr,
                 lines: pr.lines.map((l) =>
                   lineIds.includes(l.lineId)
-                    ? { ...l, needApproved: true, stage: 'Need approved', owner: 'Cost Control Office' }
+                    ? { ...l, needApproved: true, stage: 'Need approved', owner: 'Purchasing Office' }
                     : l
                 ),
               }

@@ -162,7 +162,7 @@ export default function NewRequestView({
   const posterBranchData = state.posterSnapshot?.branches?.[activeBranch]
 
   // Role-based category restriction:
-  // Chef & Butchery -> Food only | Bartender -> Drinks only | Manager, Cost Control Office & Owner -> All
+  // Chef & Butchery -> Food only | Bartender -> Drinks only | Manager, Purchasing Office & Owner -> All
   const allowedCategories = useMemo(() => {
     if (role.allowedCategories?.length) return role.allowedCategories
     if (role.id === 'chef' || role.id === 'butchery') return ['Food']
@@ -1119,8 +1119,8 @@ export default function NewRequestView({
             <>
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 {lang === 'ar'
-                  ? 'يُرسل الطلب مباشرة إلى مكتب مراقبة التكاليف للموافقة والإرسال للمورد عبر واتساب.'
-                  : 'Request is sent directly to Cost Control Office for approval and WhatsApp order to the supplier.'}
+                  ? 'يُرسل الطلب مباشرة إلى مكتب المشتريات للموافقة والإرسال للمورد عبر واتساب.'
+                  : 'Request is sent directly to Purchasing Office for approval and WhatsApp order to the supplier.'}
               </span>
               <button
                 type="button"
@@ -1130,8 +1130,8 @@ export default function NewRequestView({
               >
                 <Send size={16} />{' '}
                 {lang === 'ar'
-                  ? `إرسال الطلب لمكتب مراقبة التكاليف (${validOrderLines.length})`
-                  : `Send Request to Cost Control Office (${validOrderLines.length})`}
+                  ? `إرسال الطلب لمكتب المشتريات (${validOrderLines.length})`
+                  : `Send Request to Purchasing Office (${validOrderLines.length})`}
               </button>
             </>
           )}

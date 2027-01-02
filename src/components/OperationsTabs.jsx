@@ -78,7 +78,7 @@ export function MyRequestsView({
         const allApproved = pr.lines.length > 0 && pr.lines.every((l) => l.needApproved)
         const firstRejectLine = pr.lines.find((l) => l.rejected)
         const firstRejectReason = firstRejectLine?.rejectionReason || firstRejectLine?.rejectReason || ''
-        const rejectedBy = firstRejectLine?.rejectedBy || firstRejectLine?.owner || 'Cost Control Office'
+        const rejectedBy = firstRejectLine?.rejectedBy || firstRejectLine?.owner || 'Purchasing Office'
         return {
           id: pr.id,
           kind: 'PR',
@@ -103,7 +103,7 @@ export function MyRequestsView({
           itemName: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} items` : pr.lines[0]?.itemName || pr.id,
           itemNameAr: pr.lines.length > 1 ? `${pr.id} · ${pr.lines.length} أصناف` : pr.lines[0]?.itemNameAr || pr.id,
           lines: pr.lines,
-          buyer: 'Cost Control Office',
+          buyer: 'Purchasing Office',
           rejectedBy,
           rejectReason: firstRejectReason,
           note: allRejected || someRejected
@@ -112,7 +112,7 @@ export function MyRequestsView({
               : `Rejected by ${rejectedBy}: ${firstRejectReason || 'Rejected by Purchasing'}`
             : allApproved
             ? lang === 'ar' ? 'تم الاعتماد وجاري الإرسال للمورد' : 'Approved — sending to supplier'
-            : lang === 'ar' ? 'في انتظار مراجعة مكتب مراقبة التكاليف' : 'Waiting for Cost Control Office review',
+            : lang === 'ar' ? 'في انتظار مراجعة مكتب المشتريات' : 'Waiting for Purchasing Office review',
           nextTask: allRejected
             ? lang === 'ar' ? 'يمكنك إعادة طلب الصنف الآن' : 'You can reorder this item immediately below'
             : lang === 'ar' ? 'متابعة التوريد' : 'Wait for supplier delivery',
@@ -138,7 +138,7 @@ export function MyRequestsView({
           unit: po.unit,
           itemName: po.itemName,
           itemNameAr: po.itemNameAr || po.itemName,
-          buyer: 'Cost Control Office',
+          buyer: 'Purchasing Office',
           note: isShort
             ? (lang === 'ar' ? 'المورد وعد يجيب الباقي' : 'Shortage reported — awaiting remaining delivery')
             : (lang === 'ar' ? `المورد: ${po.supplier}` : `Supplier: ${po.supplier}`),
@@ -295,7 +295,7 @@ export function MyRequestsView({
                                   }}
                                 >
                                   <span>
-                                    ✕ {lang === 'ar' ? `سبب الرفض (${l.rejectedBy || l.owner || 'Cost Control Office'}):` : `Reason (${l.rejectedBy || l.owner || 'Cost Control Office'}):`}{' '}
+                                    ✕ {lang === 'ar' ? `سبب الرفض (${l.rejectedBy || l.owner || 'Purchasing Office'}):` : `Reason (${l.rejectedBy || l.owner || 'Purchasing Office'}):`}{' '}
                                     {l.rejectionReason || l.rejectReason || (lang === 'ar' ? 'تم الرفض من المشتريات' : 'Rejected by Purchasing')}
                                   </span>
                                   {onOrderAgain && (
@@ -785,8 +785,8 @@ export function MyRequestsView({
                           <span className={`pill ${l.rejected ? 'pill-red' : l.needApproved ? 'pill-green' : 'pill-amber'}`}>
                             {l.rejected
                               ? lang === 'ar'
-                                ? `مرفوض من ${l.rejectedBy || l.owner || 'مكتب مراقبة التكاليف'}`
-                                : `Rejected by ${l.rejectedBy || l.owner || 'Cost Control Office'}`
+                                ? `مرفوض من ${l.rejectedBy || l.owner || 'مكتب المشتريات'}`
+                                : `Rejected by ${l.rejectedBy || l.owner || 'Purchasing Office'}`
                               : l.ownerApproved && l.needApproved
                               ? lang === 'ar' ? '✓ موافقة المالك' : '✓ Approved by Owner'
                               : l.needApproved
@@ -888,7 +888,7 @@ export function MyRequestsView({
                               <span className="pill pill-green" style={{ fontSize: 12 }}>
                                 <CheckCircle2 size={13} />{' '}
                                 {role.id === 'owner'
-                                  ? lang === 'ar' ? 'تمت موافقة مكتب مراقبة التكاليف' : 'Approved by Cost Control Office'
+                                  ? lang === 'ar' ? 'تمت موافقة مكتب المشتريات' : 'Approved by Purchasing Office'
                                   : lang === 'ar' ? 'تمت الموافقة' : 'Approved'}
                               </span>
                               {role.canApproveNeed && onRejectNeed && (
@@ -916,7 +916,7 @@ export function MyRequestsView({
                           ) : (
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                               {role.id === 'owner'
-                                ? lang === 'ar' ? 'بانتظار مكتب مراقبة التكاليف' : 'Pending Cost Control Office'
+                                ? lang === 'ar' ? 'بانتظار مكتب المشتريات' : 'Pending Purchasing Office'
                                 : lang === 'ar' ? 'بانتظار الموافقة' : 'Awaiting approval'}
                             </span>
                           )}
@@ -1123,11 +1123,11 @@ export function MyRequestsView({
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0 }}>Request Report — {reportModalPr.id}</h2>
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Assigns a report / verification task to Cost Control Office & Cost Control for {branchName(reportModalPr.branchId, lang)}.
+              Assigns a report / verification task to Purchasing Office & Cost Control for {branchName(reportModalPr.branchId, lang)}.
             </p>
             <textarea
               className="textarea"
-              placeholder="What should Cost Control Office verify or report on this request?"
+              placeholder="What should Purchasing Office verify or report on this request?"
               value={reportNote}
               onChange={(e) => setReportNote(e.target.value)}
             />
@@ -1147,7 +1147,7 @@ export function MyRequestsView({
           </div>
         </div>
       )}
-      {/* Enlarged Photo & Item Details Modal for Cost Control Office */}
+      {/* Enlarged Photo & Item Details Modal for Purchasing Office */}
       {zoomedReqLine && (
         <div className="modal-backdrop" onClick={() => setZoomedReqLine(null)}>
           <div className="modal-box" style={{ maxWidth: 480, padding: 0, overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
@@ -2003,7 +2003,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
           supplier: p.supplier || 'Approved Supplier',
           date: p.sentAt || p.expectedDate || '—',
           requestedBy: p.requestedBy || '',
-          approvedBy: p.approvedBy || 'Cost Control Office',
+          approvedBy: p.approvedBy || 'Purchasing Office',
           items: [],
           totalCost: 0,
         })
@@ -2392,7 +2392,7 @@ export function HistoryView({ state, branchFilter, role, lang, onApproveOwnerLin
                     <span className="pill pill-red">✕ {lang === 'ar' ? 'مرفوض' : 'Rejected'}</span>
                   </div>
                   <div style={{ padding: '7px 10px', borderRadius: 8, background: '#fee2e2', color: '#991b1b', fontSize: 12.5, fontWeight: 600 }}>
-                    {lang === 'ar' ? `السبب (${rl.rejectedBy || rl.owner || 'Cost Control Office'}):` : `Reason (${rl.rejectedBy || rl.owner || 'Cost Control Office'}):`}{' '}
+                    {lang === 'ar' ? `السبب (${rl.rejectedBy || rl.owner || 'Purchasing Office'}):` : `Reason (${rl.rejectedBy || rl.owner || 'Purchasing Office'}):`}{' '}
                     {rl.rejectionReason || rl.rejectReason || (lang === 'ar' ? 'لم يُذكر سبب' : 'No reason specified')}
                   </div>
                 </div>

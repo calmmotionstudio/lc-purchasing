@@ -64,7 +64,7 @@ export const LABELS = {
     chosenPrice: 'Chosen price',
     whyMoreExpensive: 'Why pick the more expensive one?',
     approvePrice: 'Approve price',
-    returnToNoman: 'Return to Cost Control Office',
+    returnToNoman: 'Return to Purchasing Office',
     resetDemo: 'Reset',
   },
   ar: {
@@ -132,7 +132,7 @@ export const LABELS = {
     chosenPrice: 'السعر المختار',
     whyMoreExpensive: 'ليه اخترت السعر الأغلى؟',
     approvePrice: 'وافق على السعر',
-    returnToNoman: 'رجّع لمكتب مراقبة التكاليف',
+    returnToNoman: 'رجّع لمكتب المشتريات',
     resetDemo: 'إعادة ضبط',
   },
 }
@@ -205,7 +205,7 @@ const AR_STATUSES = {
   'Returned for clarification': 'مُرجع للتوضيح',
   'Returned for Re-order': 'مُرجع لإعادة الطلب',
   Posted: 'مُرحّل لبوستر',
-  'Claim Sent to Cost Control Office': 'تم إرسال شكوى لمكتب مراقبة التكاليف',
+  'Claim Sent to Purchasing Office': 'تم إرسال شكوى لمكتب المشتريات',
   'Resent to Supplier (WhatsApp)': 'أُعيد إرساله للمورد (واتساب)',
   'Open Claim': 'شكوى مفتوحة',
   Closed: 'تم الحل',
@@ -232,11 +232,11 @@ const AR_ACTORS = {
   'Head Bartender (Bar)': 'رئيس البار (البار)',
   'Head Chef (Kitchen)': 'الشيف العمومي (المطبخ)',
   'Restaurant Manager': 'مدير المطعم',
-  'Cost Control Office': 'مكتب مراقبة التكاليف',
+  'Purchasing Office': 'مكتب المشتريات',
   'Cost Control': 'مراقبة التكاليف',
   'Admin / Owner': 'الأدمن / المالكة',
   Butchery: 'الجزارة',
-  'Mohamed Noman': 'مكتب مراقبة التكاليف',
+  'Mohamed Noman': 'مكتب المشتريات',
 }
 
 export function translateCategory(cat, lang) {

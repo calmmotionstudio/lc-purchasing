@@ -47,7 +47,7 @@ export default function ClaimsView({
         ? `• صورة الفاتورة المرفقة: ${iss.invoicePhotoName}`
         : `• يرجى مراجعة الفاتورة المرفقة ${iss.deliveryNoteNo || ''}`,
       `---`,
-      `يرجى تعويض النواقص/التالف أو إصدار إشعار دائن فوراً. — مكتب مراقبة التكاليف`,
+      `يرجى تعويض النواقص/التالف أو إصدار إشعار دائن فوراً. — مكتب المشتريات`,
     ].join('\n')
   }
 
@@ -214,7 +214,7 @@ export default function ClaimsView({
           <div className="notice notice-green">
             <CheckCircle2 size={18} />
             <span>
-              No open delivery issues right now. Whenever Chef, Bartender or Manager reports a mismatch on arrival, it will appear here for Cost Control Office.
+              No open delivery issues right now. Whenever Chef, Bartender or Manager reports a mismatch on arrival, it will appear here for Purchasing Office.
             </span>
           </div>
         )}
@@ -224,7 +224,7 @@ export default function ClaimsView({
         <div className="modal-backdrop" onClick={() => setClaimModalIss(null)}>
           <div className="modal-box" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0, marginBottom: 4 }}>
-              Cost Control Office — Supplier Discrepancy &amp; Invoice Form
+              Purchasing Office — Supplier Discrepancy &amp; Invoice Form
             </h2>
             <p className="page-subtitle" style={{ marginBottom: 14 }}>
               Record what was ordered vs what arrived, attach the invoice, and send directly to the supplier via WhatsApp.

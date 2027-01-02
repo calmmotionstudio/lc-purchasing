@@ -107,7 +107,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
       `• الحالة / السبب: ${arReason}${iss.chefNote ? ` (${translateStatus(iss.chefNote, 'ar')})` : ''}`,
       iss.invoicePhotoName ? `• صورة الفاتورة المرفقة: ${iss.invoicePhotoName}` : `• يرجى مراجعة الفاتورة المرفقة ${iss.deliveryNoteNo || ''}`,
       `---`,
-      `يرجى تعويض النواقص/التالف أو تأكيد إشعار دائن فوراً. — مكتب مراقبة التكاليف`,
+      `يرجى تعويض النواقص/التالف أو تأكيد إشعار دائن فوراً. — مكتب المشتريات`,
     ].join('\n')
   }
 
@@ -122,7 +122,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
           <div>
             <h1 className="page-title">{lang === 'ar' ? 'متابعة الاستلام والمخالفات مع المورد' : 'Chef Delivery Claims & Supplier Follow-Up'}</h1>
             <p className="page-subtitle">
-              Cost Control Office reviews shortages & bad-condition items reported by the Chef and resends them with the attached invoice to the Supplier via WhatsApp.
+              Purchasing Office reviews shortages & bad-condition items reported by the Chef and resends them with the attached invoice to the Supplier via WhatsApp.
             </p>
           </div>
         </div>
@@ -343,7 +343,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
             <div className="modal-box" onClick={(e) => e.stopPropagation()}>
               <h2 style={{ marginTop: 0 }}>Resend Claim + Invoice via WhatsApp — {claimWhatsappIss.refDoc}</h2>
               <p className="page-subtitle" style={{ marginBottom: 12 }}>
-                Cost Control Office resends the Chef's shortage / damaged-condition claim together with the invoice to{' '}
+                Purchasing Office resends the Chef's shortage / damaged-condition claim together with the invoice to{' '}
                 <strong>{claimWhatsappIss.supplier || 'Supplier'}</strong>.
               </p>
               {claimWhatsappIss.invoicePhotoDataUrl && (
@@ -433,8 +433,8 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
           <CheckCircle2 size={18} />
           <span>
             {lang === 'ar'
-              ? `لا توجد طلبات واردة حالياً لقسم (${scopeText}). الطلبات التي يرسلها مكتب مراقبة التكاليف عبر واتساب ستظهر هنا.`
-              : `No arriving ${scopeText} deliveries right now. Once Cost Control Office approves & sends an order via WhatsApp, it will appear here for physical check.`}
+              ? `لا توجد طلبات واردة حالياً لقسم (${scopeText}). الطلبات التي يرسلها مكتب المشتريات عبر واتساب ستظهر هنا.`
+              : `No arriving ${scopeText} deliveries right now. Once Purchasing Office approves & sends an order via WhatsApp, it will appear here for physical check.`}
           </span>
         </div>
       </div>
@@ -460,11 +460,11 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
           <p className="page-subtitle">
             {lang === 'ar' ? (
               <>
-                أُرسل بواسطة مكتب مراقبة التكاليف عبر واتساب · المورد: <strong>{po.supplier}</strong> · المطعم: <strong>{branchName(po.branchId)}</strong> · المتوقع: <strong>{po.expectedDate}</strong>
+                أُرسل بواسطة مكتب المشتريات عبر واتساب · المورد: <strong>{po.supplier}</strong> · المطعم: <strong>{branchName(po.branchId)}</strong> · المتوقع: <strong>{po.expectedDate}</strong>
               </>
             ) : (
               <>
-                Sent by Cost Control Office via WhatsApp · Supplier: <strong>{po.supplier}</strong> · Restaurant: <strong>{branchName(po.branchId)}</strong> · Expected: <strong>{po.expectedDate}</strong>
+                Sent by Purchasing Office via WhatsApp · Supplier: <strong>{po.supplier}</strong> · Restaurant: <strong>{branchName(po.branchId)}</strong> · Expected: <strong>{po.expectedDate}</strong>
               </>
             )}
           </p>
@@ -928,7 +928,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
           )}
         </div>
 
-        {/* Right: Invoice Match & Claim Routing to Cost Control Office */}
+        {/* Right: Invoice Match & Claim Routing to Purchasing Office */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card">
             <div className="card-title">
@@ -955,8 +955,8 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
               <div className="notice notice-gray">
                 <span>
                   {lang === 'ar'
-                    ? 'الإجماليات المالية مخفية للمطبخ والبار. أي نقص أو تلف يُرسل مباشرة لمكتب مراقبة التكاليف مع الفاتورة.'
-                    : 'Monetary totals hidden for Kitchen / Bar (ACC02). Any shortage or bad condition goes straight to Cost Control Office with the invoice.'}
+                    ? 'الإجماليات المالية مخفية للمطبخ والبار. أي نقص أو تلف يُرسل مباشرة لمكتب المشتريات مع الفاتورة.'
+                    : 'Monetary totals hidden for Kitchen / Bar (ACC02). Any shortage or bad condition goes straight to Purchasing Office with the invoice.'}
                 </span>
               </div>
             )}
@@ -975,7 +975,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                   : `Bad Condition Reported: ${condition}`}
               </div>
               <div style={{ fontSize: 13, marginBottom: 10 }}>
-                <div>{lang === 'ar' ? 'يُرسل إلى:' : 'Sent to:'} <strong>{lang === 'ar' ? 'مكتب مراقبة التكاليف' : 'Cost Control Office'}</strong></div>
+                <div>{lang === 'ar' ? 'يُرسل إلى:' : 'Sent to:'} <strong>{lang === 'ar' ? 'مكتب المشتريات' : 'Purchasing Office'}</strong></div>
                 <div>
                   {lang === 'ar' ? 'الخطوة التالية:' : 'Next step:'}{' '}
                   <strong>
@@ -986,7 +986,7 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                 </div>
               </div>
               <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>
-                {lang === 'ar' ? 'الإجراء المطلوب من مكتب مراقبة التكاليف *' : 'Requested action for Cost Control Office *'}
+                {lang === 'ar' ? 'الإجراء المطلوب من مكتب المشتريات *' : 'Requested action for Purchasing Office *'}
               </label>
               <select className="input" style={{ width: '100%' }} value={missingAction} onChange={(e) => setMissingAction(e.target.value)}>
                 <option value="Resend shortage / damaged claim + invoice to supplier">
@@ -1092,8 +1092,8 @@ export default function ReceivingView({ state, branchFilter, role, lang, t, onCo
                   : `Update Receipt (${acceptedNum} ${po.unit})`
                 : hasIssue
                 ? lang === 'ar'
-                  ? `إرسال شكوى + فاتورة لمكتب مراقبة التكاليف (${acceptedNum}/${remainingBefore} ${po.unit})`
-                  : `Send Claim + Invoice to Cost Control Office (${acceptedNum}/${remainingBefore} ${po.unit} OK)`
+                  ? `إرسال شكوى + فاتورة لمكتب المشتريات (${acceptedNum}/${remainingBefore} ${po.unit})`
+                  : `Send Claim + Invoice to Purchasing Office (${acceptedNum}/${remainingBefore} ${po.unit} OK)`
                 : lang === 'ar'
                 ? `تأكيد واستلام الكل ${acceptedNum} ${po.unit}`
                 : `Confirm & Accept All ${acceptedNum} ${po.unit}`}

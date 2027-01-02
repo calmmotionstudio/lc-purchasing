@@ -173,8 +173,8 @@ export default function PriceCompareView({
           </strong>
           <div style={{ fontSize: 12.5, opacity: 0.9, marginTop: 2 }}>
             {lang === 'ar'
-              ? 'تظهر هذه الصفحة للمالك ومكتب مراقبة التكاليف فقط. الأصناف الجديدة غير المسعرة في بوستر تبقى بقيمة 0.00 EGP.'
-              : 'Visible only to Admin / Owner and Cost Control Office (Mohamed Noman). Items with no confirmed Poster purchase history remain EGP 0.00.'}
+              ? 'تظهر هذه الصفحة للمالك ومكتب المشتريات فقط. الأصناف الجديدة غير المسعرة في بوستر تبقى بقيمة 0.00 EGP.'
+              : 'Visible only to Admin / Owner and Purchasing Office (Mohamed Noman). Items with no confirmed Poster purchase history remain EGP 0.00.'}
           </div>
         </div>
       </div>

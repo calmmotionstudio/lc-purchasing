@@ -387,7 +387,7 @@ export default function OverviewView({
         refDoc: l.prId,
         branchId: l.branchId,
         itemName: `${lang === 'ar' ? l.itemNameAr || l.itemName : l.itemName} (${l.qty} ${l.unit})`,
-        detail: `${l.rejectedBy || l.owner || 'Cost Control Office'}: ${l.rejectionReason || l.rejectReason || (lang === 'ar' ? 'مرفوض' : 'Rejected')}`,
+        detail: `${l.rejectedBy || l.owner || 'Purchasing Office'}: ${l.rejectionReason || l.rejectReason || (lang === 'ar' ? 'مرفوض' : 'Rejected')}`,
         status: 'Rejected',
         date: l.rejectedAt || l.createdAt || '—',
       }))
@@ -476,7 +476,7 @@ export default function OverviewView({
       linkedPO?.requestedBy ||
       (lang === 'ar' ? 'فريق المطعم' : 'Restaurant Staff')
     const requestedAt = linkedPR?.createdAt || linkedPO?.expectedDate || '—'
-    const approvedBy = linkedPO?.approvedBy || 'Cost Control Office'
+    const approvedBy = linkedPO?.approvedBy || 'Purchasing Office'
     const sentAt = linkedPO?.sentAt || '—'
     const supplierName = iss.supplier || linkedPO?.supplier || '—'
 
@@ -659,7 +659,7 @@ export default function OverviewView({
               )}
             </div>
 
-            {/* Step 4: Cost Control Office Response & Reorder Status */}
+            {/* Step 4: Purchasing Office Response & Reorder Status */}
             <div
               style={{
                 padding: '10px 12px',
@@ -669,15 +669,15 @@ export default function OverviewView({
               }}
             >
               <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-                <span>4. {lang === 'ar' ? 'رد Cost Control Office وحالة إعادة الطلب' : 'Cost Control Office Response & Reorder Status'}</span>
+                <span>4. {lang === 'ar' ? 'رد Purchasing Office وحالة إعادة الطلب' : 'Purchasing Office Response & Reorder Status'}</span>
                 <span className={`pill ${hasCostControlReply ? 'pill-green' : 'pill-amber'}`}>
                   {hasCostControlReply
                     ? lang === 'ar'
                       ? 'تم الرد / المتابعة'
                       : 'Responded / Action Taken'
                     : lang === 'ar'
-                    ? 'بانتظار رد Cost Control Office'
-                    : 'Waiting for Cost Control Office'}
+                    ? 'بانتظار رد Purchasing Office'
+                    : 'Waiting for Purchasing Office'}
                 </span>
               </div>
               <div style={{ fontSize: 13, marginTop: 6 }}>

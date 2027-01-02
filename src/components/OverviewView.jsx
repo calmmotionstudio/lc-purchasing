@@ -14,6 +14,8 @@ import {
   ArrowLeftRight,
   XCircle,
   Database,
+  Phone,
+  MessageCircle,
 } from 'lucide-react'
 import { BRANCHES } from '../data/seedData'
 
@@ -147,6 +149,16 @@ export default function OverviewView({
   const [openCategories, setOpenCategories] = useState({})
   const [expandedOrderKeys, setExpandedOrderKeys] = useState({})
   const [selectedIssue, setSelectedIssue] = useState(null)
+  const [ccoPhone, setCcoPhone] = useState(() => {
+    try {
+      return localStorage.getItem('lc_cco_phone') || ''
+    } catch {
+      return ''
+    }
+  })
+  const [showPhoneEdit, setShowPhoneEdit] = useState(false)
+  const [phoneDraft, setPhoneDraft] = useState('')
+  const cleanCcoPhone = ccoPhone.replace(/[^\d+]/g, '').replace(/^0/, '20')
 
   const toggleCategory = (catKey) => {
     setOpenCategories((prev) => ({ ...prev, [catKey]: !prev[catKey] }))
@@ -897,10 +909,89 @@ export default function OverviewView({
       {/* Urgent / Actionable: Needs Your Decision (Always live) */}
       {(needsDecision.length > 0 || openShortagesAll.length > 0) ? (
         <div className="card" style={{ marginBottom: 14, borderColor: '#f5d89a', background: '#fffdf7' }}>
-          <div className="card-title">
-            <span>{lang === 'ar' ? 'يحتاج قرارك الآن' : 'Needs Your Decision'}</span>
-            <span className="pill pill-amber">{needsDecision.length + openShortagesAll.length}</span>
+          <div className="card-title" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>{lang === 'ar' ? 'يحتاج قرارك الآن' : 'Needs Your Decision'}</span>
+              <span className="pill pill-amber">{needsDecision.length + openShortagesAll.length}</span>
+            </div>
+            {role?.canApproveBudget && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {cleanCcoPhone ? (
+                  <a
+                    href={`tel:${cleanCcoPhone}`}
+                    className="btn btn-outline"
+                    style={{ minHeight: 30, padding: '4px 10px', fontSize: 12, textDecoration: 'none' }}
+                  >
+                    <Phone size={13} /> {lang === 'ar' ? 'اتصال بمحمد النعماني' : 'Call Mohamed'}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ minHeight: 30, padding: '4px 10px', fontSize: 12 }}
+                    onClick={() => {
+                      setPhoneDraft(ccoPhone)
+                      setShowPhoneEdit((v) => !v)
+                    }}
+                  >
+                    <Phone size={13} /> {lang === 'ar' ? 'اتصال بمحمد النعماني' : 'Call Mohamed'}
+                  </button>
+                )}
+                <a
+                  href={`https://wa.me/${cleanCcoPhone.replace(/^\+/, '')}?text=${encodeURIComponent(
+                    `Hi Mohamed, let's discuss the ${needsDecision.length} item(s) pending my approval in L&C Purchasing.`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline"
+                  style={{ minHeight: 30, padding: '4px 10px', fontSize: 12, borderColor: '#16a34a', color: '#15803d', background: '#f0fdf4', textDecoration: 'none' }}
+                >
+                  <MessageCircle size={13} /> {lang === 'ar' ? 'واتساب محمد' : 'WhatsApp Mohamed'}
+                </a>
+                {cleanCcoPhone && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    title={lang === 'ar' ? 'تعديل رقم الهاتف' : 'Edit phone number'}
+                    style={{ minHeight: 30, padding: '4px 8px', fontSize: 11.5 }}
+                    onClick={() => {
+                      setPhoneDraft(ccoPhone)
+                      setShowPhoneEdit((v) => !v)
+                    }}
+                  >
+                    ✎
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+          {showPhoneEdit && (
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', padding: '8px 10px', background: '#fff', borderRadius: 8, border: '1px solid #f5d89a' }}>
+              <input
+                type="tel"
+                className="input"
+                style={{ flex: '1 1 180px', minHeight: 34, fontSize: 13 }}
+                placeholder={lang === 'ar' ? 'أدخل رقم محمد النعماني (مثال: 010...)' : "Enter Mohamed El-Nomany's phone (e.g. +2010...)"}
+                value={phoneDraft}
+                onChange={(e) => setPhoneDraft(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ minHeight: 34, fontSize: 12.5 }}
+                onClick={() => {
+                  const val = phoneDraft.trim()
+                  setCcoPhone(val)
+                  try {
+                    localStorage.setItem('lc_cco_phone', val)
+                  } catch {}
+                  setShowPhoneEdit(false)
+                }}
+              >
+                {lang === 'ar' ? 'حفظ' : 'Save'}
+              </button>
+            </div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {needsDecision.map((line) => (
               <div
@@ -960,6 +1051,20 @@ export default function OverviewView({
                   >
                     {lang === 'ar' ? 'التفاصيل' : 'Details'}
                   </button>
+                  {role?.canApproveBudget && (
+                    <a
+                      href={`https://wa.me/${cleanCcoPhone.replace(/^\+/, '')}?text=${encodeURIComponent(
+                        `Hi Mohamed, regarding ${line.prId}: ${line.itemName} (${line.qty} ${line.unit}) — please clarify.`
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={lang === 'ar' ? 'مناقشة عبر واتساب مع محمد' : 'Discuss on WhatsApp with Mohamed'}
+                      className="btn btn-outline"
+                      style={{ minHeight: 34, padding: '5px 9px', fontSize: 12.5, borderColor: '#16a34a', color: '#15803d', textDecoration: 'none' }}
+                    >
+                      <MessageCircle size={14} />
+                    </a>
+                  )}
                 </div>
               </div>
             ))}

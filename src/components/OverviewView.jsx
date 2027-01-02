@@ -408,7 +408,7 @@ export default function OverviewView({
     return `${formatShortDate(rangeStart, lang)} → ${formatShortDate(rangeEnd, lang)}`
   }, [dateMode, todayYMD, yesterdayYMD, rangeStart, rangeEnd, lang])
 
-  const categorySections = [
+  const baseCategorySections = [
     {
       key: 'food',
       title: lang === 'ar' ? 'الأكل والمطبخ' : 'Food & Kitchen',
@@ -455,6 +455,14 @@ export default function OverviewView({
       kind: 'issues',
     },
   ]
+
+  const categorySections =
+    role?.id === 'cost_control'
+      ? [
+          ...baseCategorySections.filter((s) => s.key !== 'food' && s.key !== 'drinks'),
+          ...baseCategorySections.filter((s) => s.key === 'food' || s.key === 'drinks'),
+        ]
+      : baseCategorySections
 
   // Dedicated full-chain detail screen when clicking "Open" on an issue
   if (selectedIssue) {
